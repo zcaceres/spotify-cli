@@ -1,0 +1,22 @@
+{
+  "country": "US",
+  "display_name": "Demo Listener",
+  "email": "demo@example.com",
+  "explicit_content": {
+    "filter_enabled": false,
+    "filter_locked": false
+  },
+  "external_urls": {
+    "spotify": "https://open.spotify.com/user/demo_user"
+  },
+  "followers": {
+    "href": null,
+    "total": 46
+  },
+  "href": "https://api.spotify.com/v1/users/demo_user",
+  "id": "demo_user",
+  "images": [],
+  "product": "premium",
+  "type": "user",
+  "uri": "spotify:user:demo_user"
+}
