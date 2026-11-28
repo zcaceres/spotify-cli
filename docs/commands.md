@@ -32,32 +32,33 @@ Error: Unknown command: foo [UNKNOWN_COMMAND]
 
 ## Authentication <Badge type="tip" text="3 commands" />
 
-Manage OAuth tokens and sessions. Auth data stays local.
+Manage OAuth tokens and sessions. Auth data stays local (`~/.spotify-cli/tokens.json`, `0o600`).
 
-### login <Badge type="info" text="AUTH" />
+### auth login <Badge type="info" text="AUTH" />
 
-Sign in with OAuth 2.0 PKCE. The command opens your browser and stores the tokens locally.
+Sign in with OAuth 2.0 PKCE requesting all 16 scopes (including `user-read-playback-position`). Resolves Client ID in order `--client-id`, `SPOTIFY_CLIENT_ID`, then `~/.spotify-cli/config.json`.
 
 ```sh
-$ spotify login [--client-id <id>]
+$ spotify auth login [--client-id <id>] [--no-browser]
 ```
 
 | Option | Type | Description |
 |---|---|---|
-| `--client-id` | `string` | Use a custom Spotify app client ID |
+| `--client-id` | `string` | Spotify Developer app client ID |
+| `--no-browser` | `boolean` | Skip browser launch and local callback server; read full redirected callback URL from `stdin` |
 
 **OUTPUT**
 
 ```json
-{ "status": "logged_in", "expires_at": 1700000000, "scope": "user-read-playback-state ..." }
+{ "status": "logged_in", "expires_at": 1767607200000, "scope": ["user-read-playback-state", "user-modify-playback-state", "..."] }
 ```
 
-### logout <Badge type="info" text="AUTH" />
+### auth logout <Badge type="info" text="AUTH" />
 
-Clear stored OAuth tokens from disk.
+Clear stored OAuth tokens from disk idempotently while preserving `~/.spotify-cli/config.json`.
 
 ```sh
-$ spotify logout
+$ spotify auth logout
 ```
 
 **OUTPUT**
@@ -68,7 +69,7 @@ $ spotify logout
 
 ### auth status <Badge type="info" text="AUTH" />
 
-Show token status and OAuth scopes.
+Show token status (`valid`, `expired`, `corrupted`, or `not_logged_in`), expiry in Unix milliseconds, and OAuth scopes. Always exits `0`.
 
 ```sh
 $ spotify auth status
@@ -77,7 +78,7 @@ $ spotify auth status
 **OUTPUT**
 
 ```json
-{ "status": "valid", "expires_at": 1700000000, "scope": ["user-read-playback-state", "user-modify-playback-state", "..."] }
+{ "status": "valid", "expires_at": 1767607200000, "scope": ["user-read-playback-state", "user-modify-playback-state", "..."] }
 ```
 
 ## Player <Badge type="tip" text="14 commands" />
@@ -677,7 +678,16 @@ All commands use the same exit codes.
 | `1` | `ARGS` | Invalid arguments or missing required options |
 | `2` | `AUTH` | Not logged in or token expired |
 | `3` | `API` | Spotify API returned an error (4xx/5xx) |
-| `4` | `NETWORK` | Network connectivity failure |
+| `4` | `NETWORK` | Network connectivity failure or 15s request timeout |
+
+### Error Codes
+
+| Exit | Codes |
+|---|---|
+| `1` | `MISSING_ARGUMENT`, `INVALID_ARGUMENT`, `UNKNOWN_COMMAND` |
+| `2` | `NOT_LOGGED_IN`, `TOKEN_EXPIRED`, `TOKEN_CORRUPTED`, `MISSING_CLIENT_ID`, `OAUTH_FAILED` |
+| `3` | `API_ERROR`, `RATE_LIMITED`, `NOT_FOUND`, `FORBIDDEN`, `DEPRECATED` |
+| `4` | `NETWORK_ERROR` |
 
 Errors are written to stderr as JSON (or plaintext with `--text`):
 

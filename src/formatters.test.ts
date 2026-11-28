@@ -460,8 +460,10 @@ describe("formatUnfollow", () => {
 // ── Auth ──
 
 describe("formatLogin", () => {
-  test("formats logged in", () => {
-    expect(formatLogin({ status: "logged_in", expires_at: 123, scope: "user-read" })).toBe("Logged in");
+  test("formats logged in with expires_at and scopes parity (D1, D12, I1)", () => {
+    expect(formatLogin({ status: "logged_in", expires_at: 123, scope: ["user-read", "user-email"] })).toBe(
+      "Logged in\nExpires at: 123\nScopes: user-read, user-email",
+    );
   });
 });
 
@@ -472,16 +474,26 @@ describe("formatLogout", () => {
 });
 
 describe("formatAuthStatus", () => {
-  test("formats valid status", () => {
-    expect(formatAuthStatus({ status: "valid", expires_at: 123 })).toBe("Logged in (valid)");
+  test("formats valid status with expires_at and scopes", () => {
+    expect(formatAuthStatus({ status: "valid", expires_at: 123, scope: ["user-read"] })).toBe(
+      "Auth status: valid\nExpires at: 123\nScopes: user-read",
+    );
   });
 
-  test("formats expired status", () => {
-    expect(formatAuthStatus({ status: "expired" })).toBe("Session expired");
+  test("formats expired status with expires_at and scopes", () => {
+    expect(formatAuthStatus({ status: "expired", expires_at: 123, scope: ["user-read"] })).toBe(
+      "Auth status: expired\nExpires at: 123\nScopes: user-read",
+    );
+  });
+
+  test("formats corrupted status with TOKEN_CORRUPTED", () => {
+    expect(formatAuthStatus({ status: "corrupted", error: "TOKEN_CORRUPTED" })).toBe(
+      "Auth status: corrupted (TOKEN_CORRUPTED)",
+    );
   });
 
   test("formats not logged in", () => {
-    expect(formatAuthStatus({ status: "not_logged_in" })).toBe("Not logged in");
+    expect(formatAuthStatus({ status: "not_logged_in" })).toBe("Auth status: not_logged_in");
   });
 });
 

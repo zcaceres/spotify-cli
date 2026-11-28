@@ -79,22 +79,22 @@ import { followCommand, followingCommand, meCommand, topCommand, unfollowCommand
 
 /** Registry of all CLI commands, keyed by command name (space-separated for subcommands). */
 export const commands = new Map<string, CommandDef>([
-  // Auth
+  // Auth (D4, D6)
   [
-    "login",
+    "auth login",
     {
       handler: loginCommand,
-      description: "OAuth PKCE login (opens browser)",
-      usage: "spotify login [--client-id <id>]",
+      description: "OAuth PKCE login (local callback or --no-browser)",
+      usage: "spotify auth login [--client-id <id>] [--no-browser]",
       textFormat: fmt.formatLogin,
     },
   ],
   [
-    "logout",
+    "auth logout",
     {
       handler: logoutCommand,
-      description: "Clear stored tokens",
-      usage: "spotify logout",
+      description: "Clear stored tokens (preserves client config)",
+      usage: "spotify auth logout",
       textFormat: fmt.formatLogout,
     },
   ],
@@ -102,7 +102,7 @@ export const commands = new Map<string, CommandDef>([
     "auth status",
     {
       handler: authStatusCommand,
-      description: "Show token validity & scopes",
+      description: "Show token validity, expiry & scopes",
       usage: "spotify auth status",
       textFormat: fmt.formatAuthStatus,
     },

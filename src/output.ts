@@ -89,6 +89,29 @@ export function output(data: unknown): void {
 }
 
 /**
+ * Writes an operational notice (non-error status event such as `waiting_for_login` or `rate_limited`) to stderr (D9).
+ *
+ * In text mode prints `<event>` followed by key/value pairs without an `Error:` prefix.
+ * In JSON mode writes a JSON object with `{ notice: event, ...details }`.
+ *
+ * @param event - Machine-readable notice name.
+ * @param details - Optional structured context fields.
+ */
+export function logNotice(event: string, details?: Record<string, unknown>): void {
+  if (outputMode === "text") {
+    const suffix =
+      details && Object.keys(details).length > 0
+        ? ` ${Object.entries(details)
+            .map(([k, v]) => `${k}=${String(v)}`)
+            .join(" ")}`
+        : "";
+    console.error(`${event}${suffix}`);
+  } else {
+    console.error(JSON.stringify({ notice: event, ...details }));
+  }
+}
+
+/**
  * Writes an error to stderr.
  *
  * In text mode prints `Error: <message>`. In JSON mode writes a JSON object.

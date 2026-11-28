@@ -1,262 +1,248 @@
-import { afterEach, describe, expect, mock, test } from "bun:test";
-import { ErrorCode, ExitCode, SpotifyCliError } from "../errors.js";
+import { describe, expect, mock, test } from "bun:test";
+import { createSpotifyFetch } from "../api/client.js";
+import { ClientId } from "../auth/nouns.ts";
+import { apiError, argsError, authError, ErrorCode, ExitCode, networkError, SpotifyCliError } from "../errors.js";
+import { createClockMock } from "../integrations/clock/mock.ts";
+import { createLocalStoreMock } from "../integrations/local-store/mock.ts";
+import { createSpotifyAccountsMock } from "../integrations/spotify-accounts/mock.ts";
 
-// Mock token store and auth flow so spotifyFetch can run without real credentials
-const fakeTokens = {
-  access_token: "fake-access-token",
-  refresh_token: "fake-refresh-token",
-  expires_at: Date.now() + 3600_000,
-  scope: "user-read-private",
-};
+async function setupClient(fetchImpl: (url: string, init?: RequestInit) => Promise<Response>) {
+  const clock = createClockMock();
+  const store = createLocalStoreMock();
+  const accounts = createSpotifyAccountsMock();
+  const sleeps: number[] = [];
+  const notices: Array<{ event: string; details?: Record<string, unknown> }> = [];
 
-mock.module("../auth/token-store.js", () => ({
-  loadTokens: mock(() => Promise.resolve({ ...fakeTokens })),
-  isExpired: mock(() => false),
-  saveTokens: mock(() => Promise.resolve()),
-  deleteTokens: mock(() => Promise.resolve()),
-  getClientId: mock(() => Promise.resolve("fake-client-id")),
-  saveClientId: mock(() => Promise.resolve()),
-}));
-
-mock.module("../auth/flow.js", () => ({
-  login: mock(() => Promise.resolve({ ...fakeTokens })),
-  refreshAccessToken: mock(() => Promise.resolve({ ...fakeTokens })),
-}));
-
-const { spotifyFetch } = await import("../api/client.js");
-
-// Save original fetch
-const originalFetch = globalThis.fetch;
-
-describe("spotifyFetch", () => {
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
+  await store.writeClientConfig({ clientId: ClientId("fake-client-id") });
+  await store.writeSession({
+    accessToken: "fake-access-token",
+    refreshToken: "fake-refresh-token",
+    expiresAt: clock.now().getTime() + 3_600_000,
+    scope: ["user-read-private"],
   });
 
-  test("builds URL from path and appends query params", async () => {
+  const spotifyFetch = createSpotifyFetch({
+    readSession: store.readSession,
+    writeSession: store.writeSession,
+    readClientConfig: store.readClientConfig,
+    readEnvClientId: store.readEnvClientId,
+    refreshAccessToken: accounts.refreshAccessToken,
+    now: clock.now,
+    sleep: async (ms) => {
+      sleeps.push(ms);
+      clock.advance({ ms });
+    },
+    writeNotice: (event, details) => {
+      notices.push(details ? { event, details } : { event });
+    },
+    fetchFn: fetchImpl as unknown as typeof fetch,
+  });
+
+  return { clock, store, accounts, sleeps, notices, spotifyFetch };
+}
+
+describe("spotifyFetch", () => {
+  test("builds URL from path and appends query params, skipping undefined", async () => {
     let capturedUrl = "";
-    globalThis.fetch = mock(async (url: string) => {
+    const { spotifyFetch } = await setupClient(async (url) => {
       capturedUrl = url;
       return new Response(JSON.stringify({ ok: true }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
-    }) as unknown as typeof fetch;
-
-    await spotifyFetch("/me/tracks", { params: { limit: 5, offset: 0 } });
-    const parsed = new URL(capturedUrl);
-    expect(parsed.pathname).toBe("/v1/me/tracks");
-    expect(parsed.searchParams.get("limit")).toBe("5");
-    expect(parsed.searchParams.get("offset")).toBe("0");
-  });
-
-  test("skips undefined params", async () => {
-    let capturedUrl = "";
-    globalThis.fetch = mock(async (url: string) => {
-      capturedUrl = url;
-      return new Response(JSON.stringify({}), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }) as unknown as typeof fetch;
+    });
 
     await spotifyFetch("/me/tracks", { params: { limit: 5, offset: undefined } });
     const parsed = new URL(capturedUrl);
+    expect(parsed.pathname).toBe("/v1/me/tracks");
+    expect(parsed.searchParams.get("limit")).toBe("5");
     expect(parsed.searchParams.has("offset")).toBe(false);
   });
 
-  test("sends Authorization header", async () => {
-    let capturedHeaders: Record<string, string> = {};
-    globalThis.fetch = mock(async (_url: string, init: RequestInit) => {
-      capturedHeaders = Object.fromEntries(Object.entries(init.headers as Record<string, string>));
-      return new Response(JSON.stringify({}), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    }) as unknown as typeof fetch;
-
-    await spotifyFetch("/me");
-    expect(capturedHeaders.Authorization).toBe("Bearer fake-access-token");
-  });
-
-  test("sends JSON body and Content-Type for POST", async () => {
-    let capturedInit: RequestInit = {};
-    globalThis.fetch = mock(async (_url: string, init: RequestInit) => {
+  test("sends Authorization header, JSON body, and AbortSignal timeout", async () => {
+    let capturedInit: RequestInit | undefined;
+    const { spotifyFetch } = await setupClient(async (_url, init) => {
       capturedInit = init;
       return new Response(JSON.stringify({}), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
-    }) as unknown as typeof fetch;
+    });
 
     await spotifyFetch("/playlists/abc/items", {
       method: "POST",
       body: { uris: ["spotify:track:123"] },
     });
 
-    expect(capturedInit.method).toBe("POST");
-    expect(capturedInit.body).toBe(JSON.stringify({ uris: ["spotify:track:123"] }));
-    expect((capturedInit.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+    const headers = capturedInit?.headers as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer fake-access-token");
+    expect(headers["Content-Type"]).toBe("application/json");
+    expect(capturedInit?.method).toBe("POST");
+    expect(capturedInit?.body).toBe(JSON.stringify({ uris: ["spotify:track:123"] }));
+    expect(capturedInit?.signal).toBeDefined();
   });
 
-  test("returns undefined for 204 responses", async () => {
-    globalThis.fetch = mock(async () => new Response(null, { status: 204 })) as unknown as typeof fetch;
-    const result = await spotifyFetch("/me/player/pause");
-    expect(result).toBeUndefined();
+  test("returns undefined for 204 and non-JSON success responses", async () => {
+    const ctx204 = await setupClient(async () => new Response(null, { status: 204 }));
+    expect(await ctx204.spotifyFetch("/me/player/pause")).toBeUndefined();
+
+    const ctxText = await setupClient(
+      async () => new Response("ok", { status: 200, headers: { "Content-Type": "text/plain" } }),
+    );
+    expect(await ctxText.spotifyFetch("/me/player/seek")).toBeUndefined();
   });
 
-  test("returns undefined for non-JSON success responses", async () => {
-    globalThis.fetch = mock(
-      async () =>
-        new Response("snapshot123", {
-          status: 200,
-          headers: { "Content-Type": "text/plain" },
-        }),
-    ) as unknown as typeof fetch;
-    const result = await spotifyFetch("/me/player/seek");
-    expect(result).toBeUndefined();
-  });
-
-  test("throws auth error on 401", async () => {
-    globalThis.fetch = mock(
-      async () =>
-        new Response('{"error":"expired"}', {
-          status: 401,
-          headers: { "Content-Type": "application/json" },
-        }),
-    ) as unknown as typeof fetch;
-
-    try {
-      await spotifyFetch("/me");
-      expect.unreachable("should have thrown");
-    } catch (err) {
-      expect(err).toBeInstanceOf(SpotifyCliError);
-      const e = err as SpotifyCliError;
-      expect(e.exitCode).toBe(ExitCode.AUTH);
-      expect(e.details.code).toBe(ErrorCode.TOKEN_EXPIRED);
-    }
-  });
-
-  test("throws API error with NOT_FOUND code on 404", async () => {
-    globalThis.fetch = mock(
-      async () =>
-        new Response('{"error":"not found"}', {
-          status: 404,
-          headers: { "Content-Type": "application/json" },
-        }),
-    ) as unknown as typeof fetch;
-
-    try {
-      await spotifyFetch("/tracks/nonexistent");
-      expect.unreachable("should have thrown");
-    } catch (err) {
-      const e = err as SpotifyCliError;
-      expect(e.exitCode).toBe(ExitCode.API);
-      expect(e.details.code).toBe(ErrorCode.NOT_FOUND);
-      expect(e.details.status).toBe(404);
-    }
-  });
-
-  test("throws API error with FORBIDDEN code on 403", async () => {
-    globalThis.fetch = mock(
-      async () =>
-        new Response('{"error":"forbidden"}', {
-          status: 403,
-          headers: { "Content-Type": "application/json" },
-        }),
-    ) as unknown as typeof fetch;
-
-    try {
-      await spotifyFetch("/audio-features/abc");
-      expect.unreachable("should have thrown");
-    } catch (err) {
-      const e = err as SpotifyCliError;
-      expect(e.details.code).toBe(ErrorCode.FORBIDDEN);
-      expect(e.details.status).toBe(403);
-    }
-  });
-
-  test("retries on 429 and succeeds", async () => {
-    let attempt = 0;
-    globalThis.fetch = mock(async () => {
-      attempt++;
-      if (attempt === 1) {
-        return new Response("rate limited", {
-          status: 429,
-          headers: { "Retry-After": "0" },
-        });
-      }
+  test("proactively refreshes within 60s of expiry and writes session atomically once (D11, D15)", async () => {
+    let authHeader = "";
+    const ctx = await setupClient(async (_url, init) => {
+      authHeader = (init?.headers as Record<string, string>).Authorization ?? "";
       return new Response(JSON.stringify({ ok: true }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
-    }) as unknown as typeof fetch;
+    });
 
-    const result = await spotifyFetch("/me");
-    expect(result).toEqual({ ok: true });
-    expect(attempt).toBe(2);
-  });
+    ctx.clock.advance({ ms: 59 * 60_000 });
+    ctx.accounts.omitNextRefreshField("refresh_token");
+    ctx.accounts.omitNextRefreshField("scope");
 
-  test("throws after max retries on repeated 429", async () => {
-    globalThis.fetch = mock(
-      async () =>
-        new Response("rate limited", {
-          status: 429,
-          headers: { "Retry-After": "0" },
-        }),
-    ) as unknown as typeof fetch;
-
-    try {
-      await spotifyFetch("/me");
-      expect.unreachable("should have thrown");
-    } catch (err) {
-      const e = err as SpotifyCliError;
-      expect(e.details.code).toBe(ErrorCode.RATE_LIMITED);
-      expect(e.message).toContain("max retries");
+    expect(await ctx.spotifyFetch<{ ok: boolean }>("/me")).toEqual({ ok: true });
+    expect(authHeader).toBe("Bearer mock_access_1");
+    expect(ctx.store.writeCount()).toBe(2); // 1 setup + 1 refresh (no double write)
+    const after = await ctx.store.readSession();
+    expect(after.kind).toBe("present");
+    if (after.kind === "present") {
+      expect(after.session.refreshToken).toBe("fake-refresh-token");
+      expect(after.session.scope).toEqual(["user-read-private"]);
     }
   });
 
-  test("uses Retry-After header for wait duration", async () => {
-    let attempt = 0;
-    globalThis.fetch = mock(async () => {
-      attempt++;
-      if (attempt === 1) {
-        return new Response("rate limited", {
-          status: 429,
-          headers: { "Retry-After": "0" },
-        });
+  test("reactively refreshes and retries once on HTTP 401 (D11, D21)", async () => {
+    let calls = 0;
+    const seenTokens: string[] = [];
+    const ctx = await setupClient(async (_url, init) => {
+      calls++;
+      seenTokens.push((init?.headers as Record<string, string>).Authorization ?? "");
+      if (calls === 1) {
+        return new Response('{"error":"expired"}', { status: 401, headers: { "Content-Type": "application/json" } });
       }
       return new Response(JSON.stringify({ retried: true }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
-    }) as unknown as typeof fetch;
+    });
 
-    const result = await spotifyFetch("/me");
-    expect(result).toEqual({ retried: true });
+    expect(await ctx.spotifyFetch<{ retried: boolean }>("/me")).toEqual({ retried: true });
+    expect(seenTokens).toEqual(["Bearer fake-access-token", "Bearer mock_access_1"]);
+    expect(ctx.store.writeCount()).toBe(2);
   });
 
-  test("throws network error on fetch failure", async () => {
-    globalThis.fetch = mock(async () => {
-      throw new Error("DNS resolution failed");
-    }) as unknown as typeof fetch;
+  test("throws TOKEN_EXPIRED when reactive 401 retry also returns 401", async () => {
+    const ctx = await setupClient(
+      async () => new Response('{"error":"expired"}', { status: 401, headers: { "Content-Type": "application/json" } }),
+    );
 
     try {
-      await spotifyFetch("/me");
+      await ctx.spotifyFetch("/me");
       expect.unreachable("should have thrown");
     } catch (err) {
-      const e = err as SpotifyCliError;
-      expect(e.exitCode).toBe(ExitCode.NETWORK);
-      expect(e.details.code).toBe(ErrorCode.NETWORK_ERROR);
-      expect(e.message).toContain("DNS resolution failed");
+      expect(err).toBeInstanceOf(SpotifyCliError);
+      expect((err as SpotifyCliError).exitCode).toBe(ExitCode.AUTH);
+      expect((err as SpotifyCliError).details.code).toBe(ErrorCode.TOKEN_EXPIRED);
+    }
+  });
+
+  test("retries 429 with 1s floor on Retry-After 0, emits notice, and succeeds", async () => {
+    let attempt = 0;
+    const ctx = await setupClient(async () => {
+      attempt++;
+      if (attempt === 1) {
+        return new Response("rate limited", { status: 429, headers: { "Retry-After": "0" } });
+      }
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    expect(await ctx.spotifyFetch<{ ok: boolean }>("/me")).toEqual({ ok: true });
+    expect(attempt).toBe(2);
+    expect(ctx.sleeps).toEqual([1_000]);
+    expect(ctx.notices).toEqual([{ event: "rate_limited", details: { retry_after_ms: 1_000 } }]);
+  });
+
+  test("fails fast without sleeping when Retry-After exceeds 60s (D16, I5)", async () => {
+    const ctx = await setupClient(
+      async () => new Response("rate limited", { status: 429, headers: { "Retry-After": "120" } }),
+    );
+
+    try {
+      await ctx.spotifyFetch("/me");
+      expect.unreachable("should have thrown");
+    } catch (err) {
+      expect((err as SpotifyCliError).details.code).toBe(ErrorCode.RATE_LIMITED);
+      expect((err as SpotifyCliError).message).toContain("60s cap");
+    }
+    expect(ctx.sleeps).toEqual([]);
+  });
+
+  test("sleeps only twice across 3 failed 429 attempts (never after final attempt, I5)", async () => {
+    const ctx = await setupClient(
+      async () => new Response("rate limited", { status: 429, headers: { "Retry-After": "2" } }),
+    );
+
+    try {
+      await ctx.spotifyFetch("/me");
+      expect.unreachable("should have thrown");
+    } catch (err) {
+      expect((err as SpotifyCliError).details.code).toBe(ErrorCode.RATE_LIMITED);
+      expect((err as SpotifyCliError).message).toContain("max retries");
+    }
+    expect(ctx.sleeps).toEqual([2_000, 2_000]);
+  });
+
+  test("maps 403, 404, 500, and network errors accurately without retrying", async () => {
+    const makeStatus = async (status: number) => {
+      const fn = mock(async () => new Response(`err ${status}`, { status }));
+      const ctx = await setupClient(fn);
+      try {
+        await ctx.spotifyFetch("/test");
+        expect.unreachable("should have thrown");
+      } catch (err) {
+        expect(fn).toHaveBeenCalledTimes(1);
+        return err as SpotifyCliError;
+      }
+    };
+
+    const e403 = await makeStatus(403);
+    expect(e403.details.code).toBe(ErrorCode.FORBIDDEN);
+    expect(e403.exitCode).toBe(ExitCode.API);
+
+    const e404 = await makeStatus(404);
+    expect(e404.details.code).toBe(ErrorCode.NOT_FOUND);
+    expect(e404.exitCode).toBe(ExitCode.API);
+
+    const e500 = await makeStatus(500);
+    expect(e500.details.code).toBe(ErrorCode.API_ERROR);
+    expect(e500.exitCode).toBe(ExitCode.API);
+
+    const netFn = mock(async () => {
+      throw new Error("DNS resolution failed");
+    });
+    const netCtx = await setupClient(netFn);
+    try {
+      await netCtx.spotifyFetch("/me");
+      expect.unreachable("should have thrown");
+    } catch (err) {
+      expect(netFn).toHaveBeenCalledTimes(1);
+      expect((err as SpotifyCliError).exitCode).toBe(ExitCode.NETWORK);
+      expect((err as SpotifyCliError).details.code).toBe(ErrorCode.NETWORK_ERROR);
     }
   });
 });
 
 describe("errors module", () => {
-  test("SpotifyCliError has structured details", () => {
-    const { argsError, apiError, authError, networkError } = require("../errors.js");
-
+  test("SpotifyCliError has structured details and OAUTH_FAILED code", () => {
     const args = argsError("bad arg");
     expect(args.details.code).toBe(ErrorCode.MISSING_ARGUMENT);
     expect(args.exitCode).toBe(ExitCode.ARGS);
@@ -266,23 +252,17 @@ describe("errors module", () => {
     expect(api.details.status).toBe(500);
     expect(api.details.path).toBe("/me");
 
-    const auth = authError("not logged in");
-    expect(auth.details.code).toBe(ErrorCode.NOT_LOGGED_IN);
+    const auth = authError("oauth failed", ErrorCode.OAUTH_FAILED);
+    expect(auth.details.code).toBe(ErrorCode.OAUTH_FAILED);
+    expect(auth.exitCode).toBe(ExitCode.AUTH);
 
     const net = networkError("timeout");
     expect(net.details.code).toBe(ErrorCode.NETWORK_ERROR);
   });
 
-  test("apiError with custom code preserves it", () => {
-    const { apiError, ErrorCode: EC } = require("../errors.js");
-    const err = apiError("deprecated", { code: EC.DEPRECATED, status: 403, deprecated: true });
-    expect(err.details.code).toBe("DEPRECATED");
-    expect(err.details.deprecated).toBe(true);
-  });
-
-  test("error codes are exhaustive strings", () => {
+  test("error codes are exhaustive uppercase strings", () => {
     const codes = Object.values(ErrorCode) as string[];
-    expect(codes.length).toBeGreaterThan(0);
+    expect(codes).toContain("OAUTH_FAILED");
     for (const code of codes) {
       expect(typeof code).toBe("string");
       expect(code).toBe(code.toUpperCase());

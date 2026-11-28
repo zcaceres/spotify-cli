@@ -62,13 +62,12 @@ turned up. Each has a [spec](specs/) and a scenario in `scenarios/auth/`.
    ([spec](specs/03-token-refresh/spec.md), `scenarios/auth/03-token-refresh.txt`)
 4. **04: HTTP resilience & error/exit contract.** Enforces 15s timeout, `429`-only retries (3 attempts, 1s floor, 60s cap, no post-final sleep), clean `stderr` notices, and full status → `ErrorCode`/`ExitCode` mapping. Covers AU-9, AU-10.
    ([spec](specs/04-http-resilience/spec.md), `scenarios/auth/04-http-resilience.txt`)
+5. **05: Real CLI & OS integration wiring.** Wires the real `spotify` binary (`src/cli.ts`, `src/commands/auth.ts`, `src/api/client.ts`, `src/errors.ts`, `src/output.ts`) onto `src/auth/` and `src/http/` with real atomic `0o600` disk adapters, Windows `cmd /c start`, `AbortSignal.timeout(15_000)`, `OAUTH_FAILED`, and clean `stderr` notices. Covers AU-1..AU-11 in production CLI.
+   ([spec](specs/05-cli-wiring/spec.md))
 
 ### Next
 
-In the order we expect to build them; reorder freely. Each says where it came from: criteria, a finding (a
-`/dd-verify` note) or a decision.
-
-- **05: Real CLI & OS integration wiring.** Wires the real `spotify` binary (`src/cli.ts`, `src/commands/auth.ts`, `src/api/client.ts`, `src/errors.ts`, `src/output.ts`) onto `src/auth/` and `src/http/` with real atomic `0o600` disk adapters, Windows `cmd /c start`, `AbortSignal.timeout(15_000)`, `OAUTH_FAILED`, and clean `stderr` notices. From AU-1..AU-11, D11–D21.
+*(All Auth slices are complete. Run the manual smoke tests in [runbook.md](runbook.md) against a real Spotify Developer app.)*
 
 ## Deferred
 

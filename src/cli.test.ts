@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { parseArgs } from "./cli.js";
+import pkg from "../package.json";
+import { extractGlobalFlags, parseArgs } from "./cli.js";
 import { VERSION } from "./config.js";
 
 /** Helper: build a fake argv array as if invoked as `bun cli.ts ...args`. */
@@ -34,10 +35,31 @@ describe("subcommand resolution", () => {
     expect(result.args.positional).toEqual([]);
   });
 
-  test("resolves auth status subcommand", () => {
-    const result = parseArgs(argv("auth", "status"));
-    expect(result.command).toBe("auth status");
-    expect(result.args.positional).toEqual([]);
+  test("resolves auth login, auth logout, and auth status subcommands (D4, D6)", () => {
+    expect(parseArgs(argv("auth", "login", "--no-browser", "--client-id", "abc"))).toEqual({
+      command: "auth login",
+      args: { positional: [], flags: { "no-browser": "", "client-id": "abc" }, multiFlags: {} },
+    });
+    expect(parseArgs(argv("auth", "logout")).command).toBe("auth logout");
+    expect(parseArgs(argv("auth", "status")).command).toBe("auth status");
+  });
+
+  test("boolean flags never swallow following positional arguments (D13, I7)", () => {
+    const createRes = parseArgs(argv("playlist", "create", "--public", "My Playlist"));
+    expect(createRes.command).toBe("playlist create");
+    expect(createRes.args.flags.public).toBe("");
+    expect(createRes.args.positional).toEqual(["My Playlist"]);
+
+    const transferRes = parseArgs(argv("transfer", "--play", "dev123"));
+    expect(transferRes.command).toBe("transfer");
+    expect(transferRes.args.flags.play).toBe("");
+    expect(transferRes.args.positional).toEqual(["dev123"]);
+  });
+
+  test("supports -h on subcommands (D13)", () => {
+    const res = parseArgs(argv("auth", "login", "-h"));
+    expect(res.command).toBe("auth login");
+    expect(res.args.flags.help).toBe("");
   });
 
   test("resolves track save subcommand", () => {
@@ -175,6 +197,10 @@ describe("--help flag", () => {
 // --- error cases ---
 
 describe("--version flag", () => {
+  test("VERSION stays in sync with package.json (D14)", () => {
+    expect(VERSION).toBe(pkg.version);
+  });
+
   test("--version is parsed as a command", () => {
     const result = parseArgs(argv("--version"));
     expect(result.command).toBe("--version");
@@ -215,6 +241,13 @@ describe("parseArgs errors", () => {
 // --- --text flag integration ---
 
 describe("--text flag", () => {
+  test("extractGlobalFlags honors --text=true, --text=false, and rejects invalid values (D13, I7)", () => {
+    expect(extractGlobalFlags(argv("auth", "status", "--text=true")).isTextMode).toBe(true);
+    expect(extractGlobalFlags(argv("auth", "status", "--text=false")).isTextMode).toBe(false);
+    expect(extractGlobalFlags(argv("auth", "status", "--text", "--text=false")).isTextMode).toBe(false);
+    expect(() => extractGlobalFlags(argv("auth", "status", "--text=bogus"))).toThrow(/Invalid value for --text/);
+  });
+
   test("--text does not consume the next positional argument", async () => {
     const proc = Bun.spawn(["bun", "run", "src/cli.ts", "help", "--text"], {
       stdout: "pipe",

@@ -7,6 +7,12 @@
  * @module
  */
 
+import {
+  formatAuthStatus as formatAuthStatusLines,
+  formatLogin as formatLoginLines,
+  formatLogout as formatLogoutLines,
+} from "./auth/format.ts";
+import type { AuthStatusResult, LoginResult, LogoutResult } from "./auth/nouns.ts";
 import { VERSION } from "./config.js";
 
 // ── Helpers ──
@@ -416,20 +422,47 @@ export function formatUnfollow(data: unknown): string {
 // ── Auth ──
 
 export function formatLogin(data: unknown): string {
-  if (typeof data === "object" && data !== null && (data as Rec).status === "logged_in") return "Logged in";
+  if (typeof data === "object" && data !== null && (data as Rec).status === "logged_in") {
+    const d = data as Rec;
+    const scope = Array.isArray(d.scope)
+      ? d.scope.map((s) => String(s))
+      : typeof d.scope === "string"
+        ? d.scope.split(/\s+/).filter((s) => s.length > 0)
+        : [];
+    const result: LoginResult = {
+      status: "logged_in",
+      expires_at: typeof d.expires_at === "number" ? d.expires_at : 0,
+      scope,
+    };
+    return formatLoginLines(result, "text").join("\n");
+  }
   return str(data);
 }
 
 export function formatLogout(): string {
-  return "Logged out";
+  const result: LogoutResult = { status: "logged_out" };
+  return formatLogoutLines(result, "text").join("\n");
 }
 
 export function formatAuthStatus(data: unknown): string {
-  if (typeof data !== "object" || data === null) return "Not logged in";
+  if (typeof data !== "object" || data === null) {
+    return formatAuthStatusLines({ status: "not_logged_in" }, "text").join("\n");
+  }
   const d = data as Rec;
-  if (d.status === "not_logged_in") return "Not logged in";
-  if (d.status === "expired") return "Session expired";
-  return `Logged in (${d.status})`;
+  let status: AuthStatusResult;
+  if (d.status === "corrupted") {
+    status = { status: "corrupted", error: "TOKEN_CORRUPTED" };
+  } else if (d.status === "valid" || d.status === "expired") {
+    const scope = Array.isArray(d.scope) ? d.scope.map((s) => String(s)) : [];
+    status = {
+      status: d.status,
+      expires_at: typeof d.expires_at === "number" ? d.expires_at : 0,
+      scope,
+    };
+  } else {
+    status = { status: "not_logged_in" };
+  }
+  return formatAuthStatusLines(status, "text").join("\n");
 }
 
 // ── Help / Version ──
