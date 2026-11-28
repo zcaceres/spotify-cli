@@ -1,0 +1,79 @@
+# AU-6: Unauthenticated request fails with ExitCode.AUTH (2) and NOT_LOGGED_IN
+> api-request /me
+error: [2/NOT_LOGGED_IN] Not logged in. Run `spotify auth login` first.
+
+# AU-6 & I6: Corrupted tokens.json fails with ExitCode.AUTH (2) and TOKEN_CORRUPTED
+> store corrupt-tokens
+tokens corrupted
+
+> api-request /me
+error: [2/TOKEN_CORRUPTED] Corrupted tokens file. Run `spotify auth login` to re-authenticate.
+
+# Establish a valid session first
+> reset
+the world is back to its fixtures
+
+> oauth callback auth_code_1 MATCH
+queued callback code=auth_code_1 state=MATCH
+
+> auth-login --client-id my_client_id
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=my_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_1&state=mock_state_1
+{"status":"logged_in","expires_at":1767607200000,"scope":["user-read-playback-state","user-modify-playback-state","user-read-currently-playing","user-read-private","user-read-email","user-read-recently-played","user-top-read","user-library-read","user-library-modify","user-follow-read","user-follow-modify","playlist-read-private","playlist-read-collaborative","playlist-modify-public","playlist-modify-private","user-read-playback-position"]}
+
+> api-request /me
+200 {"ok":true,"path":"/me","token":"mock_access_1"}
+
+> store writes
+session_writes=1
+
+# AU-7 & D11 & D15 & I6: Proactive refresh within 60s preserves omitted refresh_token and scope and writes atomically once
+> clock advance 59m
+2026-01-05T09:59:00.000Z
+
+> oauth refresh-omit refresh_token
+next refresh will omit refresh_token
+
+> oauth refresh-omit scope
+next refresh will omit scope
+
+> api-request /me
+200 {"ok":true,"path":"/me","token":"mock_access_2"}
+
+> store writes
+session_writes=2
+
+> auth-status
+{"status":"valid","expires_at":1767610740000,"scope":["user-read-playback-state","user-modify-playback-state","user-read-currently-playing","user-read-private","user-read-email","user-read-recently-played","user-top-read","user-library-read","user-library-modify","user-follow-read","user-follow-modify","playlist-read-private","playlist-read-collaborative","playlist-modify-public","playlist-modify-private","user-read-playback-position"]}
+
+# AU-8 & D11 & D15: Reactive refresh retries once on HTTP 401 and writes session atomically once
+> spotify next-status 401
+queued spotify status=401
+
+> api-request /me
+200 {"ok":true,"path":"/me","token":"mock_access_3"}
+
+> store writes
+session_writes=3
+
+# AU-8 & D11: Reactive refresh failure returns TOKEN_EXPIRED (exit 2)
+> spotify next-status 401
+queued spotify status=401
+
+> oauth refresh-fail 400
+next token refresh will fail with HTTP 400
+
+> api-request /me
+error: [2/TOKEN_EXPIRED] Token refresh failed (400): invalid_grant
+
+# AU-8 & D11: Repeated HTTP 401 after reactive refresh fails with TOKEN_EXPIRED (no retry loop)
+> spotify next-status 401
+queued spotify status=401
+
+> spotify next-status 401
+queued spotify status=401
+
+> api-request /me
+error: [2/TOKEN_EXPIRED] Unauthorized (token may be expired)
+
+> store writes
+session_writes=4

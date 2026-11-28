@@ -20,5 +20,9 @@ export type Command = {
   /** Short description shown in `help`. */
   readonly summary: string;
   /** Execute the command against the current harness {@link World}. */
-  readonly run: (args: readonly string[], world: World) => Promise<Result<readonly string[], string>>;
+  readonly run: (
+    args: readonly string[],
+    world: World,
+    emit: (line: string) => void,
+  ) => Promise<Result<readonly string[], string>>;
 };

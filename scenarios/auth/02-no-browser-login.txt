@@ -40,36 +40,42 @@ error: [1/INVALID_ARGUMENT] Invalid value for --no-browser: bogus
 the world is back to its fixtures
 
 > auth-login --no-browser --client-id my_client_id
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=my_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_1&state=mock_state_1
 error: [2/OAUTH_FAILED] No callback URL provided on stdin
 
 > terminal paste AQBbareCodeOnly123
 queued stdin
 
 > auth-login --no-browser --client-id my_client_id
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=my_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_2&state=mock_state_2
 error: [2/OAUTH_FAILED] Invalid callback URL: paste the full redirected URL
 
 > terminal paste https://example.com/callback?code=c&state=mock_state_3
 queued stdin
 
 > auth-login --no-browser --client-id my_client_id
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=my_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_3&state=mock_state_3
 error: [2/OAUTH_FAILED] Invalid callback URL: expected redirect URI http://127.0.0.1:8888/callback
 
 > terminal paste http://127.0.0.1:8888/callback?error=access_denied&state=mock_state_4
 queued stdin
 
 > auth-login --no-browser --client-id my_client_id
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=my_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_4&state=mock_state_4
 error: [2/OAUTH_FAILED] OAuth error: access_denied
 
 > terminal paste http://127.0.0.1:8888/callback?code=only_code
 queued stdin
 
 > auth-login --no-browser --client-id my_client_id
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=my_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_5&state=mock_state_5
 error: [2/OAUTH_FAILED] Missing code or state in callback
 
 > terminal paste http://127.0.0.1:8888/callback?code=c&state=wrong_state
 queued stdin
 
 > auth-login --no-browser --client-id my_client_id
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=my_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_6&state=mock_state_6
 error: [2/OAUTH_FAILED] State mismatch — possible CSRF attack
 
 > store inspect

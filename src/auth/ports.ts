@@ -1,11 +1,13 @@
 import type { Result } from "../shared/types.ts";
 import type {
   AuthError,
+  AuthedHttpResponse,
   AuthSession,
   ClientConfig,
   ClientId,
   OAuthCallback,
   PkceChallenge,
+  RefreshRequest,
   StoredSessionRead,
 } from "./nouns.ts";
 
@@ -62,3 +64,9 @@ export type TokenExchangeRequest = {
 
 /** Port to exchange an OAuth authorization code for tokens at Spotify Accounts. */
 export type ExchangeAuthCode = (request: TokenExchangeRequest) => Promise<Result<unknown, AuthError>>;
+
+/** Port to refresh an expired access token at Spotify Accounts (`grant_type=refresh_token`). */
+export type RefreshAccessToken = (request: RefreshRequest) => Promise<Result<unknown, AuthError>>;
+
+/** Port to send an authenticated request to Spotify Web API. */
+export type SendAuthedRequest = (accessToken: string, path: string) => Promise<Result<AuthedHttpResponse, AuthError>>;

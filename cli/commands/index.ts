@@ -1,8 +1,9 @@
 import type { Command } from "../command.ts";
-import { authLogin, authLogout, authStatusCmd } from "./auth.ts";
+import { apiRequest, authLogin, authLogout, authStatusCmd } from "./auth.ts";
 import { browser } from "./browser.ts";
 import { clock } from "./clock.ts";
 import { oauth } from "./oauth.ts";
+import { spotify } from "./spotify.ts";
 import { store } from "./store.ts";
 import { terminal } from "./terminal.ts";
 
@@ -11,12 +12,14 @@ import { terminal } from "./terminal.ts";
  * external system's world commands in `./<system>.ts`. `help` and `reset` belong to the session.
  */
 export const commands: Readonly<Record<string, Command>> = {
+  "api-request": apiRequest,
   "auth-login": authLogin,
   "auth-status": authStatusCmd,
   "auth-logout": authLogout,
   browser,
   clock,
   oauth,
+  spotify,
   store,
   terminal,
 };

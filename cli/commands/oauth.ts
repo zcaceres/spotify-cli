@@ -5,8 +5,8 @@ import type { Command } from "../command.ts";
 export const oauth: Command = {
   kind: "world",
   usage:
-    "oauth callback <code> <state|MATCH> | oauth callback-error <err> | oauth callback-stray | oauth callback-timeout | oauth port-in-use | oauth inspect | oauth exchange-fail <status> | oauth exchange-network-fail",
-  summary: "script OAuth callback deliveries, inspect binds, and trigger exchange failures",
+    "oauth callback <code> <state|MATCH> | oauth callback-error <err> | oauth callback-stray | oauth callback-timeout | oauth port-in-use | oauth inspect | oauth exchange-fail <status> | oauth exchange-network-fail | oauth refresh-omit <refresh_token|scope> | oauth refresh-fail <status>",
+  summary: "script OAuth callback deliveries, inspect binds, and trigger exchange/refresh behaviors",
   run: async ([sub, arg1, arg2], world) => {
     switch (sub) {
       case "callback": {
@@ -39,6 +39,17 @@ export const oauth: Command = {
       case "exchange-network-fail":
         world.spotifyAccounts.failNextExchangeNetwork();
         return ok(["next token exchange will fail with network error"]);
+      case "refresh-omit": {
+        if (arg1 !== "refresh_token" && arg1 !== "scope") return err(`usage: ${oauth.usage}`);
+        world.spotifyAccounts.omitNextRefreshField(arg1);
+        return ok([`next refresh will omit ${arg1}`]);
+      }
+      case "refresh-fail": {
+        const status = Number(arg1);
+        if (!Number.isInteger(status) || status < 400) return err(`not an HTTP error status: "${arg1 ?? ""}"`);
+        world.spotifyAccounts.failNextRefreshHttp(status);
+        return ok([`next token refresh will fail with HTTP ${status}`]);
+      }
       default:
         return err(`usage: ${oauth.usage}`);
     }

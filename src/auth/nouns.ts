@@ -107,7 +107,30 @@ export type LoginPlan = {
 };
 
 /** Machine-readable error codes emitted by the auth context. */
-export type AuthErrorCode = "INVALID_ARGUMENT" | "MISSING_CLIENT_ID" | "OAUTH_FAILED" | "NETWORK_ERROR";
+export type AuthErrorCode =
+  | "INVALID_ARGUMENT"
+  | "MISSING_CLIENT_ID"
+  | "NOT_LOGGED_IN"
+  | "TOKEN_EXPIRED"
+  | "TOKEN_CORRUPTED"
+  | "OAUTH_FAILED"
+  | "NETWORK_ERROR";
+
+/** Request payload sent to Spotify Accounts to refresh an access token. */
+export type RefreshRequest = {
+  /** Current stored refresh token. */
+  readonly refreshToken: string;
+  /** Resolved Spotify app Client ID. */
+  readonly clientId: ClientId;
+};
+
+/** Raw response returned by an authenticated Spotify Web API request. */
+export type AuthedHttpResponse = {
+  /** HTTP status code returned by Spotify Web API. */
+  readonly status: number;
+  /** Optional parsed JSON body. */
+  readonly body?: unknown;
+};
 
 /** Exit codes emitted by the auth context (`1` args, `2` auth, `4` network). */
 export type AuthExitCode = 1 | 2 | 4;

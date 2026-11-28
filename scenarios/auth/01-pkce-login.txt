@@ -104,6 +104,7 @@ notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=env_c
 queued callback error=access_denied
 
 > auth-login --client-id typo_client_id
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=typo_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_4&state=mock_state_4
 error: [2/OAUTH_FAILED] OAuth error: access_denied
 
 > store inspect
@@ -124,18 +125,21 @@ error: [2/OAUTH_FAILED] Callback port 8888 is already in use; retry with --no-br
 queued callback error=access_denied
 
 > auth-login --client-id my_client_id
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=my_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_2&state=mock_state_2
 error: [2/OAUTH_FAILED] OAuth error: access_denied
 
 > oauth callback auth_code_bad wrong_state
 queued callback code=auth_code_bad state=wrong_state
 
 > auth-login --client-id my_client_id
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=my_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_3&state=mock_state_3
 error: [2/OAUTH_FAILED] State mismatch — possible CSRF attack
 
 > oauth callback-timeout
 next callback will time out
 
 > auth-login --client-id my_client_id
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=my_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_4&state=mock_state_4
 error: [2/OAUTH_FAILED] OAuth callback timed out after 120 seconds
 
 > oauth callback auth_code_4 MATCH
@@ -145,6 +149,7 @@ queued callback code=auth_code_4 state=MATCH
 next token exchange will fail with HTTP 400
 
 > auth-login --client-id my_client_id
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=my_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_5&state=mock_state_5
 error: [2/OAUTH_FAILED] Token exchange failed (400): invalid_grant
 
 > oauth callback auth_code_5 MATCH
@@ -154,6 +159,7 @@ queued callback code=auth_code_5 state=MATCH
 next token exchange will fail with network error
 
 > auth-login --client-id my_client_id
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=my_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_6&state=mock_state_6
 error: [4/NETWORK_ERROR] Token exchange failed: ECONNREFUSED
 
 # AU-3 & D20 & I6: Failed login attempts never write Auth Session or Client Config
