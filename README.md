@@ -37,7 +37,9 @@ bun run src/cli.ts <command>  # instead of `spotify <command>`
 ### Log in
 
 ```bash
-spotify login --client-id <your-client-id>
+spotify auth login --client-id <your-client-id>
+# Headless / SSH environments:
+spotify auth login --no-browser --client-id <your-client-id>
 ```
 
 ### Try it

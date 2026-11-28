@@ -46,13 +46,13 @@ Playback controls require Spotify Premium. Search and library commands work with
 
 ## Authentication
 
-The CLI uses OAuth 2.0 PKCE, so it needs no client secret. Log in before running commands:
+The CLI uses OAuth 2.0 PKCE, so it needs no client secret. Log in before running commands (you can also set `SPOTIFY_CLIENT_ID` instead of passing `--client-id`):
 
 ```bash
-spotify login --client-id <your-client-id>
+spotify auth login --client-id <your-client-id>
 ```
 
-Your browser opens for approval. Tokens are then saved to `~/.spotify-cli/tokens.json` and refreshed as needed.
+Your browser opens for approval. For headless or SSH environments, pass `--no-browser` and paste the full redirected callback URL when prompted. Tokens are saved atomically (`0o600`) to `~/.spotify-cli/tokens.json` and refreshed automatically.
 
 ## First commands
 
