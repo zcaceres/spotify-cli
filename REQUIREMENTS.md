@@ -53,11 +53,14 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **Auth Session:** stored OAuth 2.0 PKCE token set (`access_token`, `refresh_token`, `expires_at` in Unix ms, `scope` as `string[]`) persisted at `~/.spotify-cli/tokens.json` (D11, D12).
 - **Auth Status** *(derived)*: `valid`, `expired`, `corrupted`, or `not_logged_in`, computed from the stored Auth Session and the Clock (D11, D12).
 - **Client Config:** persisted Spotify app Client ID at `~/.spotify-cli/config.json`, overridden by `--client-id` or `SPOTIFY_CLIENT_ID` (D11).
+- **Retry Plan:** bounded retry delay or immediate failure outcome for an HTTP `429` response (D9, D16, D23).
+- **HTTP Response Outcome:** classified empty (`204`/non-JSON `2xx`) or JSON result of a Spotify Web API response (D9, D13, D23).
 - **Metadata Cache:** file-backed LRU store at `~/.spotify-cli/cache.json` (max 500 entries, `<type>:<id>` key, 24h TTL) holding Item Summaries (D8).
 
 ### Verbs
 
-- **login / logout / check auth status:** authenticate via PKCE (local callback or `--no-browser` paste), delete stored tokens, or inspect Auth Status (D6, D11).
+- **login / logout / check auth status / refresh session:** authenticate via PKCE (local callback or `--no-browser` paste), delete stored tokens, inspect Auth Status, or exchange a `refresh_token` at Spotify Accounts (proactively within 60s of expiry or reactively once on HTTP `401`) and persist the updated Auth Session atomically while preserving omitted `refresh_token` and `scope` (D6, D11, D15, D21, D22).
+- **send API request / plan rate limit retry / classify response:** execute an authenticated Spotify Web API request with token refresh, 15s timeout, bounded `429` retry planning, and deterministic HTTP response classification (D9, D11, D13, D16, D21, D23).
 - **play / pause / skip next / skip prev / seek / set volume / set shuffle / set repeat / transfer / get state / get now / list devices / get recent:** control and inspect active Spotify playback and devices (D3, D6).
 - **list queue / add to queue:** inspect upcoming queue items or append an item to the playback queue (D6, D10, D12).
 - **search / find track:** search the Spotify catalog by query and type, or look up an exact track by title and artist (D2, D6).
@@ -236,6 +239,14 @@ for an undecided rule and will change with it.
 ### D21. Independent proactive and reactive 401 token refresh
 
 - **Decided (2026-11-28):** Proactive 60-second expiry refresh and reactive HTTP `401` refresh-and-retry operate independently within a single authenticated API request (allowing up to 2 refreshes in one request: proactive refresh before the first call, plus one reactive refresh-and-retry if Spotify still returns `401`), enabling recovery from transient Spotify token-propagation glitches while keeping reactive retries strictly bounded to one attempt (D11, D15).
+
+### D22. Auth token refresh Terminology
+
+- **Decided (2026-11-28):** Add **refresh session** to Terminology → Verbs covering proactive (within 60s of expiry) and reactive (once on HTTP `401`) token refresh with atomic persistence and omitted `refresh_token`/`scope` preservation (D11, D15, D21). Retain `completeRefresh` as the pure exchange-completion verb in `src/auth/verbs.ts`.
+
+### D23. HTTP resilience Terminology
+
+- **Decided (2026-11-28):** Add HTTP resilience vocabulary to Terminology — Nouns: **Retry Plan** (`RetryPlan`) and **HTTP Response Outcome** (`HttpResponseOutcome`); Verbs: **send API request**, **plan rate limit retry** (`planRateLimitRetry`), and **classify response** (`classifyResponse`) (D9, D13, D16, I5). Retain `api-request` as the harness domain command name.
 
 ## Undecided Questions
 

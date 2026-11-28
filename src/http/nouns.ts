@@ -26,7 +26,7 @@ export type HttpError = {
   readonly message: string;
 };
 
-/** Outcome of deciding how to handle an HTTP 429 response (D9, D16, I5). */
+/** Outcome of evaluating how to handle an HTTP 429 response (D9, D16, I5). */
 export type RetryPlan =
   | { readonly kind: "retry"; readonly waitMs: number }
   | { readonly kind: "fail"; readonly error: HttpError };

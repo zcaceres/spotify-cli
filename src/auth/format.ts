@@ -1,13 +1,14 @@
-import type { AuthError, AuthStatusResult, LoginResult, LogoutResult, OutputFormat } from "./nouns.ts";
+import type { OutputMode } from "../shared/types.ts";
+import type { AuthError, AuthStatus, LoginResult, LogoutResult } from "./nouns.ts";
 
 /**
  * Format a {@link LoginResult} in JSON or `--text` mode with full field parity (D1, D12, I1, I9).
  *
  * @param result - Structured login result.
- * @param format - Target output format.
+ * @param format - Target output mode.
  * @returns Non-empty output lines.
  */
-export function formatLogin(result: LoginResult, format: OutputFormat): readonly string[] {
+export function formatLogin(result: LoginResult, format: OutputMode): readonly string[] {
   switch (format) {
     case "json":
       return [JSON.stringify(result)];
@@ -19,13 +20,13 @@ export function formatLogin(result: LoginResult, format: OutputFormat): readonly
 }
 
 /**
- * Format an {@link AuthStatusResult} in JSON or `--text` mode with full field parity (D1, D11, D12, D17, I1, I9).
+ * Format an {@link AuthStatus} in JSON or `--text` mode with full field parity (D1, D11, D12, D17, I1, I9).
  *
  * @param result - Derived auth status result.
- * @param format - Target output format.
+ * @param format - Target output mode.
  * @returns Non-empty output lines.
  */
-export function formatAuthStatus(result: AuthStatusResult, format: OutputFormat): readonly string[] {
+export function formatAuthStatus(result: AuthStatus, format: OutputMode): readonly string[] {
   if (format === "json") {
     return [JSON.stringify(result)];
   }
@@ -51,10 +52,10 @@ export function formatAuthStatus(result: AuthStatusResult, format: OutputFormat)
  * Format a {@link LogoutResult} in JSON or `--text` mode (D1, D17, I1).
  *
  * @param result - Logout result.
- * @param format - Target output format.
+ * @param format - Target output mode.
  * @returns Non-empty output lines.
  */
-export function formatLogout(result: LogoutResult, format: OutputFormat): readonly string[] {
+export function formatLogout(result: LogoutResult, format: OutputMode): readonly string[] {
   switch (format) {
     case "json":
       return [JSON.stringify(result)];

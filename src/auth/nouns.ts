@@ -138,7 +138,7 @@ export type AuthError = {
 };
 
 /** Output contract for `auth status` (always exits `0`, D17). */
-export type AuthStatusResult =
+export type AuthStatus =
   | { readonly status: "not_logged_in" }
   | { readonly status: "corrupted"; readonly error: "TOKEN_CORRUPTED" }
   | { readonly status: "valid"; readonly expires_at: number; readonly scope: readonly string[] }
@@ -159,6 +159,3 @@ export type LogoutResult = {
   /** Fixed status indicator. */
   readonly status: "logged_out";
 };
-
-/** Supported CLI output formats (D1). */
-export type OutputFormat = "json" | "text";

@@ -20,7 +20,7 @@ token refresh within 60 seconds of expiry, and reactive single refresh-and-retry
 **In:**
 - `src/auth/nouns.ts`: add `"NOT_LOGGED_IN" | "TOKEN_EXPIRED" | "TOKEN_CORRUPTED"` to `AuthErrorCode` and add
   `RefreshRequest`.
-- `src/auth/queries.ts`: pure derived query `needsProactiveRefresh(session, now)`.
+- `src/auth/queries.ts`: reuses derived query `authStatus(read, now)` (`status === "expired"`) for the 60-second proactive refresh buffer (D11).
 - `src/auth/verbs.ts`: pure verbs `requireSession(read)` and `completeRefresh(rawResponse, prior, now)`.
 - `src/auth/ports.ts`: `RefreshAccessToken` (HTTP request port lives in `src/http/ports.ts` as `SendHttpRequest`).
 - In-memory mocks:
@@ -31,13 +31,14 @@ token refresh within 60 seconds of expiry, and reactive single refresh-and-retry
   `oauth refresh-fail <status>`, `spotify next-status <status>`.
 
 **Out:**
-- HTTP `429` retry policy, 15s request timeout, `403`/`404`/`5xx`/`204` status mapping, and real CLI wiring (Slice 04).
+- HTTP `429` retry policy, 15s request timeout, and `403`/`404`/`5xx`/`204` status mapping (Slice 04).
+- Real CLI wiring (Slice 05).
 
 ## Vocabulary
 
 The Terminology this slice uses.
 
-- **Auth Session**, **Client Config**, **Auth Status**
+- **Auth Session**, **Client Config**, **Auth Status**, **refresh session** (D22), **send API request** (D23)
 
 ## What it reads and writes
 
@@ -60,13 +61,13 @@ The derived nouns this slice computes. Never stored, never refused.
 
 | Function | Definition |
 |---|---|
-| `needsProactiveRefresh(session, now)` | `true` when `now.getTime() >= session.expiresAt - 60_000`, otherwise `false` (D11). |
+| `authStatus(read, now)` | Reused from Slice 01; returns `status: "expired"` when `now.getTime() >= session.expiresAt - 60_000`, otherwise `status: "valid"` (D11). |
 
 ## Harness
 
 | Command | Kind | What it does |
 |---|---|---|
-| `api-request <path>` | domain | Loads session (`requireSession`), runs proactive refresh if `needsProactiveRefresh` (writing session once), sends authenticated request; independently on HTTP `401`, refreshes once reactively (writing session once, up to 2 refreshes total per D21) and retries once; fails with `TOKEN_EXPIRED` if refresh fails or retry still returns `401`. Prints `<status> <json>`. |
+| `api-request <path>` | domain | Loads session (`requireSession`), runs proactive refresh if `authStatus({ kind: "present", session }, now).status === "expired"` (writing session once), sends authenticated request; independently on HTTP `401`, refreshes once reactively (writing session once, up to 2 refreshes total per D21) and retries once; fails with `TOKEN_EXPIRED` if refresh fails or retry still returns `401`. Prints `<status> <json>`. |
 | `store writes` | world | Prints `session_writes=<count>` showing how many atomic writes to `tokens.json` occurred. |
 | `oauth refresh-omit <refresh_token\|scope>` | world | Makes the next Spotify Accounts refresh response omit `refresh_token` or `scope`. |
 | `oauth refresh-fail <status>` | world | Makes the next Spotify Accounts token refresh return HTTP `<status>`. |
@@ -78,5 +79,5 @@ The derived nouns this slice computes. Never stored, never refused.
 
 ## Tests
 
-- **Domain unit tests** (`src/auth/auth.test.ts`): pure given/when/then tests for `requireSession` (`missing`, `corrupted`, `present`), `needsProactiveRefresh` (boundary at `expiresAt - 60_001` vs `expiresAt - 60_000`), and `completeRefresh` (full payload, omitted `refresh_token`, omitted/empty `scope`, malformed payload).
+- **Domain unit tests** (`src/auth/auth.test.ts`): pure given/when/then tests for `requireSession` (`missing`, `corrupted`, `present`), `authStatus` (boundary at `expiresAt - 61_000`, `expiresAt - 60_001`, `expiresAt - 60_000`, and past `expiresAt`), and `completeRefresh` (full payload, omitted `refresh_token`, omitted/empty `scope`, malformed payload).
 - **Scenario:** `scenarios/auth/03-token-refresh.txt`.

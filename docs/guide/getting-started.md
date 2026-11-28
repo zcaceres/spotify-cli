@@ -116,6 +116,6 @@ Errors go to stderr as JSON, or plain text with `--text`. Each includes an [erro
 
 **"No active device":** Open Spotify on your phone, desktop, or the web before running playback commands. Use `spotify devices` to list devices.
 
-**"Token expired":** If token refresh fails, run `spotify login --client-id <id>` again.
+**"Token expired":** If token refresh fails, run `spotify auth login --client-id <id>` again.
 
 **"Command not found: spotify":** Put the binary in your PATH or run it with its full path.

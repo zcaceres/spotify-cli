@@ -76,10 +76,12 @@ export default defineConfig({
           text: 'Auth',
           collapsed: false,
           items: [
-            { text: 'auth/flow', link: '/api/auth/flow' },
-            { text: 'auth/token-store', link: '/api/auth/token-store' },
+            { text: 'auth/nouns', link: '/api/auth/nouns' },
+            { text: 'auth/verbs', link: '/api/auth/verbs' },
+            { text: 'auth/queries', link: '/api/auth/queries' },
+            { text: 'auth/ports', link: '/api/auth/ports' },
+            { text: 'auth/format', link: '/api/auth/format' },
             { text: 'auth/pkce', link: '/api/auth/pkce' },
-            { text: 'auth/server', link: '/api/auth/server' },
           ],
         },
         {

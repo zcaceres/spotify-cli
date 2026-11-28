@@ -1,6 +1,6 @@
 import { formatAuthError, formatAuthStatus, formatLogin, formatLogout } from "../../src/auth/format.ts";
-import { type AuthSession, OAUTH_REDIRECT_URI, type OAuthCallback, type OutputFormat } from "../../src/auth/nouns.ts";
-import { authStatus, needsProactiveRefresh } from "../../src/auth/queries.ts";
+import { type AuthSession, OAUTH_REDIRECT_URI, type OAuthCallback } from "../../src/auth/nouns.ts";
+import { authStatus } from "../../src/auth/queries.ts";
 import {
   completeLogin,
   completeRefresh,
@@ -11,14 +11,15 @@ import {
   startLogin,
   validateCallback,
 } from "../../src/auth/verbs.ts";
+import { formatHttpError } from "../../src/http/format.ts";
 import type { RawHttpResponse } from "../../src/http/nouns.ts";
-import { classifyResponse, formatHttpError, planRateLimitRetry } from "../../src/http/verbs.ts";
-import { err, ok, type Result } from "../../src/shared/types.ts";
+import { classifyResponse, planRateLimitRetry } from "../../src/http/verbs.ts";
+import { err, type OutputMode, ok, type Result } from "../../src/shared/types.ts";
 import type { Command } from "../command.ts";
 import type { World } from "../world.ts";
 
 type ParsedAuthArgs = {
-  readonly format: OutputFormat;
+  readonly format: OutputMode;
   readonly noBrowser: boolean;
   readonly clientIdFlag?: string;
 };
@@ -34,7 +35,7 @@ function parseBoolFlag(token: string, flagName: string): Result<boolean, string>
 }
 
 function parseLoginArgs(args: readonly string[]): Result<ParsedAuthArgs, string> {
-  let format: OutputFormat = "json";
+  let format: OutputMode = "json";
   let noBrowser = false;
   let clientIdFlag: string | undefined;
 
@@ -73,8 +74,8 @@ function parseLoginArgs(args: readonly string[]): Result<ParsedAuthArgs, string>
   return clientIdFlag === undefined ? ok({ format, noBrowser }) : ok({ format, noBrowser, clientIdFlag });
 }
 
-function parseFormatArgs(args: readonly string[]): Result<OutputFormat, string> {
-  let format: OutputFormat = "json";
+function parseFormatArgs(args: readonly string[]): Result<OutputMode, string> {
+  let format: OutputMode = "json";
   for (const token of args) {
     const textFlag = parseBoolFlag(token, "text");
     if (textFlag !== undefined) {
@@ -247,7 +248,7 @@ export const apiRequest: Command = {
     if (!sessionResult.ok) return err(formatAuthError(sessionResult.error));
 
     let session = sessionResult.value;
-    if (needsProactiveRefresh(session, world.clock.now())) {
+    if (authStatus({ kind: "present", session }, world.clock.now()).status === "expired") {
       const refreshed = await refreshAndPersist(session, world);
       if (!refreshed.ok) return refreshed;
       session = refreshed.value;

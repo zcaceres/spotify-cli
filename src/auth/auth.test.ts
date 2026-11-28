@@ -8,7 +8,7 @@ import {
   REQUIRED_SCOPES,
   SPOTIFY_AUTHORIZE_URL,
 } from "./nouns.ts";
-import { authStatus, needsProactiveRefresh } from "./queries.ts";
+import { authStatus } from "./queries.ts";
 import {
   completeLogin,
   completeRefresh,
@@ -238,6 +238,19 @@ describe("authStatus", () => {
       scope: session.scope,
     });
   });
+
+  it("returns valid 61s before expiry and expired past expiresAt", () => {
+    expect(authStatus({ kind: "present", session }, new Date(session.expiresAt - 61_000))).toEqual({
+      status: "valid",
+      expires_at: session.expiresAt,
+      scope: session.scope,
+    });
+    expect(authStatus({ kind: "present", session }, new Date(session.expiresAt + 1_000))).toEqual({
+      status: "expired",
+      expires_at: session.expiresAt,
+      scope: session.scope,
+    });
+  });
 });
 
 describe("requireSession", () => {
@@ -268,24 +281,6 @@ describe("requireSession", () => {
         message: "Corrupted tokens file. Run `spotify auth login` to re-authenticate.",
       },
     });
-  });
-});
-
-describe("needsProactiveRefresh", () => {
-  const session: AuthSession = {
-    accessToken: "acc_1",
-    refreshToken: "ref_1",
-    expiresAt: t0.getTime() + 3_600_000,
-    scope: ["user-read-private"],
-  };
-
-  it("returns false 1ms before the 60s expiry buffer", () => {
-    expect(needsProactiveRefresh(session, new Date(session.expiresAt - EXPIRY_BUFFER_MS - 1))).toBe(false);
-  });
-
-  it("returns true at and past the 60s expiry buffer", () => {
-    expect(needsProactiveRefresh(session, new Date(session.expiresAt - EXPIRY_BUFFER_MS))).toBe(true);
-    expect(needsProactiveRefresh(session, new Date(session.expiresAt + 1_000))).toBe(true);
   });
 });
 
