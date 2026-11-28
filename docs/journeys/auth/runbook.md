@@ -18,6 +18,7 @@ Every external system is mocked in memory and starts from its fixtures; `reset` 
 | Scenario | Shows |
 |---|---|
 | `scenarios/auth/01-pkce-login.txt` | Local-callback PKCE login, Client ID precedence, callback/exchange failures, `auth status` states, idempotent `auth logout`, and JSON/`--text` parity [AU-1, AU-2, AU-3, AU-5, AU-11] |
+| `scenarios/auth/02-no-browser-login.txt` | Headless `--no-browser` login via pasted redirect URL on `stdin` with CSRF validation, zero browser/server side effects, and error rejection [AU-4] |
 
 ```bash
 bun run harness run scenarios/auth

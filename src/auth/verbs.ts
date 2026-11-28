@@ -96,6 +96,51 @@ export function startLogin(clientId: ClientId, pkce: PkceChallenge, state: strin
 }
 
 /**
+ * Parse a pasted OAuth redirect URL from `stdin` (`--no-browser`) into an {@link OAuthCallback} (D11, D18, D19).
+ *
+ * @param rawInput - Raw line read from `stdin`.
+ * @returns Parsed {@link OAuthCallback} or an `OAUTH_FAILED` {@link AuthError}.
+ */
+export function parseCallbackUrl(rawInput: string): Result<OAuthCallback, AuthError> {
+  const trimmed = rawInput.trim();
+  if (trimmed === "") {
+    return err({
+      exitCode: 2,
+      code: "OAUTH_FAILED",
+      message: "No callback URL provided on stdin",
+    });
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return err({
+      exitCode: 2,
+      code: "OAUTH_FAILED",
+      message: "Invalid callback URL: paste the full redirected URL",
+    });
+  }
+
+  if (`${parsed.origin}${parsed.pathname}` !== OAUTH_REDIRECT_URI) {
+    return err({
+      exitCode: 2,
+      code: "OAUTH_FAILED",
+      message: `Invalid callback URL: expected redirect URI ${OAUTH_REDIRECT_URI}`,
+    });
+  }
+
+  const code = parsed.searchParams.get("code");
+  const state = parsed.searchParams.get("state");
+  const error = parsed.searchParams.get("error");
+  return ok({
+    ...(code !== null ? { code } : {}),
+    ...(state !== null ? { state } : {}),
+    ...(error !== null ? { error } : {}),
+  });
+}
+
+/**
  * Validate an incoming {@link OAuthCallback} against the expected CSRF `state` (D11, D18, D19).
  *
  * @param callback - Raw callback query parameters.

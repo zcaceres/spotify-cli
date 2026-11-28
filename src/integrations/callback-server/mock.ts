@@ -22,6 +22,8 @@ export type CallbackServerMock = {
   readonly queueTimeout: () => void;
   /** Make the next server bind fail with `EADDRINUSE`. */
   readonly failNextBindPortInUse: () => void;
+  /** Number of times the local callback server bind was attempted. */
+  readonly bindCount: () => number;
 };
 
 /**
@@ -32,8 +34,10 @@ export type CallbackServerMock = {
 export function createCallbackServerMock(): CallbackServerMock {
   const queue: QueuedEvent[] = [];
   let portInUseNext = false;
+  let binds = 0;
 
   const start: StartCallbackServer = async (expectedState): Promise<Result<CallbackListener, AuthError>> => {
+    binds += 1;
     if (portInUseNext) {
       portInUseNext = false;
       return err({
@@ -95,5 +99,6 @@ export function createCallbackServerMock(): CallbackServerMock {
     failNextBindPortInUse: () => {
       portInUseNext = true;
     },
+    bindCount: () => binds,
   };
 }

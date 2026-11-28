@@ -4,6 +4,7 @@ import { browser } from "./browser.ts";
 import { clock } from "./clock.ts";
 import { oauth } from "./oauth.ts";
 import { store } from "./store.ts";
+import { terminal } from "./terminal.ts";
 
 /**
  * Every harness command, by the name you type. Each context's domain commands live in `./<context>.ts`, and each
@@ -17,4 +18,5 @@ export const commands: Readonly<Record<string, Command>> = {
   clock,
   oauth,
   store,
+  terminal,
 };

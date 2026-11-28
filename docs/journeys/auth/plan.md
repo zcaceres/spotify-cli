@@ -28,7 +28,7 @@ Where this journey lives in the code. Each noun is a type in the context's `noun
 
 | Context | Nouns | Verbs | Queries | Harness commands |
 |---|---|---|---|---|
-| `src/auth/` | `ClientId`, `AuthSession`, `ClientConfig`, `AuthStatus`, `PkceChallenge`, `OAuthCallback`, `AuthError` | `resolveClientId`, `startLogin`, `validateCallback`, `completeLogin`, `refreshSession`, `logout` | `authStatus`, `needsProactiveRefresh` | `auth-login`, `auth-status`, `auth-logout` |
+| `src/auth/` | `ClientId`, `AuthSession`, `ClientConfig`, `AuthStatus`, `PkceChallenge`, `OAuthCallback`, `AuthError` | `resolveClientId`, `startLogin`, `parseCallbackUrl`, `validateCallback`, `completeLogin`, `refreshSession`, `logout` | `authStatus`, `needsProactiveRefresh` | `auth-login`, `auth-status`, `auth-logout` |
 | `src/http/` *(Slice 03–04)* | `ApiRequest`, `ApiResponse`, `RetryPlan`, `HttpError` | `planRetry`, `classifyResponse` | — | `api-request` |
 
 ## External systems
@@ -39,8 +39,9 @@ Every system outside ours is mocked in `src/integrations/<system>/`; world comma
 |---|---|---|
 | `clock` | Current time in ms for token expiry and timeouts | `clock`, `clock advance <duration>`, `clock set <time>` |
 | `local-store` | Atomic `0o600` read/write/delete of `tokens.json` and `config.json`, plus `SPOTIFY_CLIENT_ID` env | `store env-client-id <id\|clear>`, `store corrupt-tokens`, `store inspect` |
-| `callback-server` | Local `127.0.0.1:8888/callback` listener, stray request filtering, port conflict, 120s timeout | `oauth callback <code> <state>`, `oauth callback-error <err>`, `oauth callback-stray`, `oauth callback-timeout`, `oauth port-in-use` |
-| `browser` | OS browser opener (`open` / `cmd /c start` / `xdg-open`) | `browser fail-next` |
+| `callback-server` | Local `127.0.0.1:8888/callback` listener, stray request filtering, port conflict, 120s timeout | `oauth callback <code> <state>`, `oauth callback-error <err>`, `oauth callback-stray`, `oauth callback-timeout`, `oauth port-in-use`, `oauth inspect` |
+| `browser` | OS browser opener (`open` / `cmd /c start` / `xdg-open`) | `browser fail-next`, `browser inspect` |
+| `terminal` | `stdin` line input for headless `--no-browser` redirect URL paste | `terminal paste <line...>` |
 | `spotify-accounts` | OAuth code exchange and token refresh (`POST /api/token`) | `oauth exchange-fail <status>`, `oauth exchange-network-fail`, `oauth refresh-omit <refresh_token\|scope>`, `oauth refresh-fail <status>` |
 | `spotify-api` *(Slice 03–04)* | Authenticated HTTP calls, `401`, `429` + `Retry-After`, `403`/`404`/`5xx`/`204`, timeouts | `spotify next-status <status> [retry-after]`, `spotify next-timeout`, `spotify next-network-error` |
 
@@ -61,7 +62,7 @@ turned up. Each has a [spec](specs/) and a scenario in `scenarios/auth/`.
 In the order we expect to build them; reorder freely. Each says where it came from: criteria, a finding (a
 `/dd-verify` note) or a decision.
 
-- **02: Headless `--no-browser` login.** Skips OS browser and local callback server, reads pasted full redirect URL from `stdin`, and validates CSRF `state` and `code`. From AU-4.
+- **02: Headless `--no-browser` login.** Skips OS browser and local callback server, reads pasted full redirect URL from `stdin`, and validates CSRF `state` and `code`. From AU-4. ([spec](specs/02-no-browser-login/spec.md), `scenarios/auth/02-no-browser-login.txt`)
 - **03: Proactive & reactive token refresh.** Refreshes within 60s of expiry and reactively once on HTTP `401`, preserving `refresh_token`/`scope` on omission and writing atomically once. From AU-6, AU-7, AU-8.
 - **04: HTTP resilience & error/exit contract.** Enforces 15s timeout, `429`-only retries (3 attempts, 1s floor, 60s cap, no post-final sleep), clean `stderr` notices, and full status → `ErrorCode`/`ExitCode` mapping, plus real CLI wiring and replacing legacy `src/auth/server.test.ts` port-binding tests. From AU-9, AU-10, `notes/2026-11-28-auth-verify.md`.
 
