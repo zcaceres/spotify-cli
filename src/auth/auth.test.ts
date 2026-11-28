@@ -9,7 +9,7 @@ import {
   SPOTIFY_AUTHORIZE_URL,
 } from "./nouns.ts";
 import { authStatus } from "./queries.ts";
-import { completeLogin, logout, resolveClientId, startLogin, validateCallback } from "./verbs.ts";
+import { completeLogin, logout, parseCallbackUrl, resolveClientId, startLogin, validateCallback } from "./verbs.ts";
 
 const t0 = new Date("2026-01-05T09:00:00.000Z");
 
@@ -80,6 +80,46 @@ describe("startLogin", () => {
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
     expect(url.searchParams.get("code_challenge")).toBe("challenge_1");
     expect(url.searchParams.get("state")).toBe("state_1");
+  });
+});
+
+describe("parseCallbackUrl", () => {
+  it("parses code and state from a full redirected callback URL", () => {
+    const res = parseCallbackUrl("  http://127.0.0.1:8888/callback?code=abc123&state=state_1  ");
+    expect(res).toEqual({ ok: true, value: { code: "abc123", state: "state_1" } });
+  });
+
+  it("extracts OAuth error from a redirected callback URL", () => {
+    const res = parseCallbackUrl("http://127.0.0.1:8888/callback?error=access_denied&state=state_1");
+    expect(res).toEqual({ ok: true, value: { error: "access_denied", state: "state_1" } });
+  });
+
+  it("refuses empty or whitespace-only stdin input with OAUTH_FAILED", () => {
+    const res = parseCallbackUrl("   \n");
+    expect(res).toEqual({
+      ok: false,
+      error: { exitCode: 2, code: "OAUTH_FAILED", message: "No callback URL provided on stdin" },
+    });
+  });
+
+  it("refuses a bare authorization code or malformed URL with OAUTH_FAILED", () => {
+    const res = parseCallbackUrl("AQBbareCodeOnly123");
+    expect(res).toEqual({
+      ok: false,
+      error: { exitCode: 2, code: "OAUTH_FAILED", message: "Invalid callback URL: paste the full redirected URL" },
+    });
+  });
+
+  it("refuses a URL whose origin or path does not match the redirect URI", () => {
+    const res = parseCallbackUrl("https://example.com/callback?code=abc&state=state_1");
+    expect(res).toEqual({
+      ok: false,
+      error: {
+        exitCode: 2,
+        code: "OAUTH_FAILED",
+        message: "Invalid callback URL: expected redirect URI http://127.0.0.1:8888/callback",
+      },
+    });
   });
 });
 

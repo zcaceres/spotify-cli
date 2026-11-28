@@ -5,8 +5,8 @@ import type { Command } from "../command.ts";
 export const oauth: Command = {
   kind: "world",
   usage:
-    "oauth callback <code> <state|MATCH> | oauth callback-error <err> | oauth callback-stray | oauth callback-timeout | oauth port-in-use | oauth exchange-fail <status> | oauth exchange-network-fail",
-  summary: "script OAuth callback deliveries and Spotify Accounts exchange failures",
+    "oauth callback <code> <state|MATCH> | oauth callback-error <err> | oauth callback-stray | oauth callback-timeout | oauth port-in-use | oauth inspect | oauth exchange-fail <status> | oauth exchange-network-fail",
+  summary: "script OAuth callback deliveries, inspect binds, and trigger exchange failures",
   run: async ([sub, arg1, arg2], world) => {
     switch (sub) {
       case "callback": {
@@ -28,6 +28,8 @@ export const oauth: Command = {
       case "port-in-use":
         world.callbackServer.failNextBindPortInUse();
         return ok(["next callback bind will fail with EADDRINUSE"]);
+      case "inspect":
+        return ok([`binds=${world.callbackServer.bindCount()}`]);
       case "exchange-fail": {
         const status = Number(arg1);
         if (!Number.isInteger(status) || status < 400) return err(`not an HTTP error status: "${arg1 ?? ""}"`);

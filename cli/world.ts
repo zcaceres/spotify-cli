@@ -3,6 +3,7 @@ import { type CallbackServerMock, createCallbackServerMock } from "../src/integr
 import { type ClockMock, createClockMock } from "../src/integrations/clock/mock.ts";
 import { createLocalStoreMock, type LocalStoreMock } from "../src/integrations/local-store/mock.ts";
 import { createSpotifyAccountsMock, type SpotifyAccountsMock } from "../src/integrations/spotify-accounts/mock.ts";
+import { createTerminalMock, type TerminalMock } from "../src/integrations/terminal/mock.ts";
 
 /**
  * The outside world, as the harness plays it: one in-memory mock per external system, each in
@@ -20,6 +21,8 @@ export type World = {
   readonly browser: BrowserMock;
   /** In-memory mock of Spotify Accounts OAuth token exchange & PKCE generator. */
   readonly spotifyAccounts: SpotifyAccountsMock;
+  /** In-memory mock of terminal `stdin` for headless `--no-browser` paste. */
+  readonly terminal: TerminalMock;
 };
 
 /**
@@ -33,4 +36,5 @@ export const createWorld = (): World => ({
   callbackServer: createCallbackServerMock(),
   browser: createBrowserMock(),
   spotifyAccounts: createSpotifyAccountsMock(),
+  terminal: createTerminalMock(),
 });

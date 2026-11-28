@@ -45,6 +45,9 @@ export type CallbackListener = {
 /** Port to bind the local OAuth callback server (`127.0.0.1:8888/callback`). */
 export type StartCallbackServer = (expectedState: string) => Promise<Result<CallbackListener, AuthError>>;
 
+/** Port to read a pasted redirect callback URL line from `stdin` in `--no-browser` mode. */
+export type ReadCallbackUrl = () => Promise<Result<string, AuthError>>;
+
 /** Request payload sent to Spotify Accounts to exchange an authorization code. */
 export type TokenExchangeRequest = {
   /** Authorization code received from Spotify. */
