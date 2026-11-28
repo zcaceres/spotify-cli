@@ -77,3 +77,16 @@ error: [2/TOKEN_EXPIRED] Unauthorized (token may be expired)
 
 > store writes
 session_writes=4
+
+# AU-8 & D21: Proactive refresh and reactive 401 refresh operate independently (up to 2 refreshes in one request)
+> clock advance 59m
+2026-01-05T10:58:00.000Z
+
+> spotify next-status 401
+queued spotify status=401
+
+> api-request /me
+200 {"ok":true,"path":"/me","token":"mock_access_6"}
+
+> store writes
+session_writes=6

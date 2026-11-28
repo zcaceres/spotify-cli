@@ -11,6 +11,8 @@ import {
   startLogin,
   validateCallback,
 } from "../../src/auth/verbs.ts";
+import type { RawHttpResponse } from "../../src/http/nouns.ts";
+import { classifyResponse, formatHttpError, planRateLimitRetry } from "../../src/http/verbs.ts";
 import { err, ok, type Result } from "../../src/shared/types.ts";
 import type { Command } from "../command.ts";
 import type { World } from "../world.ts";
@@ -205,12 +207,37 @@ async function refreshAndPersist(session: AuthSession, world: World): Promise<Re
   return ok(completed.value);
 }
 
-/** Domain command executing an authenticated Spotify API request with proactive & reactive 401 refresh. */
+async function sendWith429Retry(
+  accessToken: string,
+  path: string,
+  world: World,
+  emit: (line: string) => void,
+): Promise<Result<RawHttpResponse, string>> {
+  for (let attempt = 1; ; attempt++) {
+    const response = await world.spotifyApi.request(accessToken, path);
+    if (!response.ok) return err(formatHttpError(response.error));
+
+    if (response.value.status !== 429) {
+      return ok(response.value);
+    }
+
+    const plan = planRateLimitRetry(attempt, response.value.retryAfter);
+    if (plan.kind === "fail") {
+      return err(formatHttpError(plan.error));
+    }
+
+    // D9 & D16: emit clean rate_limited notice without Error: prefix and advance simulated Clock.
+    emit(`notice: rate_limited retry_after_ms=${plan.waitMs}`);
+    world.clock.advance({ ms: plan.waitMs });
+  }
+}
+
+/** Domain command executing an authenticated Spotify API request with refresh, 429 retry, and status mapping. */
 export const apiRequest: Command = {
   kind: "domain",
   usage: "api-request <path>",
-  summary: "send an authenticated Spotify API request with proactive 60s and reactive 401 token refresh",
-  run: async ([path], world) => {
+  summary: "send an authenticated Spotify API request with proactive/reactive refresh and HTTP resilience",
+  run: async ([path], world, emit) => {
     if (path === undefined || !path.startsWith("/")) {
       return err("[1/INVALID_ARGUMENT] api-request requires a path starting with /");
     }
@@ -226,23 +253,30 @@ export const apiRequest: Command = {
       session = refreshed.value;
     }
 
-    let response = await world.spotifyApi.request(session.accessToken, path);
-    if (!response.ok) return err(formatAuthError(response.error));
+    let response = await sendWith429Retry(session.accessToken, path, world, emit);
+    if (!response.ok) return response;
 
-    // AU-8 & D11: reactive refresh and single retry on HTTP 401.
+    // AU-8, D11 & D21: reactive refresh and single retry on HTTP 401 (independent of proactive refresh).
     if (response.value.status === 401) {
       const refreshed = await refreshAndPersist(session, world);
       if (!refreshed.ok) return refreshed;
       session = refreshed.value;
 
-      response = await world.spotifyApi.request(session.accessToken, path);
-      if (!response.ok) return err(formatAuthError(response.error));
+      response = await sendWith429Retry(session.accessToken, path, world, emit);
+      if (!response.ok) return response;
 
       if (response.value.status === 401) {
         return err("[2/TOKEN_EXPIRED] Unauthorized (token may be expired)");
       }
     }
 
-    return ok([`${response.value.status} ${JSON.stringify(response.value.body)}`]);
+    const classified = classifyResponse(response.value.status, response.value.body, response.value.contentType, path);
+    if (!classified.ok) return err(formatHttpError(classified.error));
+
+    if (classified.value.kind === "empty") {
+      return ok([`${response.value.status} empty`]);
+    }
+
+    return ok([`${response.value.status} ${JSON.stringify(classified.value.body)}`]);
   },
 };

@@ -124,14 +124,6 @@ export type RefreshRequest = {
   readonly clientId: ClientId;
 };
 
-/** Raw response returned by an authenticated Spotify Web API request. */
-export type AuthedHttpResponse = {
-  /** HTTP status code returned by Spotify Web API. */
-  readonly status: number;
-  /** Optional parsed JSON body. */
-  readonly body?: unknown;
-};
-
 /** Exit codes emitted by the auth context (`1` args, `2` auth, `4` network). */
 export type AuthExitCode = 1 | 2 | 4;
 
