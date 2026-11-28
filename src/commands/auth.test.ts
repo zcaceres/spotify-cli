@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { REQUIRED_SCOPES } from "../auth/nouns.ts";
+import { parseArgs } from "../cli.js";
 import { ErrorCode, ExitCode, SpotifyCliError } from "../errors.js";
 import { createBrowserMock } from "../integrations/browser/mock.ts";
 import { buildBrowserCommand } from "../integrations/browser/real.ts";
@@ -86,6 +87,24 @@ describe("auth login command", () => {
     expect(ctx.browser.openedUrls()).toHaveLength(0);
     expect(ctx.callbackServer.bindCount()).toBe(0);
     expect(ctx.store.inspect()).toBe("tokens=present mode=0600 config=my-client-id mode=0600");
+  });
+
+  test("rejects empty --no-browser= with INVALID_ARGUMENT (exit 1) instead of enabling headless login (D13)", async () => {
+    const ctx = setupAuth();
+    ctx.terminal.queueLine("http://127.0.0.1:8888/callback?code=headless_1&state=mock_state_1");
+
+    try {
+      const parsed = parseArgs(["bun", "cli.ts", "auth", "login", "--no-browser=", "--client-id", "my-client-id"]);
+      await ctx.handlers.loginCommand(parsed.args);
+      expect.unreachable("should have thrown");
+    } catch (e) {
+      expect(e).toBeInstanceOf(SpotifyCliError);
+      if (!(e instanceof SpotifyCliError)) return;
+      expect(e.exitCode).toBe(ExitCode.ARGS);
+      expect(e.details.code).toBe(ErrorCode.INVALID_ARGUMENT);
+    }
+    expect(ctx.notices).toHaveLength(0);
+    expect(ctx.store.inspect()).toBe("tokens=missing mode=none config=missing mode=none");
   });
 
   test("rejects empty --client-id with INVALID_ARGUMENT (exit 1)", async () => {

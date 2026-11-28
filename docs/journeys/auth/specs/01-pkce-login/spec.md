@@ -32,7 +32,8 @@ idempotent `auth logout` with full JSON and `--text` field parity.
 **Out:**
 - `--no-browser` stdin redirect URL paste (Slice 02).
 - Proactive 60s refresh and reactive `401` refresh-and-retry (Slice 03).
-- HTTP `429` retries, 15s timeout enforcement in real `spotifyFetch`, and wiring real `src/cli.ts` entrypoint (Slice 04).
+- HTTP `429` retries and 15s timeout policy (Slice 04).
+- Real `spotifyFetch` and `src/cli.ts` entrypoint wiring (Slice 05).
 
 ## Vocabulary
 
@@ -49,7 +50,7 @@ The Terminology this slice uses.
 | `ClientConfig` | `{ readonly clientId: ClientId }` |
 | `AuthSession` | `{ readonly accessToken: string; readonly refreshToken: string; readonly expiresAt: number; readonly scope: readonly string[] }` |
 | `StoredSessionRead` | `{ readonly kind: "missing" } \| { readonly kind: "corrupted"; readonly reason: string } \| { readonly kind: "present"; readonly session: AuthSession }` |
-| `AuthStatusResult` | `{ readonly status: "not_logged_in" } \| { readonly status: "corrupted"; readonly error: "TOKEN_CORRUPTED" } \| { readonly status: "valid" \| "expired"; readonly expires_at: number; readonly scope: readonly string[] }` |
+| `AuthStatus` | `{ readonly status: "not_logged_in" } \| { readonly status: "corrupted"; readonly error: "TOKEN_CORRUPTED" } \| { readonly status: "valid" \| "expired"; readonly expires_at: number; readonly scope: readonly string[] }` |
 | `LoginResult` | `{ readonly status: "logged_in"; readonly expires_at: number; readonly scope: readonly string[] }` |
 | `LogoutResult` | `{ readonly status: "logged_out" }` |
 | `AuthError` | `{ readonly exitCode: 1 \| 2 \| 4; readonly code: "INVALID_ARGUMENT" \| "MISSING_CLIENT_ID" \| "OAUTH_FAILED" \| "NETWORK_ERROR"; readonly message: string }` |

@@ -7,7 +7,7 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 
 The designs, flows, tickets and documents behind this journey, from its design session.
 
-- [REQUIREMENTS.md](../../../REQUIREMENTS.md): D1, D5, D9, D11–D13, D15–D21, and I1, I5–I7, I9–I10.
+- [REQUIREMENTS.md](../../../REQUIREMENTS.md): D1, D5, D9, D11–D13, D15–D23, and I1, I5–I7, I9–I10.
 - Legacy auth & HTTP implementation: `src/auth/flow.ts`, `src/auth/token-store.ts`, `src/auth/server.ts`, `src/auth/pkce.ts`, `src/commands/auth.ts`, `src/api/client.ts`, `src/errors.ts`, `src/config.ts`.
 - [Spotify Web API OAuth 2.0 PKCE docs](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow): authorization code with PKCE, token refresh, scopes, and `429` rate limiting.
 
@@ -28,7 +28,7 @@ Where this journey lives in the code. Each noun is a type in the context's `noun
 
 | Context | Nouns | Verbs | Queries | Harness commands |
 |---|---|---|---|---|
-| `src/auth/` | `ClientId`, `AuthSession`, `ClientConfig`, `AuthStatus`, `PkceChallenge`, `OAuthCallback`, `RefreshRequest`, `AuthError` | `resolveClientId`, `startLogin`, `parseCallbackUrl`, `validateCallback`, `completeLogin`, `requireSession`, `completeRefresh`, `logout` | `authStatus`, `needsProactiveRefresh` | `auth-login`, `auth-status`, `auth-logout`, `api-request` |
+| `src/auth/` | `ClientId`, `AuthSession`, `ClientConfig`, `AuthStatus`, `PkceChallenge`, `OAuthCallback`, `RefreshRequest`, `AuthError` | `resolveClientId`, `startLogin`, `parseCallbackUrl`, `validateCallback`, `completeLogin`, `requireSession`, `completeRefresh`, `logout` | `authStatus` | `auth-login`, `auth-status`, `auth-logout`, `api-request` |
 | `src/http/` | `HttpError`, `RetryPlan`, `HttpResponseOutcome` | `planRateLimitRetry`, `classifyResponse` | — | `api-request` |
 
 ## External systems

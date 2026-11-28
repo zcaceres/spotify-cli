@@ -1,7 +1,7 @@
 /**
  * CLI command handlers for authentication (`auth login`, `auth status`, `auth logout`).
  *
- * Delegates all domain decisions to `src/auth/` verbs and queries and wires real OS/disk/network adapters at the edge.
+ * Delegates all domain rules to `src/auth/` verbs and queries and wires real OS/disk/network adapters at the edge.
  *
  * @module
  */

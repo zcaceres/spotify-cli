@@ -95,4 +95,16 @@ describe("createRealLocalStore", () => {
     writeFileSync(join(tempDir, "config.json"), "not-json", "utf8");
     expect(await store.readClientConfig()).toBeUndefined();
   });
+
+  it("ignores whitespace-only client_id in config.json (AU-2, D5)", async () => {
+    const store = createRealLocalStore({ configDir: tempDir });
+    writeFileSync(join(tempDir, "config.json"), JSON.stringify({ client_id: "   " }), "utf8");
+    expect(await store.readClientConfig()).toBeUndefined();
+  });
+
+  it("trims surrounding whitespace on client_id in config.json (D5)", async () => {
+    const store = createRealLocalStore({ configDir: tempDir });
+    writeFileSync(join(tempDir, "config.json"), JSON.stringify({ client_id: "  my_id  " }), "utf8");
+    expect(await store.readClientConfig()).toEqual({ clientId: ClientId("my_id") });
+  });
 });

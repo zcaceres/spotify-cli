@@ -52,8 +52,9 @@ verification.
 
 ## Vocabulary
 
-Uses all Auth Terminology from `REQUIREMENTS.md` (`Auth Session`, `Auth Status`, `Client Config`, `login`, `logout`,
-`check auth status`).
+Uses all Auth and HTTP resilience Terminology from `REQUIREMENTS.md` (`Auth Session`, `Auth Status`, `Client Config`,
+`Retry Plan`, `HTTP Response Outcome`, `login`, `logout`, `check auth status`, `refresh session`, `send API request`,
+`plan rate limit retry`, `classify response`; D22, D23).
 
 ## What it reads and writes
 
@@ -66,8 +67,8 @@ Uses all Auth Terminology from `REQUIREMENTS.md` (`Auth Session`, `Auth Status`,
 ## Verbs & Queries
 
 Reuses all verified domain functions from `src/auth/` (`resolveClientId`, `startLogin`, `parseCallbackUrl`,
-`validateCallback`, `completeLogin`, `requireSession`, `completeRefresh`, `logout`, `authStatus`,
-`needsProactiveRefresh`) and `src/http/` (`planRateLimitRetry`, `classifyResponse`) without duplicating business rules.
+`validateCallback`, `completeLogin`, `requireSession`, `completeRefresh`, `logout`, `authStatus`) and `src/http/`
+(`planRateLimitRetry`, `classifyResponse`) without duplicating business rules.
 
 ## Harness
 

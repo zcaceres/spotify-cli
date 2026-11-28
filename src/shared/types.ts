@@ -31,6 +31,9 @@ export const err = <E>(error: E): Result<never, E> => ({ ok: false, error });
  */
 export type Nominal<T, Kind extends string> = T & { readonly __nominal: Kind };
 
+/** Supported CLI output modes: machine-readable JSON or human-readable `--text` (D1, D9, I1). */
+export type OutputMode = "json" | "text";
+
 /*
  * Ids, one type per noun in REQUIREMENTS.md → Terminology, each with a constructor of the same name. Make one only
  * where a string is known to be that id: assigned by a mock or an external system, parsed at the edge, or in fixtures

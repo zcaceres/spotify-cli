@@ -9,7 +9,7 @@ import {
 } from "./nouns.ts";
 
 /**
- * Decide whether to retry or fail fast on an HTTP `429 Too Many Requests` response (D9, D16, I5).
+ * Plan whether to retry or fail fast on an HTTP `429 Too Many Requests` response (D9, D16, I5).
  *
  * - Never sleeps after the final failed attempt (`attempt >= MAX_429_ATTEMPTS`).
  * - Fails immediately without sleeping if `Retry-After` exceeds 60 seconds.
@@ -91,14 +91,4 @@ export function classifyResponse(
   }
 
   return err({ exitCode: 3, code: "API_ERROR", message: `Spotify API error ${status}: ${path}` });
-}
-
-/**
- * Format an {@link HttpError} for harness output (`[<exitCode>/<code>] <message>`).
- *
- * @param error - Structured HTTP error.
- * @returns Formatted error string.
- */
-export function formatHttpError(error: HttpError): string {
-  return `[${error.exitCode}/${error.code}] ${error.message}`;
 }

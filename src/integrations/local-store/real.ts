@@ -20,7 +20,7 @@ const StoredTokensDiskSchema = z.object({
 });
 
 const ClientConfigDiskSchema = z.object({
-  client_id: z.string().min(1),
+  client_id: z.string().trim().min(1),
 });
 
 /** Options for constructing the real filesystem-backed local store adapter. */

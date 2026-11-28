@@ -64,6 +64,7 @@ export function extractGlobalFlags(rawArgv: readonly string[]): { argv: string[]
  *
  * @param argv - Command-line arguments (with binary & script in positions 0 and 1).
  * @returns Resolved command name and {@link ParsedArgs}.
+ * @throws `SpotifyCliError` with `MISSING_ARGUMENT` when no command is provided or `INVALID_ARGUMENT` on invalid `--<boolean-flag>=<value>`.
  */
 export function parseArgs(argv: string[]): { command: string; args: ParsedArgs } {
   const raw = argv.slice(2);
@@ -116,6 +117,9 @@ export function parseArgs(argv: string[]): { command: string; args: ParsedArgs }
       if (eqIdx !== -1) {
         key = arg.slice(2, eqIdx);
         value = arg.slice(eqIdx + 1);
+        if (BOOLEAN_FLAGS.has(key) && value !== "true" && value !== "false") {
+          throw argsError(`Invalid value for --${key}: ${value}`, ErrorCode.INVALID_ARGUMENT);
+        }
       } else {
         key = arg.slice(2);
         if (BOOLEAN_FLAGS.has(key)) {

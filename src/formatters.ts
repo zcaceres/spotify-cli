@@ -12,7 +12,7 @@ import {
   formatLogin as formatLoginLines,
   formatLogout as formatLogoutLines,
 } from "./auth/format.ts";
-import type { AuthStatusResult, LoginResult, LogoutResult } from "./auth/nouns.ts";
+import type { AuthStatus, LoginResult, LogoutResult } from "./auth/nouns.ts";
 import { VERSION } from "./config.js";
 
 // ── Helpers ──
@@ -449,7 +449,7 @@ export function formatAuthStatus(data: unknown): string {
     return formatAuthStatusLines({ status: "not_logged_in" }, "text").join("\n");
   }
   const d = data as Rec;
-  let status: AuthStatusResult;
+  let status: AuthStatus;
   if (d.status === "corrupted") {
     status = { status: "corrupted", error: "TOKEN_CORRUPTED" };
   } else if (d.status === "valid" || d.status === "expired") {

@@ -17,7 +17,7 @@ import type {
   RefreshAccessToken,
   WriteSession,
 } from "../auth/ports.ts";
-import { needsProactiveRefresh } from "../auth/queries.ts";
+import { authStatus } from "../auth/queries.ts";
 import { completeRefresh, requireSession, resolveClientId } from "../auth/verbs.ts";
 import { SPOTIFY_API_BASE } from "../config.js";
 import { apiError, authError, ErrorCode, type ExitCode, networkError, SpotifyCliError } from "../errors.js";
@@ -159,7 +159,7 @@ export function createSpotifyFetch(deps: SpotifyFetchDeps): FetchFn {
     if (!sessionResult.ok) throw authErrorToCli(sessionResult.error);
 
     let session = sessionResult.value;
-    if (needsProactiveRefresh(session, deps.now())) {
+    if (authStatus({ kind: "present", session }, deps.now()).status === "expired") {
       session = await refreshAndPersist(session);
     }
 

@@ -19,7 +19,7 @@ classification.
 ## Scope
 
 **In:**
-- `src/http/` bounded context (`nouns.ts`, `verbs.ts`, `ports.ts`, `http.test.ts`).
+- `src/http/` bounded context (`nouns.ts`, `verbs.ts`, `ports.ts`, `format.ts`, `http.test.ts`).
 - `src/integrations/spotify-api/mock.ts`: support `Retry-After` on queued statuses, queued timeouts, queued network
   errors, `204` empty responses, and a request `callCount()`.
 - Harness commands: update `api-request` in `cli/commands/auth.ts` to use `planRateLimitRetry` (advancing the harness
@@ -35,7 +35,7 @@ classification.
 
 The Terminology this slice uses.
 
-- **Auth Session**, **Clock**
+- **Auth Session**, **Clock**, **Retry Plan**, **HTTP Response Outcome**, **send API request**, **plan rate limit retry**, **classify response** (D23)
 
 ## What it reads and writes
 

@@ -25,7 +25,8 @@ with full CSRF `state` validation and atomic `0o600` persistence only after toke
 
 **Out:**
 - Proactive 60s refresh and reactive `401` refresh-and-retry (Slice 03).
-- HTTP `429` retry policy, 15s timeout, and real CLI entrypoint wiring (Slice 04).
+- HTTP `429` retry policy and 15s timeout (Slice 04).
+- Real CLI entrypoint wiring (Slice 05).
 
 ## Vocabulary
 

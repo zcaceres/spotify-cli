@@ -8,8 +8,10 @@
  */
 
 import { ExitCode, SpotifyCliError } from "./errors.js";
+import type { OutputMode } from "./shared/types.ts";
 
-type OutputMode = "json" | "text";
+export type { OutputMode };
+
 type TextFormatter = (data: unknown) => string;
 
 let outputMode: OutputMode = "json";
