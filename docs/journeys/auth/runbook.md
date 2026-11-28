@@ -20,6 +20,7 @@ Every external system is mocked in memory and starts from its fixtures; `reset` 
 | `scenarios/auth/01-pkce-login.txt` | Local-callback PKCE login, Client ID precedence, callback/exchange failures, `auth status` states, idempotent `auth logout`, and JSON/`--text` parity [AU-1, AU-2, AU-3, AU-5, AU-11] |
 | `scenarios/auth/02-no-browser-login.txt` | Headless `--no-browser` login via pasted redirect URL on `stdin` with CSRF validation, zero browser/server side effects, and error rejection [AU-4] |
 | `scenarios/auth/03-token-refresh.txt` | Unauthenticated/corrupted refusals, proactive 60s refresh preserving omitted fields, reactive single 401 retry, and single atomic write [AU-6, AU-7, AU-8] |
+| `scenarios/auth/04-http-resilience.txt` | HTTP `429` 1s floor / 60s cap / no post-final sleep, 15s timeout, fail-fast `5xx`/network, and `403`/`404`/`204` status mapping [AU-9, AU-10] |
 
 ```bash
 bun run harness run scenarios/auth

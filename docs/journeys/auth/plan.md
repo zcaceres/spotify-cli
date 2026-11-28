@@ -7,7 +7,7 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 
 The designs, flows, tickets and documents behind this journey, from its design session.
 
-- [REQUIREMENTS.md](../../../REQUIREMENTS.md): D1, D5, D9, D11–D13, D15–D20, and I1, I5–I7, I9–I10.
+- [REQUIREMENTS.md](../../../REQUIREMENTS.md): D1, D5, D9, D11–D13, D15–D21, and I1, I5–I7, I9–I10.
 - Legacy auth & HTTP implementation: `src/auth/flow.ts`, `src/auth/token-store.ts`, `src/auth/server.ts`, `src/auth/pkce.ts`, `src/commands/auth.ts`, `src/api/client.ts`, `src/errors.ts`, `src/config.ts`.
 - [Spotify Web API OAuth 2.0 PKCE docs](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow): authorization code with PKCE, token refresh, scopes, and `429` rate limiting.
 
@@ -29,7 +29,7 @@ Where this journey lives in the code. Each noun is a type in the context's `noun
 | Context | Nouns | Verbs | Queries | Harness commands |
 |---|---|---|---|---|
 | `src/auth/` | `ClientId`, `AuthSession`, `ClientConfig`, `AuthStatus`, `PkceChallenge`, `OAuthCallback`, `RefreshRequest`, `AuthError` | `resolveClientId`, `startLogin`, `parseCallbackUrl`, `validateCallback`, `completeLogin`, `requireSession`, `completeRefresh`, `logout` | `authStatus`, `needsProactiveRefresh` | `auth-login`, `auth-status`, `auth-logout`, `api-request` |
-| `src/http/` *(Slice 03–04)* | `ApiRequest`, `ApiResponse`, `RetryPlan`, `HttpError` | `planRetry`, `classifyResponse` | — | `api-request` |
+| `src/http/` | `HttpError`, `RetryPlan`, `HttpResponseOutcome` | `planRateLimitRetry`, `classifyResponse` | — | `api-request` |
 
 ## External systems
 
@@ -43,7 +43,7 @@ Every system outside ours is mocked in `src/integrations/<system>/`; world comma
 | `browser` | OS browser opener (`open` / `cmd /c start` / `xdg-open`) | `browser fail-next`, `browser inspect` |
 | `terminal` | `stdin` line input for headless `--no-browser` redirect URL paste | `terminal paste <line...>` |
 | `spotify-accounts` | OAuth code exchange and token refresh (`POST /api/token`) | `oauth exchange-fail <status>`, `oauth exchange-network-fail`, `oauth refresh-omit <refresh_token\|scope>`, `oauth refresh-fail <status>` |
-| `spotify-api` *(Slice 03–04)* | Authenticated HTTP calls, `401`, `429` + `Retry-After`, `403`/`404`/`5xx`/`204`, timeouts | `spotify next-status <status> [retry-after]`, `spotify next-timeout`, `spotify next-network-error` |
+| `spotify-api` | Authenticated HTTP calls, `401`, `429` + `Retry-After`, `403`/`404`/`5xx`/`204`, timeouts | `spotify next-status <status> [retry-after]`, `spotify next-timeout`, `spotify next-network-error`, `spotify calls` |
 
 ## Slices
 
@@ -58,14 +58,17 @@ turned up. Each has a [spec](specs/) and a scenario in `scenarios/auth/`.
    ([spec](specs/01-pkce-login/spec.md), `scenarios/auth/01-pkce-login.txt`)
 2. **02: Headless `--no-browser` login.** Skips OS browser and local callback server, reads pasted full redirect URL from `stdin`, and validates CSRF `state` and `code`. Covers AU-4.
    ([spec](specs/02-no-browser-login/spec.md), `scenarios/auth/02-no-browser-login.txt`)
+3. **03: Proactive & reactive token refresh.** Refreshes within 60s of expiry and reactively once on HTTP `401`, preserving `refresh_token`/`scope` on omission and writing atomically once. Covers AU-6, AU-7, AU-8.
+   ([spec](specs/03-token-refresh/spec.md), `scenarios/auth/03-token-refresh.txt`)
+4. **04: HTTP resilience & error/exit contract.** Enforces 15s timeout, `429`-only retries (3 attempts, 1s floor, 60s cap, no post-final sleep), clean `stderr` notices, and full status → `ErrorCode`/`ExitCode` mapping. Covers AU-9, AU-10.
+   ([spec](specs/04-http-resilience/spec.md), `scenarios/auth/04-http-resilience.txt`)
 
 ### Next
 
 In the order we expect to build them; reorder freely. Each says where it came from: criteria, a finding (a
 `/dd-verify` note) or a decision.
 
-- **03: Proactive & reactive token refresh.** Refreshes within 60s of expiry and reactively once on HTTP `401`, preserving `refresh_token`/`scope` on omission and writing atomically once. From AU-6, AU-7, AU-8. ([spec](specs/03-token-refresh/spec.md), `scenarios/auth/03-token-refresh.txt`)
-- **04: HTTP resilience & error/exit contract.** Enforces 15s timeout, `429`-only retries (3 attempts, 1s floor, 60s cap, no post-final sleep), clean `stderr` notices, and full status → `ErrorCode`/`ExitCode` mapping, plus real CLI wiring. From AU-9, AU-10.
+- **05: Real CLI & OS integration wiring.** Wires the real `spotify` binary (`src/cli.ts`, `src/commands/auth.ts`, `src/api/client.ts`, `src/errors.ts`, `src/output.ts`) onto `src/auth/` and `src/http/` with real atomic `0o600` disk adapters, Windows `cmd /c start`, `AbortSignal.timeout(15_000)`, `OAUTH_FAILED`, and clean `stderr` notices. From AU-1..AU-11, D11–D21.
 
 ## Deferred
 

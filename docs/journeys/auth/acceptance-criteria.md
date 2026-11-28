@@ -147,11 +147,11 @@ Scenario: Proactive token refresh runs within 60s of expiry and preserves omitte
 ```
 
 ```gherkin
-@AU-8 @D11 @D15 @I6
-Scenario: Reactive refresh retries once on HTTP 401
-  Given an Auth Session has not reached expires_at
+@AU-8 @D11 @D15 @D21 @I6
+Scenario: Reactive refresh retries once on HTTP 401 (independently of proactive refresh)
+  Given an Auth Session is used for an authenticated request (even if it was just proactively refreshed)
   When Spotify Web API returns HTTP 401 on the first attempt and 200 on the retry
-  Then the CLI refreshes the Auth Session once, persists it atomically, and retries the request once (D11, D15)
+  Then the CLI refreshes the Auth Session once reactively, persists it atomically, and retries the request once (D11, D15, D21)
 
 @AU-8 @D11
 Scenario: Reactive refresh failure or repeated 401 fails with TOKEN_EXPIRED

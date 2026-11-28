@@ -22,7 +22,7 @@ token refresh within 60 seconds of expiry, and reactive single refresh-and-retry
   `RefreshRequest`.
 - `src/auth/queries.ts`: pure derived query `needsProactiveRefresh(session, now)`.
 - `src/auth/verbs.ts`: pure verbs `requireSession(read)` and `completeRefresh(rawResponse, prior, now)`.
-- `src/auth/ports.ts`: `RefreshAccessToken` and `SendAuthedRequest`.
+- `src/auth/ports.ts`: `RefreshAccessToken` (HTTP request port lives in `src/http/ports.ts` as `SendHttpRequest`).
 - In-memory mocks:
   - `src/integrations/local-store/mock.ts`: track `writeCount()` (`store writes`).
   - `src/integrations/spotify-accounts/mock.ts`: `refreshAccessToken`, `omitNextRefreshField("refresh_token" | "scope")`, `failNextRefreshHttp(status)`, `failNextRefreshNetwork()`.
@@ -46,7 +46,6 @@ Reuses `ClientId`, `ClientConfig`, `AuthSession`, `StoredSessionRead`, and `Auth
 | Payload | Shape |
 |---|---|
 | `RefreshRequest` | `{ readonly refreshToken: string; readonly clientId: ClientId }` |
-| `AuthedHttpResponse` | `{ readonly status: number; readonly body?: unknown }` |
 
 ## Verbs (`src/auth/verbs.ts`)
 
@@ -67,7 +66,7 @@ The derived nouns this slice computes. Never stored, never refused.
 
 | Command | Kind | What it does |
 |---|---|---|
-| `api-request <path>` | domain | Loads session (`requireSession`), runs proactive refresh if `needsProactiveRefresh` (writing session once), sends authenticated request; on HTTP `401`, refreshes once (writing session once) and retries once; fails with `TOKEN_EXPIRED` if refresh fails or retry still returns `401`. Prints `<status> <json>`. |
+| `api-request <path>` | domain | Loads session (`requireSession`), runs proactive refresh if `needsProactiveRefresh` (writing session once), sends authenticated request; independently on HTTP `401`, refreshes once reactively (writing session once, up to 2 refreshes total per D21) and retries once; fails with `TOKEN_EXPIRED` if refresh fails or retry still returns `401`. Prints `<status> <json>`. |
 | `store writes` | world | Prints `session_writes=<count>` showing how many atomic writes to `tokens.json` occurred. |
 | `oauth refresh-omit <refresh_token\|scope>` | world | Makes the next Spotify Accounts refresh response omit `refresh_token` or `scope`. |
 | `oauth refresh-fail <status>` | world | Makes the next Spotify Accounts token refresh return HTTP `<status>`. |

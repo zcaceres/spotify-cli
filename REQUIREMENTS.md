@@ -95,7 +95,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 - `auth status` always exits `0` and reports `valid`, `expired`, `corrupted` (with `TOKEN_CORRUPTED`), or `not_logged_in`, surfacing corrupt token files distinctly rather than collapsing them into `not_logged_in` (D11, D17, I6).
 - `auth logout` deletes `tokens.json` idempotently (exiting `0` even when already logged out) while preserving Client Config (`config.json`) (D17).
 - Both `auth login` and `auth status` emit `scope` as `string[]` and `expires_at` in Unix milliseconds (D12, I9).
-- Expired tokens are refreshed proactively within 60 seconds of expiry and reactively once on HTTP `401`, persisted via atomic rename (`0o600`), preserving existing `refresh_token` and `scope` if Spotify omits them on refresh (D11, D15, I6).
+- Expired tokens are refreshed proactively within 60 seconds of expiry and reactively once on HTTP `401` (operating independently so a single request may perform up to 2 refreshes), persisted via atomic rename (`0o600`), preserving existing `refresh_token` and `scope` if Spotify omits them on refresh (D11, D15, D21, I6).
 
 ### Input Identification, Search-then-Act & Enrichment
 - Every entity reference accepts `spotify:<type>:<id>` URIs (including legacy `spotify:user:<user>:playlist:<id>`), `https://open.spotify.com/<type>/<id>` URLs, 22-character base-62 IDs, and search-then-act queries (D7, D10).
@@ -232,6 +232,10 @@ for an undecided rule and will change with it.
 ### D20. Persist Client Config only after OAuth token exchange succeeds
 
 - **Decided (2026-11-28):** `auth login` persists `Client Config` (`~/.spotify-cli/config.json`) alongside `Auth Session` only after OAuth token exchange succeeds. A failed login attempt (port conflict, OAuth denial, CSRF mismatch, timeout, or exchange failure) never writes or overwrites an existing `Client Config`, protecting active sessions from broken refreshes after a mistyped `--client-id` (D11, I6).
+
+### D21. Independent proactive and reactive 401 token refresh
+
+- **Decided (2026-11-28):** Proactive 60-second expiry refresh and reactive HTTP `401` refresh-and-retry operate independently within a single authenticated API request (allowing up to 2 refreshes in one request: proactive refresh before the first call, plus one reactive refresh-and-retry if Spotify still returns `401`), enabling recovery from transient Spotify token-propagation glitches while keeping reactive retries strictly bounded to one attempt (D11, D15).
 
 ## Undecided Questions
 
