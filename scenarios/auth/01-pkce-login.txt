@@ -1,0 +1,161 @@
+# AU-5: Starting unauthenticated, auth status reports not_logged_in (exit 0) in JSON and --text
+> auth-status
+{"status":"not_logged_in"}
+
+> auth-status --text
+Auth status: not_logged_in
+
+# D13 & I7: --text=false selects JSON and invalid --text= values fail with INVALID_ARGUMENT
+> auth-status --text=false
+{"status":"not_logged_in"}
+
+> auth-status --text=bogus
+error: [1/INVALID_ARGUMENT] Invalid value for --text: bogus
+
+# AU-2: Missing Client ID fails with ExitCode.AUTH (2) and MISSING_CLIENT_ID
+> auth-login
+error: [2/MISSING_CLIENT_ID] No client ID found. Provide --client-id, set SPOTIFY_CLIENT_ID, or save to ~/.spotify-cli/config.json
+
+# AU-2: Empty --client-id fails with ExitCode.ARGS (1) and INVALID_ARGUMENT
+> auth-login --client-id=
+error: [1/INVALID_ARGUMENT] --client-id requires a value
+
+# AU-1: Happy-path local-callback PKCE login with --client-id persists Auth Session and Client Config (0600)
+> oauth callback auth_code_1 MATCH
+queued callback code=auth_code_1 state=MATCH
+
+> auth-login --client-id my_client_id
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=my_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_1&state=mock_state_1
+{"status":"logged_in","expires_at":1767607200000,"scope":["user-read-playback-state","user-modify-playback-state","user-read-currently-playing","user-read-private","user-read-email","user-read-recently-played","user-top-read","user-library-read","user-library-modify","user-follow-read","user-follow-modify","playlist-read-private","playlist-read-collaborative","playlist-modify-public","playlist-modify-private","user-read-playback-position"]}
+
+> store inspect
+tokens=present mode=0600 config=my_client_id mode=0600
+
+# AU-5 & I1 & I9: auth status reports valid with Unix ms expires_at and all 16 scopes in JSON and --text
+> auth-status
+{"status":"valid","expires_at":1767607200000,"scope":["user-read-playback-state","user-modify-playback-state","user-read-currently-playing","user-read-private","user-read-email","user-read-recently-played","user-top-read","user-library-read","user-library-modify","user-follow-read","user-follow-modify","playlist-read-private","playlist-read-collaborative","playlist-modify-public","playlist-modify-private","user-read-playback-position"]}
+
+> auth-status --text
+Auth status: valid
+Expires at: 1767607200000
+Scopes: user-read-playback-state, user-modify-playback-state, user-read-currently-playing, user-read-private, user-read-email, user-read-recently-played, user-top-read, user-library-read, user-library-modify, user-follow-read, user-follow-modify, playlist-read-private, playlist-read-collaborative, playlist-modify-public, playlist-modify-private, user-read-playback-position
+
+# AU-5: Advancing Clock to 59 minutes (60s before 1h expiry) flips auth status to expired in JSON and --text
+> clock advance 59m
+2026-01-05T09:59:00.000Z
+
+> auth-status
+{"status":"expired","expires_at":1767607200000,"scope":["user-read-playback-state","user-modify-playback-state","user-read-currently-playing","user-read-private","user-read-email","user-read-recently-played","user-top-read","user-library-read","user-library-modify","user-follow-read","user-follow-modify","playlist-read-private","playlist-read-collaborative","playlist-modify-public","playlist-modify-private","user-read-playback-position"]}
+
+> auth-status --text
+Auth status: expired
+Expires at: 1767607200000
+Scopes: user-read-playback-state, user-modify-playback-state, user-read-currently-playing, user-read-private, user-read-email, user-read-recently-played, user-top-read, user-library-read, user-library-modify, user-follow-read, user-follow-modify, playlist-read-private, playlist-read-collaborative, playlist-modify-public, playlist-modify-private, user-read-playback-position
+
+# AU-5 & I6: Corrupted tokens.json surfaces corrupted (TOKEN_CORRUPTED) with exit 0
+> store corrupt-tokens
+tokens corrupted
+
+> auth-status
+{"status":"corrupted","error":"TOKEN_CORRUPTED"}
+
+> auth-status --text
+Auth status: corrupted (TOKEN_CORRUPTED)
+
+# AU-11: auth logout deletes tokens, preserves Client Config, and is idempotent
+> auth-logout
+{"status":"logged_out"}
+
+> store inspect
+tokens=missing mode=none config=my_client_id mode=0600
+
+> auth-logout --text
+Logged out
+
+# AU-1 & AU-3: Login falls back to saved Client Config, survives browser launch failure and stray callback
+> browser fail-next
+next browser launch will fail
+
+> oauth callback-stray
+queued stray callback
+
+> oauth callback auth_code_2 MATCH
+queued callback code=auth_code_2 state=MATCH
+
+> auth-login --text
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=my_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_2&state=mock_state_2
+Logged in
+Expires at: 1767610740000
+Scopes: user-read-playback-state, user-modify-playback-state, user-read-currently-playing, user-read-private, user-read-email, user-read-recently-played, user-top-read, user-library-read, user-library-modify, user-follow-read, user-follow-modify, playlist-read-private, playlist-read-collaborative, playlist-modify-public, playlist-modify-private, user-read-playback-position
+
+# AU-1: SPOTIFY_CLIENT_ID takes precedence over saved Client Config
+> store env-client-id env_client_id
+SPOTIFY_CLIENT_ID=env_client_id
+
+> oauth callback auth_code_3 MATCH
+queued callback code=auth_code_3 state=MATCH
+
+> auth-login
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=env_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_3&state=mock_state_3
+{"status":"logged_in","expires_at":1767610740000,"scope":["user-read-playback-state","user-modify-playback-state","user-read-currently-playing","user-read-private","user-read-email","user-read-recently-played","user-top-read","user-library-read","user-library-modify","user-follow-read","user-follow-modify","playlist-read-private","playlist-read-collaborative","playlist-modify-public","playlist-modify-private","user-read-playback-position"]}
+
+# AU-3 & D20 & I6: Failed re-login with a different --client-id preserves existing Auth Session and Client Config
+> oauth callback-error access_denied
+queued callback error=access_denied
+
+> auth-login --client-id typo_client_id
+error: [2/OAUTH_FAILED] OAuth error: access_denied
+
+> store inspect
+tokens=present mode=0600 config=env_client_id mode=0600
+
+# AU-3: Port conflict fails fast suggesting --no-browser
+> reset
+the world is back to its fixtures
+
+> oauth port-in-use
+next callback bind will fail with EADDRINUSE
+
+> auth-login --client-id my_client_id
+error: [2/OAUTH_FAILED] Callback port 8888 is already in use; retry with --no-browser
+
+# AU-3: OAuth callback error, CSRF state mismatch, timeout, and exchange failures
+> oauth callback-error access_denied
+queued callback error=access_denied
+
+> auth-login --client-id my_client_id
+error: [2/OAUTH_FAILED] OAuth error: access_denied
+
+> oauth callback auth_code_bad wrong_state
+queued callback code=auth_code_bad state=wrong_state
+
+> auth-login --client-id my_client_id
+error: [2/OAUTH_FAILED] State mismatch — possible CSRF attack
+
+> oauth callback-timeout
+next callback will time out
+
+> auth-login --client-id my_client_id
+error: [2/OAUTH_FAILED] OAuth callback timed out after 120 seconds
+
+> oauth callback auth_code_4 MATCH
+queued callback code=auth_code_4 state=MATCH
+
+> oauth exchange-fail 400
+next token exchange will fail with HTTP 400
+
+> auth-login --client-id my_client_id
+error: [2/OAUTH_FAILED] Token exchange failed (400): invalid_grant
+
+> oauth callback auth_code_5 MATCH
+queued callback code=auth_code_5 state=MATCH
+
+> oauth exchange-network-fail
+next token exchange will fail with network error
+
+> auth-login --client-id my_client_id
+error: [4/NETWORK_ERROR] Token exchange failed: ECONNREFUSED
+
+# AU-3 & D20 & I6: Failed login attempts never write Auth Session or Client Config
+> store inspect
+tokens=missing mode=none config=missing mode=none

@@ -8,9 +8,7 @@ and a withdrawn decision keeps its heading as one line.
 
 What each journey's users can do and see is in its acceptance criteria, which cite these rules:
 
-<!-- One line per journey, added by /dd-journey:
-- **<Journey>:** <who, from where to where> ([acceptance criteria](docs/journeys/<journey>/acceptance-criteria.md)).
--->
+- **Auth:** Human Listener or Agent / Script authenticates via PKCE, checks Auth Status, runs resilient authenticated requests with refresh, and logs out ([acceptance criteria](docs/journeys/auth/acceptance-criteria.md)).
 
 ## Sources
 
@@ -92,11 +90,12 @@ system computes a value for us, its rule for it is recorded here, as that system
 - Errors are written to `stderr` with typed `ErrorCode`s and deterministic exit codes (`0` success, `1` args, `2` auth, `3` API, `4` network), while operational notices (`waiting_for_login`, `rate_limited`) are emitted to `stderr` without an `Error:` prefix in `--text` mode (D9, D13).
 
 ### Auth & Token Lifecycle
-- `auth login` runs OAuth 2.0 PKCE without a client secret, resolving the Client ID in order `--client-id` → `SPOTIFY_CLIENT_ID` → `~/.spotify-cli/config.json`, printing the authorize URL immediately to `stderr`, launching the OS browser (using `cmd /c start` on Windows), and keeping the local callback server alive across stray requests until valid callback or timeout (D11).
-- `auth login --no-browser` skips launching a browser/local server and accepts a pasted callback redirect URL from `stdin` for headless and SSH environments (D11).
-- `auth status` reports `valid`, `expired`, `corrupted`, or `not_logged_in`, surfacing `TOKEN_CORRUPTED` distinctly rather than collapsing corrupt token files into `not_logged_in` (D11, I6).
+- `auth login` runs OAuth 2.0 PKCE without a client secret requesting 16 scopes (including `user-read-playback-position`), resolving the Client ID in order `--client-id` → `SPOTIFY_CLIENT_ID` → `~/.spotify-cli/config.json`, printing the authorize URL immediately to `stderr`, launching the OS browser (using `cmd /c start` on Windows; keeping the local server running if browser launch fails), failing fast with `OAUTH_FAILED` if port `8888` is in use, keeping the local callback server alive across stray requests until valid callback or 120s timeout, and persisting Client Config alongside Auth Session only after token exchange succeeds (D11, D18, D19, D20).
+- `auth login --no-browser` skips launching a browser/local server and requires pasting the full redirected callback URL from `stdin` so CSRF `state` is validated for headless and SSH environments (D11, D18).
+- `auth status` always exits `0` and reports `valid`, `expired`, `corrupted` (with `TOKEN_CORRUPTED`), or `not_logged_in`, surfacing corrupt token files distinctly rather than collapsing them into `not_logged_in` (D11, D17, I6).
+- `auth logout` deletes `tokens.json` idempotently (exiting `0` even when already logged out) while preserving Client Config (`config.json`) (D17).
 - Both `auth login` and `auth status` emit `scope` as `string[]` and `expires_at` in Unix milliseconds (D12, I9).
-- Expired tokens are refreshed proactively within 60 seconds of expiry and reactively once on HTTP `401`, preserving existing `scope` if Spotify omits it on refresh (D11, U1, I6).
+- Expired tokens are refreshed proactively within 60 seconds of expiry and reactively once on HTTP `401`, persisted via atomic rename (`0o600`), preserving existing `refresh_token` and `scope` if Spotify omits them on refresh (D11, D15, I6).
 
 ### Input Identification, Search-then-Act & Enrichment
 - Every entity reference accepts `spotify:<type>:<id>` URIs (including legacy `spotify:user:<user>:playlist:<id>`), `https://open.spotify.com/<type>/<id>` URLs, 22-character base-62 IDs, and search-then-act queries (D7, D10).
@@ -113,7 +112,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 ### Caching & HTTP Resilience
 - The local Metadata Cache at `~/.spotify-cli/cache.json` stores up to 500 LRU Item Summaries keyed by `<type>:<id>` with a 24-hour TTL, flushed at most once per command, bypassed via `--no-cache`, and purged via `cache clear` (D8, I4).
 - All Spotify API responses are parsed at the integration boundary with Zod into typed domain nouns (D5, I2).
-- Every HTTP request enforces a 15-second timeout, batch mutations automatically chunk to Spotify's limits (40 URIs for `/me/library`, 100 URIs for `/playlists/{id}/items`), and HTTP `429` retries up to 3 attempts with a capped `Retry-After` and no sleep after the final failed attempt (D9, U2, U3, I5).
+- Every HTTP request enforces a 15-second timeout, batch mutations automatically chunk to Spotify's limits (40 URIs for `/me/library`, 100 URIs for `/playlists/{id}/items`), and only HTTP `429` is retried (up to 3 total attempts, `Retry-After` floored at 1s and capped at 60s with immediate `RATE_LIMITED` failure above 60s, and no sleep after the final failed attempt) (D9, D16, I5).
 
 ## Non-Functional Requirements
 
@@ -138,7 +137,7 @@ for an undecided rule and will change with it.
 | I3 | Malformed Spotify URIs/URLs and incompatible URI types always fail client-side with `ExitCode.ARGS` (1) before any Spotify API call is made; raw unresolved search queries are never interpolated into API resource paths. | D7 | Decided |
 | I4 | Cached metadata entries are always namespaced by `<type>:<id>`, expire after 24 hours, are stored with `0o600` permissions, and are never returned when `--no-cache` is passed. | D8 | Decided |
 | I5 | Every HTTP call has a bounded timeout, batch mutations never exceed Spotify's per-request URI limit (40 for `/me/library`, 100 for `/playlists/{id}/items`), and `429` retry never sleeps after the final failed attempt. | D9 | Decided |
-| I6 | Token and config files are written atomically with `0o600` permissions (inside a `0o700` directory); a corrupted token file is never misreported as `not_logged_in`, and token refresh never wipes existing scopes when Spotify omits `scope`. | D11 | Decided |
+| I6 | Token and config files are written atomically with `0o600` permissions (inside a `0o700` directory); a failed `auth login` never writes or overwrites `Client Config` or `Auth Session`; a corrupted token file is never misreported as `not_logged_in`; and token refresh never wipes existing scopes when Spotify omits `scope`. | D11, D20 | Decided |
 | I7 | Boolean CLI flags never consume a following positional argument; non-integer numeric arguments and invalid `--text=` values always fail with `ExitCode.ARGS` (1) and `INVALID_ARGUMENT`. | D13 | Decided |
 | I8 | Every item mutation enriches its output consistently regardless of whether the caller supplied a URI, URL, bare ID, or search query, and reports `searched` whenever search-then-act resolved a query. | D10, D12 | Decided |
 | I9 | Auth outputs (`auth login` and `auth status`) always represent `scope` as `string[]` and `expires_at` as Unix milliseconds. | D12 | Decided |
@@ -210,13 +209,34 @@ for an undecided rule and will change with it.
 
 - **Decided (2026-11-28):** Derive `VERSION` from `package.json` as a single source of truth; include an MIT `LICENSE` file; scrub personal PII from `fixtures/` and isolate tests from `~/.spotify-cli/`; keep the TSDoc requirement on all exported symbols while excluding `*.test.ts` from TypeDoc; run lint, typecheck, ALL tests, and fixture validation in CI; and ship 5-target Bun binaries (`darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `windows-x64`) plus the Homebrew tap.
 
+### D15. Atomic-rename token persistence for concurrent refresh
+
+- **Decided (2026-11-28):** Concurrent token refreshes coordinate via atomic temp-file rename (`0o600`, last-write-wins) rather than a cross-process lockfile, avoiding stale-lock hazards across crashes and OSes. Resolves U1.
+
+### D16. HTTP 429-only retry policy with 60s `Retry-After` cap
+
+- **Decided (2026-11-28):** Retry only HTTP `429` responses (up to 3 total attempts: 1 initial + 2 retries) and fail fast on `5xx` and network/timeout errors so callers decide retry policy. Parse `Retry-After` with a 1-second floor (never spin on `0`) and a 60-second maximum cap — if Spotify requests a longer wait, fail immediately with `RATE_LIMITED` (`ExitCode.API`, 3) without sleeping. Resolves U2 and U3.
+
+### D17. `auth status` exit code and idempotent `auth logout`
+
+- **Decided (2026-11-28):** `auth status` always exits `0` with a structured status (`valid`, `expired`, `corrupted` with `error: "TOKEN_CORRUPTED"`, or `not_logged_in`) so scripts can inspect auth state without trapping exit codes. `auth logout` is idempotent (exits `0` even when already logged out) and deletes only `tokens.json`, preserving Client Config (`config.json`).
+
+### D18. OAuth callback validation, browser fallback, and `--no-browser` contract
+
+- **Decided (2026-11-28):** `auth login --no-browser` requires pasting the full redirected callback URL so CSRF `state` is always validated alongside `code` and `error`. In local-server mode, if OS browser launch fails, keep the callback server running so the user can open the `stderr` authorize URL manually; if port `8888` is already bound (`EADDRINUSE`), fail immediately with `OAUTH_FAILED` (`ExitCode.AUTH`, 2) suggesting `--no-browser`.
+
+### D19. 16 OAuth scopes and dedicated `OAUTH_FAILED` error code
+
+- **Decided (2026-11-28):** Request the existing 15 OAuth scopes plus `user-read-playback-position` (16 total) to support podcast episode and audiobook resume positions (D2). Add `ErrorCode.OAUTH_FAILED` (`ExitCode.AUTH`, 2) for OAuth callback errors, CSRF state mismatch, timeout, port conflicts, and token-exchange failures instead of overloading `NOT_LOGGED_IN`.
+
+### D20. Persist Client Config only after OAuth token exchange succeeds
+
+- **Decided (2026-11-28):** `auth login` persists `Client Config` (`~/.spotify-cli/config.json`) alongside `Auth Session` only after OAuth token exchange succeeds. A failed login attempt (port conflict, OAuth denial, CSRF mismatch, timeout, or exchange failure) never writes or overwrites an existing `Client Config`, protecting active sessions from broken refreshes after a mistyped `--client-id` (D11, I6).
+
 ## Undecided Questions
 
 | # | Question | Meanwhile |
 |---|---|---|
-| U1 | **Auth:** How should concurrent CLI processes coordinate when both detect an expired token and trigger refresh (lockfile vs last-write-wins)? | Atomic rename (last-write-wins); decide in `/dd-journey auth`. |
-| U2 | **Auth / HTTP:** Should transient `5xx` or network failures be retried on idempotent `GET` requests, or only HTTP `429`? | Retry HTTP `429` only (D9); decide in `/dd-journey auth`. |
-| U3 | **Auth / HTTP:** What maximum cap should apply to `Retry-After` on HTTP `429` before failing fast with `RATE_LIMITED`? | 60 seconds; decide in `/dd-journey auth`. |
 | U4 | **Playback:** When `play <query>` uses search-then-act without an explicit type flag, what catalog type should it search (track default, or `--type`)? | Default to `track` unless `--type` is provided; decide in `/dd-journey playback`. |
 | U5 | **Playlists:** When `playlist items` or `playlist remove --index` encounters `null`/unavailable slots, should 1-based `--index` count raw Spotify slots or only playable items? | Count raw playlist slots so `--index` aligns with `playlist items`; decide in `/dd-journey playlists`. |
 | U6 | **Catalog & Playlists:** Should `playlist add`/`remove`/`replace` and `queue add` accept `episode` URIs alongside `track` URIs, and what exact subcommands should `show`/`episode`/`audiobook` expose? | Allow both track and episode URIs in playlists/queue; mirror `track`/`album` subcommands for `show`/`episode`/`audiobook`; decide in `/dd-journey playlists` & `/dd-journey catalog-library`. |
@@ -227,3 +247,6 @@ Pointers only, so an old reference to a U# still leads somewhere. The decision s
 
 | # | Resolved by |
 |---|---|
+| U1 | [D15](#d15-atomic-rename-token-persistence-for-concurrent-refresh) |
+| U2 | [D16](#d16-http-429-only-retry-policy-with-60s-retry-after-cap) |
+| U3 | [D16](#d16-http-429-only-retry-policy-with-60s-retry-after-cap) |
