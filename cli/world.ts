@@ -3,6 +3,7 @@ import { type CallbackServerMock, createCallbackServerMock } from "../src/integr
 import { type ClockMock, createClockMock } from "../src/integrations/clock/mock.ts";
 import { createLocalStoreMock, type LocalStoreMock } from "../src/integrations/local-store/mock.ts";
 import { createSpotifyAccountsMock, type SpotifyAccountsMock } from "../src/integrations/spotify-accounts/mock.ts";
+import { createSpotifyApiMock, type SpotifyApiMock } from "../src/integrations/spotify-api/mock.ts";
 import { createTerminalMock, type TerminalMock } from "../src/integrations/terminal/mock.ts";
 
 /**
@@ -19,8 +20,10 @@ export type World = {
   readonly callbackServer: CallbackServerMock;
   /** In-memory mock of the OS browser opener. */
   readonly browser: BrowserMock;
-  /** In-memory mock of Spotify Accounts OAuth token exchange & PKCE generator. */
+  /** In-memory mock of Spotify Accounts OAuth token exchange, refresh & PKCE generator. */
   readonly spotifyAccounts: SpotifyAccountsMock;
+  /** In-memory mock of the Spotify Web API. */
+  readonly spotifyApi: SpotifyApiMock;
   /** In-memory mock of terminal `stdin` for headless `--no-browser` paste. */
   readonly terminal: TerminalMock;
 };
@@ -36,5 +39,6 @@ export const createWorld = (): World => ({
   callbackServer: createCallbackServerMock(),
   browser: createBrowserMock(),
   spotifyAccounts: createSpotifyAccountsMock(),
+  spotifyApi: createSpotifyApiMock(),
   terminal: createTerminalMock(),
 });

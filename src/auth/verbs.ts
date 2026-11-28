@@ -13,6 +13,7 @@ import {
   type PkceChallenge,
   REQUIRED_SCOPES,
   SPOTIFY_AUTHORIZE_URL,
+  type StoredSessionRead,
   type ValidatedCallback,
 } from "./nouns.ts";
 
@@ -31,6 +32,13 @@ const TokenExchangeResponseSchema = z.object({
   refresh_token: z.string().min(1),
   expires_in: z.number().positive(),
   scope: z.string(),
+});
+
+const TokenRefreshResponseSchema = z.object({
+  access_token: z.string().min(1),
+  refresh_token: z.string().min(1).optional(),
+  expires_in: z.number().positive(),
+  scope: z.string().optional(),
 });
 
 /**
@@ -211,6 +219,64 @@ export function completeLogin(
       expires_at: expiresAt,
       scope,
     },
+  });
+}
+
+/**
+ * Require a valid present {@link AuthSession} before executing an authenticated request (AU-6, D11, I6).
+ *
+ * @param read - Result of reading `tokens.json` from local storage.
+ * @returns The active {@link AuthSession} or a `NOT_LOGGED_IN` / `TOKEN_CORRUPTED` {@link AuthError}.
+ */
+export function requireSession(read: StoredSessionRead): Result<AuthSession, AuthError> {
+  switch (read.kind) {
+    case "missing":
+      return err({
+        exitCode: 2,
+        code: "NOT_LOGGED_IN",
+        message: "Not logged in. Run `spotify auth login` first.",
+      });
+    case "corrupted":
+      return err({
+        exitCode: 2,
+        code: "TOKEN_CORRUPTED",
+        message: "Corrupted tokens file. Run `spotify auth login` to re-authenticate.",
+      });
+    case "present":
+      return ok(read.session);
+    default:
+      return read satisfies never;
+  }
+}
+
+/**
+ * Parse a Spotify Accounts token refresh payload into an updated {@link AuthSession}, preserving `prior.refreshToken`
+ * and `prior.scope` whenever Spotify omits them (D5, D11, I6, I9).
+ *
+ * @param rawResponse - Unparsed JSON body returned by Spotify Accounts.
+ * @param prior - Existing stored Auth Session before refresh.
+ * @param now - Current timestamp from the Clock port.
+ * @returns Updated {@link AuthSession} or a `TOKEN_EXPIRED` {@link AuthError}.
+ */
+export function completeRefresh(rawResponse: unknown, prior: AuthSession, now: Date): Result<AuthSession, AuthError> {
+  const parsed = TokenRefreshResponseSchema.safeParse(rawResponse);
+  if (!parsed.success) {
+    return err({
+      exitCode: 2,
+      code: "TOKEN_EXPIRED",
+      message: "Invalid token refresh response from Spotify",
+    });
+  }
+
+  const parsedScope =
+    parsed.data.scope !== undefined ? parsed.data.scope.split(/\s+/).filter((entry) => entry.length > 0) : [];
+  const scope = parsedScope.length > 0 ? parsedScope : prior.scope;
+
+  return ok({
+    accessToken: parsed.data.access_token,
+    refreshToken: parsed.data.refresh_token ?? prior.refreshToken,
+    expiresAt: now.getTime() + parsed.data.expires_in * 1000,
+    scope,
   });
 }
 

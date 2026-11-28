@@ -1,57 +1,60 @@
-import { describe, expect, mock, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { SpotifyCliError } from "../errors.js";
+import { startCallbackServer } from "./server.js";
 
-// Each test gets a unique port to avoid EADDRINUSE between tests
-let nextPort = 19000;
-
-function getPort() {
-  return nextPort++;
-}
-
-async function importServerWithPort(port: number) {
-  mock.module("../config.js", () => ({
-    CALLBACK_PORT: port,
-  }));
-  const mod = await import(`./server.js?port=${port}`);
-  return mod.startCallbackServer as typeof import("./server.js").startCallbackServer;
-}
-
-/** Start server and immediately attach .catch() to prevent unhandled rejection */
-function startServer(startCallbackServer: (state: string) => Promise<unknown>, state: string) {
+function createTestServer(state: string) {
+  let handler: ((req: Request) => Response) | undefined;
+  let stopped = false;
   const captured: { result?: unknown; error?: unknown } = {};
-  const promise = startCallbackServer(state)
+
+  const promise = startCallbackServer(state, {
+    port: 18888,
+    serve: (config) => {
+      handler = config.fetch;
+      return {
+        stop: () => {
+          stopped = true;
+        },
+      };
+    },
+  })
     .then((r: unknown) => {
       captured.result = r;
     })
     .catch((e: unknown) => {
       captured.error = e;
     });
-  return { promise, captured };
+
+  const send = (pathAndQuery: string): Response => {
+    if (stopped) {
+      throw new Error("Server is stopped");
+    }
+    if (!handler) {
+      throw new Error("Server handler not registered");
+    }
+    return handler(new Request(`http://127.0.0.1:18888${pathAndQuery}`));
+  };
+
+  return { promise, captured, send, isStopped: () => stopped };
 }
 
 describe("startCallbackServer", () => {
   test("returns authorization code on valid callback", async () => {
-    const port = getPort();
-    const startCallbackServer = await importServerWithPort(port);
     const state = "test-state-123";
-    const { promise, captured } = startServer(startCallbackServer, state);
+    const { promise, captured, send } = createTestServer(state);
 
-    const res = await fetch(`http://127.0.0.1:${port}/callback?code=auth-code-abc&state=${state}`);
+    const res = send(`/callback?code=auth-code-abc&state=${state}`);
     expect(res.status).toBe(200);
-
-    const body = await res.text();
-    expect(body).toContain("Login successful");
+    expect(await res.text()).toContain("Login successful");
 
     await promise;
     expect(captured.result).toEqual({ code: "auth-code-abc", state });
   });
 
   test("rejects on state mismatch", async () => {
-    const port = getPort();
-    const startCallbackServer = await importServerWithPort(port);
-    const { promise, captured } = startServer(startCallbackServer, "expected-state");
+    const { promise, captured, send } = createTestServer("expected-state");
 
-    const res = await fetch(`http://127.0.0.1:${port}/callback?code=auth-code&state=wrong-state`);
+    const res = send("/callback?code=auth-code&state=wrong-state");
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("State mismatch");
 
@@ -61,12 +64,10 @@ describe("startCallbackServer", () => {
   });
 
   test("rejects when code parameter is missing", async () => {
-    const port = getPort();
-    const startCallbackServer = await importServerWithPort(port);
     const state = "test-state";
-    const { promise, captured } = startServer(startCallbackServer, state);
+    const { promise, captured, send } = createTestServer(state);
 
-    const res = await fetch(`http://127.0.0.1:${port}/callback?state=${state}`);
+    const res = send(`/callback?state=${state}`);
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("Missing parameters");
 
@@ -76,11 +77,9 @@ describe("startCallbackServer", () => {
   });
 
   test("rejects when state parameter is missing", async () => {
-    const port = getPort();
-    const startCallbackServer = await importServerWithPort(port);
-    const { promise, captured } = startServer(startCallbackServer, "test-state");
+    const { promise, captured, send } = createTestServer("test-state");
 
-    const res = await fetch(`http://127.0.0.1:${port}/callback?code=auth-code`);
+    const res = send("/callback?code=auth-code");
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("Missing parameters");
 
@@ -90,11 +89,9 @@ describe("startCallbackServer", () => {
   });
 
   test("rejects on Spotify error parameter", async () => {
-    const port = getPort();
-    const startCallbackServer = await importServerWithPort(port);
-    const { promise, captured } = startServer(startCallbackServer, "test-state");
+    const { promise, captured, send } = createTestServer("test-state");
 
-    const res = await fetch(`http://127.0.0.1:${port}/callback?error=access_denied`);
+    const res = send("/callback?error=access_denied");
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("Authorization failed");
 
@@ -104,51 +101,35 @@ describe("startCallbackServer", () => {
   });
 
   test("returns 404 for non-callback paths", async () => {
-    const port = getPort();
-    const startCallbackServer = await importServerWithPort(port);
     const state = "test-state";
-    const { promise, captured } = startServer(startCallbackServer, state);
+    const { promise, captured, send, isStopped } = createTestServer(state);
 
-    const res = await fetch(`http://127.0.0.1:${port}/other-path`);
+    const res = send("/other-path");
     expect(res.status).toBe(404);
     expect(await res.text()).toBe("Not found");
+    expect(isStopped()).toBe(false);
 
-    // Server should still be running — shut it down properly
-    await fetch(`http://127.0.0.1:${port}/callback?code=cleanup&state=${state}`);
+    send(`/callback?code=cleanup&state=${state}`);
     await promise;
     expect(captured.result).toEqual({ code: "cleanup", state });
   });
 
   test("server shuts down after valid callback", async () => {
-    const port = getPort();
-    const startCallbackServer = await importServerWithPort(port);
     const state = "shutdown-test";
-    const { promise } = startServer(startCallbackServer, state);
+    const { promise, send, isStopped } = createTestServer(state);
 
-    await fetch(`http://127.0.0.1:${port}/callback?code=auth-code&state=${state}`);
+    send(`/callback?code=auth-code&state=${state}`);
     await promise;
-
-    try {
-      await fetch(`http://127.0.0.1:${port}/callback?code=x&state=x`);
-      expect.unreachable("should have thrown because server is stopped");
-    } catch (err) {
-      expect(err).toBeDefined();
-    }
+    expect(isStopped()).toBe(true);
+    expect(() => send("/callback?code=x&state=x")).toThrow("Server is stopped");
   });
 
   test("server shuts down after error callback", async () => {
-    const port = getPort();
-    const startCallbackServer = await importServerWithPort(port);
-    const { promise } = startServer(startCallbackServer, "shutdown-error-test");
+    const { promise, send, isStopped } = createTestServer("shutdown-error-test");
 
-    await fetch(`http://127.0.0.1:${port}/callback?error=access_denied`);
+    send("/callback?error=access_denied");
     await promise;
-
-    try {
-      await fetch(`http://127.0.0.1:${port}/callback?code=x&state=x`);
-      expect.unreachable("should have thrown because server is stopped");
-    } catch (err) {
-      expect(err).toBeDefined();
-    }
+    expect(isStopped()).toBe(true);
+    expect(() => send("/callback?code=x&state=x")).toThrow("Server is stopped");
   });
 });

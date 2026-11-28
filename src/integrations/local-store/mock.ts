@@ -28,6 +28,8 @@ export type LocalStoreMock = {
   readonly corruptTokens: () => void;
   /** Inspect current store state and permissions for scenario assertions. */
   readonly inspect: () => string;
+  /** Number of atomic writes performed on `tokens.json`. */
+  readonly writeCount: () => number;
 };
 
 type TokenSlot =
@@ -48,6 +50,7 @@ export function createLocalStoreMock(): LocalStoreMock {
   let tokenSlot: TokenSlot = { kind: "missing" };
   let configSlot: ConfigSlot = { kind: "missing" };
   let envClientId: string | undefined;
+  let sessionWrites = 0;
 
   return {
     readSession: async (): Promise<StoredSessionRead> => {
@@ -63,6 +66,7 @@ export function createLocalStoreMock(): LocalStoreMock {
       }
     },
     writeSession: async (session) => {
+      sessionWrites += 1;
       tokenSlot = { kind: "present", session, mode: "0600" };
     },
     deleteSession: async () => {
@@ -92,5 +96,6 @@ export function createLocalStoreMock(): LocalStoreMock {
           : "config=missing mode=none";
       return `${tokensPart} ${configPart}`;
     },
+    writeCount: () => sessionWrites,
   };
 }

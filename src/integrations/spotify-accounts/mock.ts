@@ -1,11 +1,14 @@
 import { OAUTH_REDIRECT_URI, REQUIRED_SCOPES } from "../../auth/nouns.ts";
-import type { ExchangeAuthCode, GeneratePkce } from "../../auth/ports.ts";
+import type { ExchangeAuthCode, GeneratePkce, RefreshAccessToken } from "../../auth/ports.ts";
 import { err, ok } from "../../shared/types.ts";
 
-type NextExchangeFailure =
+type NextFailure =
   | { readonly kind: "none" }
   | { readonly kind: "http"; readonly status: number }
   | { readonly kind: "network" };
+
+/** Optional fields Spotify Accounts may omit from a token refresh payload. */
+export type RefreshOmittableField = "refresh_token" | "scope";
 
 /** In-memory mock of Spotify Accounts OAuth token endpoints and deterministic PKCE generation. */
 export type SpotifyAccountsMock = {
@@ -13,10 +16,18 @@ export type SpotifyAccountsMock = {
   readonly generatePkce: GeneratePkce;
   /** Exchange an authorization code for tokens (validates request contract strictly). */
   readonly exchangeAuthCode: ExchangeAuthCode;
+  /** Refresh an expired access token using a refresh token (validates request contract strictly). */
+  readonly refreshAccessToken: RefreshAccessToken;
   /** Make the next token exchange fail with an HTTP error status. */
   readonly failNextExchangeHttp: (status: number) => void;
   /** Make the next token exchange fail with a network error. */
   readonly failNextExchangeNetwork: () => void;
+  /** Omit `refresh_token` or `scope` from the next token refresh response. */
+  readonly omitNextRefreshField: (field: RefreshOmittableField) => void;
+  /** Make the next token refresh fail with an HTTP error status. */
+  readonly failNextRefreshHttp: (status: number) => void;
+  /** Make the next token refresh fail with a network error. */
+  readonly failNextRefreshNetwork: () => void;
 };
 
 /**
@@ -27,7 +38,9 @@ export type SpotifyAccountsMock = {
 export function createSpotifyAccountsMock(): SpotifyAccountsMock {
   let pkceCounter = 0;
   let tokenCounter = 0;
-  let nextFailure: NextExchangeFailure = { kind: "none" };
+  let nextExchangeFailure: NextFailure = { kind: "none" };
+  let nextRefreshFailure: NextFailure = { kind: "none" };
+  const omitOnNextRefresh = new Set<RefreshOmittableField>();
 
   return {
     generatePkce: async () => {
@@ -48,8 +61,8 @@ export function createSpotifyAccountsMock(): SpotifyAccountsMock {
         throw new Error("Contract mismatch: missing required token exchange fields");
       }
 
-      const failure = nextFailure;
-      nextFailure = { kind: "none" };
+      const failure = nextExchangeFailure;
+      nextExchangeFailure = { kind: "none" };
       switch (failure.kind) {
         case "http":
           return err({
@@ -76,11 +89,58 @@ export function createSpotifyAccountsMock(): SpotifyAccountsMock {
           return failure satisfies never;
       }
     },
+    refreshAccessToken: async (request) => {
+      if (!request.refreshToken || !request.clientId) {
+        throw new Error("Contract mismatch: missing required token refresh fields");
+      }
+
+      const failure = nextRefreshFailure;
+      nextRefreshFailure = { kind: "none" };
+      switch (failure.kind) {
+        case "http":
+          omitOnNextRefresh.clear();
+          return err({
+            exitCode: 2,
+            code: "TOKEN_EXPIRED",
+            message: `Token refresh failed (${failure.status}): invalid_grant`,
+          });
+        case "network":
+          omitOnNextRefresh.clear();
+          return err({
+            exitCode: 4,
+            code: "NETWORK_ERROR",
+            message: "Token refresh failed: ECONNREFUSED",
+          });
+        case "none": {
+          tokenCounter += 1;
+          const omitRefreshToken = omitOnNextRefresh.has("refresh_token");
+          const omitScope = omitOnNextRefresh.has("scope");
+          omitOnNextRefresh.clear();
+          return ok({
+            access_token: `mock_access_${tokenCounter}`,
+            expires_in: 3600,
+            ...(omitRefreshToken ? {} : { refresh_token: `mock_refresh_${tokenCounter}` }),
+            ...(omitScope ? {} : { scope: REQUIRED_SCOPES.join(" ") }),
+          });
+        }
+        default:
+          return failure satisfies never;
+      }
+    },
     failNextExchangeHttp: (status) => {
-      nextFailure = { kind: "http", status };
+      nextExchangeFailure = { kind: "http", status };
     },
     failNextExchangeNetwork: () => {
-      nextFailure = { kind: "network" };
+      nextExchangeFailure = { kind: "network" };
+    },
+    omitNextRefreshField: (field) => {
+      omitOnNextRefresh.add(field);
+    },
+    failNextRefreshHttp: (status) => {
+      nextRefreshFailure = { kind: "http", status };
+    },
+    failNextRefreshNetwork: () => {
+      nextRefreshFailure = { kind: "network" };
     },
   };
 }

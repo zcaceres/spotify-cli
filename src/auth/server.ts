@@ -19,6 +19,20 @@ interface CallbackResult {
   state: string;
 }
 
+/** Minimal server interface accepted by {@link CallbackServerOptions.serve}. */
+export interface CallbackHttpServer {
+  /** Stop accepting new requests. */
+  stop(): void;
+}
+
+/** Options for {@link startCallbackServer} (supports injecting a server stub in tests). */
+export interface CallbackServerOptions {
+  /** Port to listen on (defaults to {@link CALLBACK_PORT}). */
+  port?: number;
+  /** Custom server factory (defaults to `Bun.serve`). */
+  serve?: (config: { hostname: string; port: number; fetch: (req: Request) => Response }) => CallbackHttpServer;
+}
+
 /**
  * Starts a local HTTP server and waits for the OAuth callback.
  *
@@ -26,19 +40,26 @@ interface CallbackResult {
  * prevent CSRF attacks. It times out after 120 seconds.
  *
  * @param expectedState - The state value sent in the authorization request.
+ * @param options - Optional port and server factory overrides.
  * @returns The authorization code and state from the callback.
  * @throws `SpotifyCliError` on timeout, missing parameters, or state mismatch.
  */
-export function startCallbackServer(expectedState: string): Promise<CallbackResult> {
+export function startCallbackServer(
+  expectedState: string,
+  options: CallbackServerOptions = {},
+): Promise<CallbackResult> {
+  const port = options.port ?? CALLBACK_PORT;
+  const serve = options.serve ?? ((config) => Bun.serve(config));
+
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
       server.stop();
       reject(authError("OAuth callback timed out after 120 seconds"));
     }, 120_000);
 
-    const server = Bun.serve({
+    const server = serve({
       hostname: "127.0.0.1",
-      port: CALLBACK_PORT,
+      port,
       fetch(req) {
         const url = new URL(req.url);
         if (url.pathname !== "/callback") {

@@ -8,8 +8,17 @@ import {
   REQUIRED_SCOPES,
   SPOTIFY_AUTHORIZE_URL,
 } from "./nouns.ts";
-import { authStatus } from "./queries.ts";
-import { completeLogin, logout, parseCallbackUrl, resolveClientId, startLogin, validateCallback } from "./verbs.ts";
+import { authStatus, needsProactiveRefresh } from "./queries.ts";
+import {
+  completeLogin,
+  completeRefresh,
+  logout,
+  parseCallbackUrl,
+  requireSession,
+  resolveClientId,
+  startLogin,
+  validateCallback,
+} from "./verbs.ts";
 
 const t0 = new Date("2026-01-05T09:00:00.000Z");
 
@@ -227,6 +236,115 @@ describe("authStatus", () => {
       status: "expired",
       expires_at: session.expiresAt,
       scope: session.scope,
+    });
+  });
+});
+
+describe("requireSession", () => {
+  const session: AuthSession = {
+    accessToken: "acc_1",
+    refreshToken: "ref_1",
+    expiresAt: t0.getTime() + 3_600_000,
+    scope: ["user-read-private"],
+  };
+
+  it("returns the session when present", () => {
+    expect(requireSession({ kind: "present", session })).toEqual({ ok: true, value: session });
+  });
+
+  it("refuses missing session with NOT_LOGGED_IN (exit 2)", () => {
+    expect(requireSession({ kind: "missing" })).toEqual({
+      ok: false,
+      error: { exitCode: 2, code: "NOT_LOGGED_IN", message: "Not logged in. Run `spotify auth login` first." },
+    });
+  });
+
+  it("refuses corrupted session with TOKEN_CORRUPTED (exit 2)", () => {
+    expect(requireSession({ kind: "corrupted", reason: "invalid JSON" })).toEqual({
+      ok: false,
+      error: {
+        exitCode: 2,
+        code: "TOKEN_CORRUPTED",
+        message: "Corrupted tokens file. Run `spotify auth login` to re-authenticate.",
+      },
+    });
+  });
+});
+
+describe("needsProactiveRefresh", () => {
+  const session: AuthSession = {
+    accessToken: "acc_1",
+    refreshToken: "ref_1",
+    expiresAt: t0.getTime() + 3_600_000,
+    scope: ["user-read-private"],
+  };
+
+  it("returns false 1ms before the 60s expiry buffer", () => {
+    expect(needsProactiveRefresh(session, new Date(session.expiresAt - EXPIRY_BUFFER_MS - 1))).toBe(false);
+  });
+
+  it("returns true at and past the 60s expiry buffer", () => {
+    expect(needsProactiveRefresh(session, new Date(session.expiresAt - EXPIRY_BUFFER_MS))).toBe(true);
+    expect(needsProactiveRefresh(session, new Date(session.expiresAt + 1_000))).toBe(true);
+  });
+});
+
+describe("completeRefresh", () => {
+  const prior: AuthSession = {
+    accessToken: "acc_1",
+    refreshToken: "ref_1",
+    expiresAt: t0.getTime() + 3_600_000,
+    scope: ["user-read-private", "user-read-email"],
+  };
+
+  it("updates accessToken, refreshToken, expiresAt, and scope when all are returned", () => {
+    const res = completeRefresh(
+      { access_token: "acc_2", refresh_token: "ref_2", expires_in: 3600, scope: "user-read-private" },
+      prior,
+      t0,
+    );
+    expect(res).toEqual({
+      ok: true,
+      value: {
+        accessToken: "acc_2",
+        refreshToken: "ref_2",
+        expiresAt: t0.getTime() + 3_600_000,
+        scope: ["user-read-private"],
+      },
+    });
+  });
+
+  it("preserves prior refreshToken and scope when Spotify omits them (D11, I6)", () => {
+    const res = completeRefresh({ access_token: "acc_2", expires_in: 3600 }, prior, t0);
+    expect(res).toEqual({
+      ok: true,
+      value: {
+        accessToken: "acc_2",
+        refreshToken: "ref_1",
+        expiresAt: t0.getTime() + 3_600_000,
+        scope: ["user-read-private", "user-read-email"],
+      },
+    });
+  });
+
+  it("preserves prior scope when Spotify returns an empty scope string", () => {
+    const res = completeRefresh({ access_token: "acc_2", expires_in: 3600, scope: "   " }, prior, t0);
+    expect(res).toEqual({
+      ok: true,
+      value: {
+        accessToken: "acc_2",
+        refreshToken: "ref_1",
+        expiresAt: t0.getTime() + 3_600_000,
+        scope: ["user-read-private", "user-read-email"],
+      },
+    });
+  });
+
+  it("refuses malformed refresh responses with TOKEN_EXPIRED", () => {
+    const res = completeRefresh({ expires_in: 3600 }, prior, t0);
+    expect(res).toEqual({
+      ok: false,
+      error: { exitCode: 2, code: "TOKEN_EXPIRED", message: "Invalid token refresh response from Spotify" },
     });
   });
 });

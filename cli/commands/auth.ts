@@ -1,16 +1,19 @@
 import { formatAuthError, formatAuthStatus, formatLogin, formatLogout } from "../../src/auth/format.ts";
-import { OAUTH_REDIRECT_URI, type OAuthCallback, type OutputFormat } from "../../src/auth/nouns.ts";
-import { authStatus } from "../../src/auth/queries.ts";
+import { type AuthSession, OAUTH_REDIRECT_URI, type OAuthCallback, type OutputFormat } from "../../src/auth/nouns.ts";
+import { authStatus, needsProactiveRefresh } from "../../src/auth/queries.ts";
 import {
   completeLogin,
+  completeRefresh,
   logout,
   parseCallbackUrl,
+  requireSession,
   resolveClientId,
   startLogin,
   validateCallback,
 } from "../../src/auth/verbs.ts";
 import { err, ok, type Result } from "../../src/shared/types.ts";
 import type { Command } from "../command.ts";
+import type { World } from "../world.ts";
 
 type ParsedAuthArgs = {
   readonly format: OutputFormat;
@@ -87,7 +90,7 @@ export const authLogin: Command = {
   kind: "domain",
   usage: "auth-login [--client-id <id>] [--no-browser[=true|false]] [--text[=true|false]]",
   summary: "authenticate via OAuth 2.0 PKCE (local callback or --no-browser stdin paste) and persist Auth Session",
-  run: async (args, world) => {
+  run: async (args, world, emit) => {
     const parsedArgs = parseLoginArgs(args);
     if (!parsedArgs.ok) return err(parsedArgs.error);
 
@@ -106,7 +109,8 @@ export const authLogin: Command = {
 
     let callback: OAuthCallback;
     if (parsedArgs.value.noBrowser) {
-      // D11 & D18: --no-browser skips local callback server and OS browser launch, reading full redirect URL from stdin.
+      // D11 & D18: --no-browser prints authorize URL immediately, skips local server/browser, and reads stdin.
+      emit(`notice: waiting_for_login ${plan.authorizeUrl}`);
       const rawLine = await world.terminal.readLine();
       if (!rawLine.ok) return err(formatAuthError(rawLine.error));
 
@@ -117,7 +121,8 @@ export const authLogin: Command = {
       const listener = await world.callbackServer.start(plan.state);
       if (!listener.ok) return err(formatAuthError(listener.error));
 
-      // D18: if OS browser launch fails, keep callback server alive so the user can open the URL manually.
+      // D11 & D18: print authorize URL immediately before launching browser or waiting for callback.
+      emit(`notice: waiting_for_login ${plan.authorizeUrl}`);
       await world.browser.open(plan.authorizeUrl);
 
       const received = await listener.value.wait();
@@ -143,10 +148,7 @@ export const authLogin: Command = {
     await world.store.writeClientConfig({ clientId });
     await world.store.writeSession(completed.value.session);
 
-    return ok([
-      `notice: waiting_for_login ${plan.authorizeUrl}`,
-      ...formatLogin(completed.value.result, parsedArgs.value.format),
-    ]);
+    return ok(formatLogin(completed.value.result, parsedArgs.value.format));
   },
 };
 
@@ -177,5 +179,70 @@ export const authLogout: Command = {
     await world.store.deleteSession();
     const result = logout();
     return ok(formatLogout(result, format.value));
+  },
+};
+
+async function refreshAndPersist(session: AuthSession, world: World): Promise<Result<AuthSession, string>> {
+  const savedConfig = await world.store.readClientConfig();
+  const envClientId = world.store.readEnvClientId();
+  const resolved = resolveClientId({
+    ...(envClientId !== undefined ? { env: envClientId } : {}),
+    ...(savedConfig !== undefined ? { config: savedConfig } : {}),
+  });
+  if (!resolved.ok) return err(formatAuthError(resolved.error));
+
+  const rawRefresh = await world.spotifyAccounts.refreshAccessToken({
+    refreshToken: session.refreshToken,
+    clientId: resolved.value,
+  });
+  if (!rawRefresh.ok) return err(formatAuthError(rawRefresh.error));
+
+  const completed = completeRefresh(rawRefresh.value, session, world.clock.now());
+  if (!completed.ok) return err(formatAuthError(completed.error));
+
+  // D15: persist updated Auth Session atomically once (no double write).
+  await world.store.writeSession(completed.value);
+  return ok(completed.value);
+}
+
+/** Domain command executing an authenticated Spotify API request with proactive & reactive 401 refresh. */
+export const apiRequest: Command = {
+  kind: "domain",
+  usage: "api-request <path>",
+  summary: "send an authenticated Spotify API request with proactive 60s and reactive 401 token refresh",
+  run: async ([path], world) => {
+    if (path === undefined || !path.startsWith("/")) {
+      return err("[1/INVALID_ARGUMENT] api-request requires a path starting with /");
+    }
+
+    const sessionRead = await world.store.readSession();
+    const sessionResult = requireSession(sessionRead);
+    if (!sessionResult.ok) return err(formatAuthError(sessionResult.error));
+
+    let session = sessionResult.value;
+    if (needsProactiveRefresh(session, world.clock.now())) {
+      const refreshed = await refreshAndPersist(session, world);
+      if (!refreshed.ok) return refreshed;
+      session = refreshed.value;
+    }
+
+    let response = await world.spotifyApi.request(session.accessToken, path);
+    if (!response.ok) return err(formatAuthError(response.error));
+
+    // AU-8 & D11: reactive refresh and single retry on HTTP 401.
+    if (response.value.status === 401) {
+      const refreshed = await refreshAndPersist(session, world);
+      if (!refreshed.ok) return refreshed;
+      session = refreshed.value;
+
+      response = await world.spotifyApi.request(session.accessToken, path);
+      if (!response.ok) return err(formatAuthError(response.error));
+
+      if (response.value.status === 401) {
+        return err("[2/TOKEN_EXPIRED] Unauthorized (token may be expired)");
+      }
+    }
+
+    return ok([`${response.value.status} ${JSON.stringify(response.value.body)}`]);
   },
 };

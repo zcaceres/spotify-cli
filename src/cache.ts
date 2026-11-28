@@ -21,12 +21,24 @@ interface CacheData {
 
 let cache: CacheData | null = null;
 let dirty = false;
+let cachePath = CACHE_PATH;
+
+/**
+ * Override the cache file path (for isolated tests, I10).
+ *
+ * @param path - File path to use for reading and flushing cache entries.
+ */
+export function setCachePath(path: string): void {
+  cachePath = path;
+  cache = null;
+  dirty = false;
+}
 
 function load(): CacheData {
   if (cache) return cache;
   try {
-    if (existsSync(CACHE_PATH)) {
-      const raw = readFileSync(CACHE_PATH, "utf-8");
+    if (existsSync(cachePath)) {
+      const raw = readFileSync(cachePath, "utf-8");
       const parsed = JSON.parse(raw);
       if (parsed && parsed.version === 1 && parsed.entries) {
         cache = parsed as CacheData;
@@ -69,11 +81,11 @@ function evict(data: CacheData): void {
 export function flushCache(): void {
   if (!dirty || !cache) return;
   try {
-    const dir = dirname(CACHE_PATH);
+    const dir = dirname(cachePath);
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
     const tmp = join(dir, `.cache.${process.pid}.tmp`);
     writeFileSync(tmp, JSON.stringify(cache), "utf-8");
-    renameSync(tmp, CACHE_PATH);
+    renameSync(tmp, cachePath);
     dirty = false;
   } catch {
     // Non-critical — keep dirty = true so a later flush can retry

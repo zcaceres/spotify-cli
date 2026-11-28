@@ -37,8 +37,9 @@ export const createSession = ({
       }
       const command = Object.hasOwn(commands, name) ? commands[name] : undefined;
       if (!command) return [`error: unknown command "${name}"; try help`];
-      const result = await command.run(args, world);
-      return result.ok ? [...result.value] : [`error: ${result.error}`];
+      const emitted: string[] = [];
+      const result = await command.run(args, world, (out) => emitted.push(out));
+      return result.ok ? [...emitted, ...result.value] : [...emitted, `error: ${result.error}`];
     },
   };
 };
