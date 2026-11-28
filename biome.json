@@ -11,6 +11,6 @@
     "lineWidth": 120
   },
   "files": {
-    "includes": ["src/**", "!**/test/fixtures/**"]
+    "includes": ["src/**", "cli/**", "!**/test/fixtures/**"]
   }
 }
