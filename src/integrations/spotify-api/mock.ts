@@ -21,13 +21,23 @@ import type {
   TransferPlayback,
 } from "../../playback/ports.ts";
 import { classifyPlaybackError } from "../../playback/verbs.ts";
-import { PLAYLIST_ADDITIONAL_TYPES, type PlaylistError, type PlaylistPagination } from "../../playlists/nouns.ts";
+import {
+  PLAYLIST_ADDITIONAL_TYPES,
+  PLAYLIST_MAX_URIS_PER_REQUEST,
+  type PlaylistError,
+  type PlaylistPagination,
+} from "../../playlists/nouns.ts";
 import type {
+  AddPlaylistItems,
   CreatePlaylist,
   GetPlaylist,
   ListPlaylistItems,
   ListUserPlaylists,
+  LookupPlaylistItemSummary,
+  RemovePlaylistItems,
+  ReplacePlaylistItems,
   SearchTopPlaylist,
+  SearchTopPlaylistItem,
   UpdatePlaylist,
 } from "../../playlists/ports.ts";
 import type { ItemSummary } from "../../shared/entity.ts";
@@ -198,6 +208,16 @@ export type SpotifyApiMock = {
   readonly createPlaylist: CreatePlaylist;
   /** Execute mocked `PUT /playlists/{id}`. */
   readonly updatePlaylist: UpdatePlaylist;
+  /** Execute mocked `POST /playlists/{id}/items` (validates `<= 100` URIs per call, I5). */
+  readonly addPlaylistItems: AddPlaylistItems;
+  /** Execute mocked `PUT /playlists/{id}/items` (validates `<= 100` URIs per call, I5). */
+  readonly replacePlaylistItems: ReplacePlaylistItems;
+  /** Execute mocked `DELETE /playlists/{id}/items` (validates `<= 100` URIs per call, I5). */
+  readonly removePlaylistItems: RemovePlaylistItems;
+  /** Execute mocked `GET /search?type=track|episode` for playlist item resolution. */
+  readonly searchTopPlaylistItem: SearchTopPlaylistItem;
+  /** Execute mocked best-effort metadata lookup for playlist item enrichment. */
+  readonly lookupPlaylistItemSummary: LookupPlaylistItemSummary;
   /** Queue an HTTP status code (with optional `Retry-After` header value) for the next request. */
   readonly queueStatus: (status: number, retryAfter?: string) => void;
   /** Queue a Spotify playback error with status, optional reason, and optional message. */
@@ -222,8 +242,12 @@ export type SpotifyApiMock = {
   readonly setPlaylistMode: (mode: PlaylistFixtureMode) => void;
   /** Switch the mocked user-playlists list fixture mode. */
   readonly setPlaylistsListMode: (mode: PlaylistsListFixtureMode) => void;
-  /** Return the last `METHOD <path>` recorded by playback endpoints. */
+  /** Return the last `METHOD <path>` recorded by playback or playlist endpoints. */
   readonly lastQuery: () => string;
+  /** Return the log of outbound playlist item mutation queries since last clear. */
+  readonly queries: () => readonly string[];
+  /** Clear the recorded outbound query log. */
+  readonly clearQueries: () => void;
   /** Total number of requests sent to the mock so far. */
   readonly callCount: () => number;
 };
@@ -275,6 +299,10 @@ export function createSpotifyApiMock(): SpotifyApiMock {
   let playlistMode: PlaylistFixtureMode = "default";
   let playlistsListMode: PlaylistsListFixtureMode = "default";
   let recordedLastQuery = "none";
+  const recordedQueries: string[] = [];
+  let addSeq = 0;
+  let replaceSeq = 0;
+  let removeSeq = 0;
   let nextSearchEmpty = false;
   let nextLookupFail = false;
 
@@ -681,6 +709,71 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     return queuedErr !== undefined ? err(queuedErr) : ok(undefined);
   };
 
+  const addPlaylistItems: AddPlaylistItems = async (id, uris, position) => {
+    if (uris.length > PLAYLIST_MAX_URIS_PER_REQUEST) {
+      throw new Error(`Contract mismatch: POST /playlists/${id}/items received ${uris.length} URIs (max 100)`);
+    }
+    calls += 1;
+    const path = `/playlists/${id}/items`;
+    const posPart = position !== undefined ? `, position=${position}` : "";
+    const entry = `POST ${path} (${uris.length} uris${posPart})`;
+    recordedLastQuery = entry;
+    recordedQueries.push(entry);
+    const queuedErr = nextPlaylistHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    addSeq += 1;
+    return ok({ snapshot_id: `snap_add_${addSeq}` });
+  };
+
+  const replacePlaylistItems: ReplacePlaylistItems = async (id, uris) => {
+    if (uris.length > PLAYLIST_MAX_URIS_PER_REQUEST) {
+      throw new Error(`Contract mismatch: PUT /playlists/${id}/items received ${uris.length} URIs (max 100)`);
+    }
+    calls += 1;
+    const path = `/playlists/${id}/items`;
+    const entry = `PUT ${path} (${uris.length} uris)`;
+    recordedLastQuery = entry;
+    recordedQueries.push(entry);
+    const queuedErr = nextPlaylistHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    replaceSeq += 1;
+    return ok({ snapshot_id: `snap_replace_${replaceSeq}` });
+  };
+
+  const removePlaylistItems: RemovePlaylistItems = async (id, uris) => {
+    if (uris.length > PLAYLIST_MAX_URIS_PER_REQUEST) {
+      throw new Error(`Contract mismatch: DELETE /playlists/${id}/items received ${uris.length} URIs (max 100)`);
+    }
+    calls += 1;
+    const path = `/playlists/${id}/items`;
+    const entry = `DELETE ${path} (${uris.length} uris)`;
+    recordedLastQuery = entry;
+    recordedQueries.push(entry);
+    const queuedErr = nextPlaylistHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    removeSeq += 1;
+    return ok({ snapshot_id: `snap_remove_${removeSeq}` });
+  };
+
+  const searchTopPlaylistItem: SearchTopPlaylistItem = async (_query, type) => {
+    calls += 1;
+    if (nextSearchEmpty) {
+      nextSearchEmpty = false;
+      return ok(undefined);
+    }
+    return ok(FIXTURE_CATALOG[type]);
+  };
+
+  const lookupPlaylistItemSummary: LookupPlaylistItemSummary = async (type, id) => {
+    calls += 1;
+    if (nextLookupFail) {
+      nextLookupFail = false;
+      return err({ exitCode: 3, code: "API_ERROR", message: "Metadata lookup failed" });
+    }
+    const candidate = FIXTURE_CATALOG[type];
+    return ok(candidate.id === id ? candidate : undefined);
+  };
+
   return {
     request,
     getPlaybackState,
@@ -706,6 +799,11 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     searchTopPlaylist,
     createPlaylist,
     updatePlaylist,
+    addPlaylistItems,
+    replacePlaylistItems,
+    removePlaylistItems,
+    searchTopPlaylistItem,
+    lookupPlaylistItemSummary,
     queueStatus: (status, retryAfter) => {
       queue.push(retryAfter === undefined ? { kind: "status", status } : { kind: "status", status, retryAfter });
     },
@@ -747,6 +845,10 @@ export function createSpotifyApiMock(): SpotifyApiMock {
       playlistsListMode = mode;
     },
     lastQuery: () => recordedLastQuery,
+    queries: () => [...recordedQueries],
+    clearQueries: () => {
+      recordedQueries.length = 0;
+    },
     callCount: () => calls,
   };
 }

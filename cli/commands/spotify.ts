@@ -24,7 +24,7 @@ function isOneOf<T extends string>(value: string | undefined, allowed: readonly 
 export const spotify: Command = {
   kind: "world",
   usage:
-    "spotify next-status <status> [retry-after] | spotify next-reason <status> <reason> [message...] | spotify next-timeout | spotify next-network-error | spotify search-empty | spotify lookup-fail | spotify calls | spotify playback <track|paused|episode|ad|idle|malformed> | spotify devices <default|empty> | spotify queue <default|episode|empty> | spotify recent <default|empty> | spotify playlist <default|mixed|empty|malformed> | spotify playlists <default|empty|malformed> | spotify last-query",
+    "spotify next-status <status> [retry-after] | spotify next-reason <status> <reason> [message...] | spotify next-timeout | spotify next-network-error | spotify search-empty | spotify lookup-fail | spotify calls | spotify playback <track|paused|episode|ad|idle|malformed> | spotify devices <default|empty> | spotify queue <default|episode|empty> | spotify recent <default|empty> | spotify playlist <default|mixed|empty|malformed> | spotify playlists <default|empty|malformed> | spotify last-query | spotify queries | spotify clear-queries",
   summary: "script Spotify Web API responses, playback fixtures, and inspect queries/call count",
   run: async ([sub, arg1, arg2, ...rest], world) => {
     switch (sub) {
@@ -111,6 +111,13 @@ export const spotify: Command = {
       }
       case "last-query":
         return ok([world.spotifyApi.lastQuery()]);
+      case "queries": {
+        const list = world.spotifyApi.queries();
+        return ok(list.length > 0 ? list : ["(none)"]);
+      }
+      case "clear-queries":
+        world.spotifyApi.clearQueries();
+        return ok(["cleared spotify queries"]);
       default:
         return err(`usage: ${spotify.usage}`);
     }

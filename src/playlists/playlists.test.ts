@@ -5,13 +5,22 @@ import {
   formatPlaylistError,
   formatPlaylistItems,
   formatPlaylistList,
+  formatPlaylistMutation,
   formatPlaylistUpdated,
 } from "./format.ts";
 import {
+  chunkPlaylistUris,
+  dedupeResolvedPlaylistItems,
+  parseBatchLines,
   parsePlaylist,
   parsePlaylistItems,
   parsePlaylistList,
+  parseRemoveIndices,
+  selectItemsToRemove,
   validateCreatePlaylist,
+  validateInsertPosition,
+  validatePlaylistItemInputs,
+  validatePlaylistItemType,
   validatePlaylistPagination,
   validatePlaylistTarget,
   validateUpdatePlaylist,
@@ -514,5 +523,201 @@ describe("validateCreatePlaylist & validateUpdatePlaylist (D4, D34, D37, I3, I7)
     ).toEqual([
       'Updated playlist 37i9dQZF1DXcBWIGoYBM5M: name="Renamed", description="", public=false, collaborative=true',
     ]);
+  });
+});
+
+describe("Slice 03 playlist item mutation verbs (D9, D10, D32, D33, D35, D36, D38, I5)", () => {
+  it("parses batch lines stripping blanks, whitespace, and # comments", () => {
+    expect(parseBatchLines("# header\n\n  spotify:track:aaa  \r\n# mid\nspotify:episode:bbb\n   \n")).toEqual([
+      "spotify:track:aaa",
+      "spotify:episode:bbb",
+    ]);
+  });
+
+  it("validates item type, insert position, item inputs, and rejects container URIs", () => {
+    expect(validatePlaylistItemType(undefined)).toEqual({ ok: true, value: "track" });
+    expect(validatePlaylistItemType("episode")).toEqual({ ok: true, value: "episode" });
+    expect(validatePlaylistItemType("album")).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: "Invalid --type for playlist items: album. Must be track or episode",
+      },
+    });
+
+    expect(validateInsertPosition("0")).toEqual({ ok: true, value: 0 });
+    expect(validateInsertPosition("-1")).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "--position must be a non-negative integer" },
+    });
+
+    expect(
+      validatePlaylistItemInputs(
+        [
+          "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+          "https://open.spotify.com/episode/512ojhOuo1ktJprKbVcKyQ",
+          "4cOdK2wGLETKBW3PvgPWqT",
+          "Distributed Systems",
+        ],
+        "episode",
+      ),
+    ).toEqual({
+      ok: true,
+      value: [
+        { kind: "uri", type: "track", id: "4cOdK2wGLETKBW3PvgPWqT", uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT" },
+        {
+          kind: "uri",
+          type: "episode",
+          id: "512ojhOuo1ktJprKbVcKyQ",
+          uri: "spotify:episode:512ojhOuo1ktJprKbVcKyQ",
+        },
+        {
+          kind: "uri",
+          type: "episode",
+          id: "4cOdK2wGLETKBW3PvgPWqT",
+          uri: "spotify:episode:4cOdK2wGLETKBW3PvgPWqT",
+        },
+        { kind: "query", type: "episode", query: "Distributed Systems" },
+      ],
+    });
+
+    expect(validatePlaylistItemInputs(["spotify:album:4aawyAB9vmqN3uQ7FjRGTy"], "track")).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: "Playlist items only support track and episode URIs, got album",
+      },
+    });
+  });
+
+  it("chunks URIs at 100 per request and deduplicates resolved items preserving order", () => {
+    const uris = Array.from({ length: 205 }, (_, i) => `spotify:track:t${i}`);
+    const chunks = chunkPlaylistUris(uris);
+    expect(chunks.map((c) => c.length)).toEqual([100, 100, 5]);
+
+    const deduped = dedupeResolvedPlaylistItems([
+      { type: "track", id: "t1", uri: "spotify:track:t1" },
+      { type: "episode", id: "e1", uri: "spotify:episode:e1" },
+      { type: "track", id: "t1", uri: "spotify:track:t1" },
+    ]);
+    expect(deduped.map((d) => d.uri)).toEqual(["spotify:track:t1", "spotify:episode:e1"]);
+  });
+
+  it("validates --index, matches track/episode --match, and rejects unavailable/local/out-of-range slots", () => {
+    expect(parseRemoveIndices(["1, 3", "2"])).toEqual({ ok: true, value: [1, 3, 2] });
+    expect(parseRemoveIndices(["1.5"])).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: 'Invalid --index value: "1.5" (must be a positive 1-based integer)',
+      },
+    });
+
+    const items = [
+      {
+        position: 1,
+        added_at: null,
+        added_by: null,
+        is_local: false,
+        entry: {
+          kind: "track" as const,
+          id: "t1",
+          uri: "spotify:track:t1",
+          name: "Never Gonna Give You Up",
+          artists: ["Rick Astley"],
+          album: "Album",
+          duration_ms: 1000,
+        },
+      },
+      {
+        position: 2,
+        added_at: null,
+        added_by: null,
+        is_local: false,
+        entry: {
+          kind: "episode" as const,
+          id: "e1",
+          uri: "spotify:episode:e1",
+          name: "Episode 1",
+          show: "Systems Podcast",
+          duration_ms: 2000,
+        },
+      },
+      { position: 3, added_at: null, added_by: null, is_local: false, entry: { kind: "unavailable" as const } },
+      {
+        position: 4,
+        added_at: null,
+        added_by: null,
+        is_local: true,
+        entry: {
+          kind: "local" as const,
+          uri: "spotify:local:b:a:d:1",
+          name: "Demo",
+          artists: ["Band"],
+          album: "Album",
+          duration_ms: 1000,
+        },
+      },
+    ];
+
+    expect(selectItemsToRemove(items, ["systems"], [1])).toEqual({
+      ok: true,
+      value: [
+        { type: "episode", id: "e1", uri: "spotify:episode:e1" },
+        { type: "track", id: "t1", uri: "spotify:track:t1" },
+      ],
+    });
+    expect(selectItemsToRemove(items, ["missing"], [])).toEqual({
+      ok: false,
+      error: { exitCode: 3, code: "NOT_FOUND", message: 'No items matching "missing" found in playlist' },
+    });
+    expect(selectItemsToRemove(items, [""], [])).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "--match cannot be empty" },
+    });
+    expect(selectItemsToRemove(items, ["   "], [])).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "--match cannot be empty" },
+    });
+    expect(selectItemsToRemove(items, [], [3])).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: "Cannot remove slot 3: item is unavailable and has no Spotify URI",
+      },
+    });
+    expect(selectItemsToRemove(items, [], [4])).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: "Cannot remove slot 4: local tracks cannot be removed by Spotify URI",
+      },
+    });
+    expect(selectItemsToRemove(items, [], [5])).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "Invalid index 5: playlist has 4 items (1-based)" },
+    });
+  });
+
+  it("formats added, replaced, removed, and cleared mutation results in JSON and --text", () => {
+    expect(formatPlaylistMutation({ status: "cleared", snapshot_id: "snap_1" }, "text")).toEqual([
+      "Cleared playlist (snapshot=snap_1)",
+    ]);
+    expect(
+      formatPlaylistMutation(
+        {
+          status: "added",
+          snapshot_id: "snap_2",
+          uris: ["spotify:track:t1"],
+          items: [{ type: "track", id: "t1", name: "Song", artist: "Artist", album: "Album" }],
+        },
+        "text",
+      ),
+    ).toEqual(["Added to playlist (1 items, snapshot=snap_2):", "1. Song - Artist (Album)"]);
   });
 });

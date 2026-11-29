@@ -1,12 +1,13 @@
 import { err, ok } from "../../src/shared/types.ts";
 import type { Command } from "../command.ts";
 
-/** World command for manipulating the in-memory `~/.spotify-cli/` store and `SPOTIFY_CLIENT_ID` env. */
+/** World command for manipulating the in-memory `~/.spotify-cli/` store, batch files, and `SPOTIFY_CLIENT_ID` env. */
 export const store: Command = {
   kind: "world",
-  usage: "store inspect | store writes | store corrupt-tokens | store env-client-id <id|clear>",
-  summary: "inspect or mutate the mock local store and SPOTIFY_CLIENT_ID env",
-  run: async ([sub, value], world) => {
+  usage:
+    "store inspect | store writes | store corrupt-tokens | store env-client-id <id|clear> | store write-file <path> <content...> | store write-bulk-uris <path> <count> | store remove-file <path>",
+  summary: "inspect or mutate the mock local store, batch files, and SPOTIFY_CLIENT_ID env",
+  run: async ([sub, value, ...rest], world) => {
     switch (sub) {
       case "inspect":
         return ok([world.store.inspect()]);
@@ -23,6 +24,24 @@ export const store: Command = {
         }
         world.store.setEnvClientId(value);
         return ok([`SPOTIFY_CLIENT_ID=${value}`]);
+      }
+      case "write-file": {
+        if (value === undefined || rest.length === 0) return err(`usage: ${store.usage}`);
+        const content = rest.join(" ").replaceAll("\\n", "\n");
+        world.store.writeTextFile(value, content);
+        return ok([`wrote file ${value}`]);
+      }
+      case "write-bulk-uris": {
+        const count = Number(rest[0]);
+        if (value === undefined || !Number.isInteger(count) || count < 1) return err(`usage: ${store.usage}`);
+        const lines = Array.from({ length: count }, (_, i) => `spotify:track:bulk${String(i + 1).padStart(18, "0")}`);
+        world.store.writeTextFile(value, `${lines.join("\n")}\n`);
+        return ok([`wrote ${count} uris to ${value}`]);
+      }
+      case "remove-file": {
+        if (value === undefined) return err(`usage: ${store.usage}`);
+        world.store.removeTextFile(value);
+        return ok([`removed file ${value}`]);
       }
       default:
         return err(`usage: ${store.usage}`);

@@ -1,22 +1,26 @@
 import { z } from "zod";
 import { parseEntityReference, type ResolvedMatch } from "../shared/entity.ts";
 import { err, ok, type Result } from "../shared/types.ts";
-import type {
-  CreatePlaylistInput,
-  CreatePlaylistRequest,
-  Playlist,
-  PlaylistError,
-  PlaylistItem,
-  PlaylistItemEntry,
-  PlaylistItemsPage,
-  PlaylistListPage,
-  PlaylistPagination,
-  PlaylistPaginationInput,
-  PlaylistSummary,
-  PlaylistTarget,
-  PlaylistTargetMode,
-  UpdatePlaylistInput,
-  UpdatePlaylistRequest,
+import {
+  type CreatePlaylistInput,
+  type CreatePlaylistRequest,
+  PLAYLIST_MAX_URIS_PER_REQUEST,
+  type Playlist,
+  type PlaylistError,
+  type PlaylistItem,
+  type PlaylistItemEntry,
+  type PlaylistItemsPage,
+  type PlaylistItemType,
+  type PlaylistListPage,
+  type PlaylistPagination,
+  type PlaylistPaginationInput,
+  type PlaylistSummary,
+  type PlaylistTarget,
+  type PlaylistTargetMode,
+  type ResolvedPlaylistItem,
+  type UpdatePlaylistInput,
+  type UpdatePlaylistRequest,
+  type ValidatedPlaylistItemInput,
 } from "./nouns.ts";
 
 const STRICT_INT_RE = /^-?\d+$/;
@@ -430,4 +434,216 @@ export function validateUpdatePlaylist(input: UpdatePlaylistInput): Result<Updat
     ...(publicFlag !== undefined ? { public: publicFlag } : {}),
     ...(collaborativeFlag !== undefined ? { collaborative: collaborativeFlag } : {}),
   });
+}
+
+/**
+ * Parse lines from `--uris-file` or stdin `-`, trimming whitespace and skipping blank lines and `#` comments (D10, D38).
+ *
+ * @param content - Raw UTF-8 text content.
+ * @returns Non-empty, non-comment input strings.
+ */
+export function parseBatchLines(content: string): readonly string[] {
+  return content
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith("#"));
+}
+
+/**
+ * Validate optional `--type` flag for playlist item mutations (default `"track"`, D33).
+ *
+ * @param raw - Raw `--type` flag string if provided.
+ * @returns Validated {@link PlaylistItemType} or `INVALID_ARGUMENT` {@link PlaylistError}.
+ */
+export function validatePlaylistItemType(raw: string | undefined): Result<PlaylistItemType, PlaylistError> {
+  if (raw === undefined) return ok("track");
+  if (raw === "track" || raw === "episode") return ok(raw);
+  return err(invalidArgument(`Invalid --type for playlist items: ${raw}. Must be track or episode`));
+}
+
+/**
+ * Validate optional `--position` insertion index strictly as a non-negative base-10 integer (D13, D36, I7).
+ *
+ * @param raw - Raw `--position` flag string if provided.
+ * @returns Validated non-negative integer (`undefined` when omitted) or `INVALID_ARGUMENT` {@link PlaylistError}.
+ */
+export function validateInsertPosition(raw: string | undefined): Result<number | undefined, PlaylistError> {
+  if (raw === undefined) return ok(undefined);
+  const parsed = parseStrictInt(raw);
+  if (parsed === undefined || parsed < 0) {
+    return err(invalidArgument("--position must be a non-negative integer"));
+  }
+  return ok(parsed);
+}
+
+/**
+ * Parse and validate raw item inputs for `playlist add`, `playlist replace`, and `playlist remove` (D7, D33, I3).
+ *
+ * @param rawItems - Combined item inputs from positional args, `--uris-file`, and stdin `-`.
+ * @param defaultType - Default entity type (`track` or `episode`) applied to bare IDs and search queries.
+ * @returns Validated {@link ValidatedPlaylistItemInput} list or `INVALID_ARGUMENT` {@link PlaylistError}.
+ */
+export function validatePlaylistItemInputs(
+  rawItems: readonly string[],
+  defaultType: PlaylistItemType,
+): Result<readonly ValidatedPlaylistItemInput[], PlaylistError> {
+  const out: ValidatedPlaylistItemInput[] = [];
+  for (const raw of rawItems) {
+    const parsed = parseEntityReference(raw);
+    if (!parsed.ok) return err(invalidArgument(parsed.error));
+    const ref = parsed.value;
+    switch (ref.kind) {
+      case "uri":
+        if (ref.type !== "track" && ref.type !== "episode") {
+          return err(invalidArgument(`Playlist items only support track and episode URIs, got ${ref.type}`));
+        }
+        out.push({ kind: "uri", type: ref.type, id: ref.id, uri: ref.uri });
+        break;
+      case "id":
+        out.push({ kind: "uri", type: defaultType, id: ref.id, uri: `spotify:${defaultType}:${ref.id}` });
+        break;
+      case "query":
+        out.push({ kind: "query", type: defaultType, query: ref.query });
+        break;
+      default:
+        return ref satisfies never;
+    }
+  }
+  return ok(out);
+}
+
+/**
+ * Split a list of URIs into ordered chunks of at most `maxChunkSize` (`100` by default) (D9, D35, D36, I5).
+ *
+ * @param uris - Ordered Spotify URIs to partition.
+ * @param maxChunkSize - Maximum URIs per chunk (defaults to {@link PLAYLIST_MAX_URIS_PER_REQUEST}).
+ * @returns Ordered array of non-empty URI chunks.
+ */
+export function chunkPlaylistUris(
+  uris: readonly string[],
+  maxChunkSize: number = PLAYLIST_MAX_URIS_PER_REQUEST,
+): readonly (readonly string[])[] {
+  const chunks: (readonly string[])[] = [];
+  for (let i = 0; i < uris.length; i += maxChunkSize) {
+    chunks.push(uris.slice(i, i + maxChunkSize));
+  }
+  return chunks;
+}
+
+/**
+ * Parse repeatable, comma-separated 1-based `--index` values strictly as positive base-10 integers (D13, D36, I7).
+ *
+ * @param rawValues - Raw `--index` flag values (e.g. `["1,3", "5"]`).
+ * @returns Ordered positive 1-based slot numbers or `INVALID_ARGUMENT` {@link PlaylistError}.
+ */
+export function parseRemoveIndices(rawValues: readonly string[]): Result<readonly number[], PlaylistError> {
+  const indices: number[] = [];
+  for (const raw of rawValues) {
+    for (const piece of raw.split(",")) {
+      const trimmed = piece.trim();
+      const parsed = parseStrictInt(trimmed);
+      if (parsed === undefined || parsed < 1) {
+        return err(invalidArgument(`Invalid --index value: "${trimmed}" (must be a positive 1-based integer)`));
+      }
+      indices.push(parsed);
+    }
+  }
+  return ok(indices);
+}
+
+/**
+ * Resolve `--match` filters and raw 1-based `--index` selectors against a playlist's full item list (D32, D36).
+ *
+ * @param allItems - Complete raw playlist slots with 1-based `position` values.
+ * @param matchValues - Case-insensitive substring filters matched against track name/artists or episode name/show.
+ * @param indices - Validated 1-based raw slot positions.
+ * @returns Matched {@link ResolvedPlaylistItem} entries or `NOT_FOUND`/`INVALID_ARGUMENT` {@link PlaylistError}.
+ */
+export function selectItemsToRemove(
+  allItems: readonly PlaylistItem[],
+  matchValues: readonly string[],
+  indices: readonly number[],
+): Result<readonly ResolvedPlaylistItem[], PlaylistError> {
+  const selected: ResolvedPlaylistItem[] = [];
+
+  for (const match of matchValues) {
+    const trimmed = match.trim();
+    if (trimmed === "") {
+      return err(invalidArgument("--match cannot be empty"));
+    }
+    const lower = trimmed.toLowerCase();
+    const matches: ResolvedPlaylistItem[] = [];
+    for (const slot of allItems) {
+      const entry = slot.entry;
+      switch (entry.kind) {
+        case "track": {
+          const hay = `${entry.name} ${entry.artists.join(", ")}`.toLowerCase();
+          if (hay.includes(lower)) {
+            matches.push({ type: "track", id: entry.id, uri: entry.uri });
+          }
+          break;
+        }
+        case "episode": {
+          const hay = `${entry.name} ${entry.show}`.toLowerCase();
+          if (hay.includes(lower)) {
+            matches.push({ type: "episode", id: entry.id, uri: entry.uri });
+          }
+          break;
+        }
+        case "local":
+        case "unavailable":
+          break;
+        default:
+          return entry satisfies never;
+      }
+    }
+    if (matches.length === 0) {
+      return err({ exitCode: 3, code: "NOT_FOUND", message: `No items matching "${match}" found in playlist` });
+    }
+    selected.push(...matches);
+  }
+
+  for (const idx of indices) {
+    if (idx < 1 || idx > allItems.length) {
+      return err(invalidArgument(`Invalid index ${idx}: playlist has ${allItems.length} items (1-based)`));
+    }
+    const slot = allItems[idx - 1];
+    if (slot === undefined) {
+      return err(invalidArgument(`Invalid index ${idx}: playlist has ${allItems.length} items (1-based)`));
+    }
+    const entry = slot.entry;
+    switch (entry.kind) {
+      case "track":
+        selected.push({ type: "track", id: entry.id, uri: entry.uri });
+        break;
+      case "episode":
+        selected.push({ type: "episode", id: entry.id, uri: entry.uri });
+        break;
+      case "unavailable":
+        return err(invalidArgument(`Cannot remove slot ${idx}: item is unavailable and has no Spotify URI`));
+      case "local":
+        return err(invalidArgument(`Cannot remove slot ${idx}: local tracks cannot be removed by Spotify URI`));
+      default:
+        return entry satisfies never;
+    }
+  }
+
+  return ok(selected);
+}
+
+/**
+ * Deduplicate resolved playlist items by canonical URI while preserving first-seen order (D36).
+ *
+ * @param items - Resolved items (may contain duplicate URIs).
+ * @returns Deduplicated ordered items.
+ */
+export function dedupeResolvedPlaylistItems(items: readonly ResolvedPlaylistItem[]): readonly ResolvedPlaylistItem[] {
+  const seen = new Set<string>();
+  const out: ResolvedPlaylistItem[] = [];
+  for (const item of items) {
+    if (seen.has(item.uri)) continue;
+    seen.add(item.uri);
+    out.push(item);
+  }
+  return out;
 }

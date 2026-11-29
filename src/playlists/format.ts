@@ -6,6 +6,7 @@ import type {
   PlaylistItem,
   PlaylistItemsPage,
   PlaylistListPage,
+  PlaylistMutationResult,
   PlaylistSummary,
   PlaylistUpdateResult,
 } from "./nouns.ts";
@@ -171,6 +172,46 @@ export function formatPlaylistUpdated(result: PlaylistUpdateResult, mode: Output
   return [
     changes.length > 0 ? `Updated playlist ${result.id}: ${changes.join(", ")}` : `Updated playlist ${result.id}`,
   ];
+}
+
+/**
+ * Format a {@link PlaylistMutationResult} (`added`, `replaced`, `removed`, `cleared`) in JSON or `--text` mode (D1, D12, I1, I8).
+ *
+ * @param result - Structured mutation outcome.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Output lines to print.
+ */
+export function formatPlaylistMutation(result: PlaylistMutationResult, mode: OutputMode): readonly string[] {
+  if (mode === "json") return [JSON.stringify(result)];
+  if (result.status === "cleared") {
+    return [`Cleared playlist (snapshot=${result.snapshot_id})`];
+  }
+  const label =
+    result.status === "added"
+      ? "Added to playlist"
+      : result.status === "replaced"
+        ? "Replaced playlist items"
+        : "Removed from playlist";
+  const lines: string[] = [`${label} (${result.uris.length} items, snapshot=${result.snapshot_id}):`];
+  if (result.items !== undefined && result.items.length > 0) {
+    for (let i = 0; i < result.items.length; i++) {
+      const item = result.items[i];
+      if (item !== undefined) {
+        lines.push(`${i + 1}. ${formatSummaryMatch(item)}`);
+      }
+    }
+  } else if (result.uris.length <= 10) {
+    for (let i = 0; i < result.uris.length; i++) {
+      const uri = result.uris[i];
+      if (uri !== undefined) {
+        lines.push(`${i + 1}. ${uri}`);
+      }
+    }
+  } else {
+    lines.push(`${result.uris.length} URIs`);
+  }
+  lines.push(...formatSearchedLines(result.searched));
+  return lines;
 }
 
 /**
