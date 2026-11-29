@@ -1,0 +1,149 @@
+# PB-1 & D1 & D26 & D28 & I1: Active track playback in JSON and --text, querying additional_types=track,episode
+> player-state
+{"status":"playing","is_playing":true,"currently_playing_type":"track","progress_ms":42000,"item":{"type":"track","id":"4cOdK2wGLETKBW3PvgPWqT","uri":"spotify:track:4cOdK2wGLETKBW3PvgPWqT","name":"Never Gonna Give You Up","artists":["Rick Astley"],"album":"Whenever You Need Somebody","duration_ms":213573},"device":{"id":"dev_macbook","name":"MacBook Pro","type":"Computer","is_active":true,"is_restricted":false,"volume_percent":75},"shuffle_state":false,"repeat_state":"off"}
+
+> spotify last-query
+GET /me/player?additional_types=track,episode
+
+> player-state --text
+Playing: Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody)
+Progress: 42000 / 213573 ms
+Device: MacBook Pro (Computer, id=dev_macbook, volume=75%, active)
+Shuffle: off | Repeat: off
+
+> now
+{"status":"playing","is_playing":true,"currently_playing_type":"track","progress_ms":42000,"item":{"type":"track","id":"4cOdK2wGLETKBW3PvgPWqT","uri":"spotify:track:4cOdK2wGLETKBW3PvgPWqT","name":"Never Gonna Give You Up","artists":["Rick Astley"],"album":"Whenever You Need Somebody","duration_ms":213573}}
+
+> spotify last-query
+GET /me/player/currently-playing?additional_types=track,episode
+
+> now --text
+Playing: Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody)
+Progress: 42000 / 213573 ms
+
+# PB-1 & D28 & I1: Paused track surfaces paused status in both JSON and --text
+> spotify playback paused
+spotify playback=paused
+
+> now --text
+Paused: Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody)
+Progress: 42000 / 213573 ms
+
+# PB-1 & D2 & D28 & I2: Podcast episode and advertisement states render cleanly without crashing
+> spotify playback episode
+spotify playback=episode
+
+> player-state
+{"status":"playing","is_playing":true,"currently_playing_type":"episode","progress_ms":120000,"item":{"type":"episode","id":"512ojhOuo1ktJprKbVcKyQ","uri":"spotify:episode:512ojhOuo1ktJprKbVcKyQ","name":"Episode 1: Distributed Systems","show":"Systems Podcast","duration_ms":1800000},"device":{"id":"dev_macbook","name":"MacBook Pro","type":"Computer","is_active":true,"is_restricted":false,"volume_percent":75},"shuffle_state":false,"repeat_state":"off"}
+
+> player-state --text
+Playing [episode]: Episode 1: Distributed Systems - Systems Podcast
+Progress: 120000 / 1800000 ms
+Device: MacBook Pro (Computer, id=dev_macbook, volume=75%, active)
+Shuffle: off | Repeat: off
+
+> spotify playback ad
+spotify playback=ad
+
+> now
+{"status":"playing","is_playing":true,"currently_playing_type":"ad","progress_ms":5000,"item":null}
+
+> now --text
+Playing [ad]: Advertisement
+Progress: 5000 ms
+
+# PB-1 & D28 & I1: Idle playback (HTTP 204) exits 0 with not_playing in both player-state and now
+> spotify playback idle
+spotify playback=idle
+
+> player-state
+{"status":"not_playing"}
+
+> player-state --text
+Not playing
+
+> now
+{"status":"not_playing"}
+
+> now --text
+Not playing
+
+# PB-12 & D5 & I2: Malformed Spotify playback payload fails cleanly at the Zod integration edge
+> spotify playback malformed
+spotify playback=malformed
+
+> player-state
+error: [3/API_ERROR] Invalid playback state response from Spotify
+
+> now
+error: [3/API_ERROR] Invalid currently playing response from Spotify
+
+# PB-2 & D1 & I1: Devices list surfaces id, type, volume, active, and restricted flags (plus empty state)
+> devices
+{"devices":[{"id":"dev_macbook","name":"MacBook Pro","type":"Computer","is_active":true,"is_restricted":false,"volume_percent":75},{"id":"dev_phone","name":"iPhone","type":"Smartphone","is_active":false,"is_restricted":true,"volume_percent":null}]}
+
+> devices --text
+1. MacBook Pro (Computer, id=dev_macbook, volume=75%, active)
+2. iPhone (Smartphone, id=dev_phone, volume=n/a, restricted)
+
+> spotify devices empty
+spotify devices=empty
+
+> devices
+{"devices":[]}
+
+> devices --text
+No devices
+
+# PB-3 & D2 & I1 & I2: Queue renders tracks, episodes, and empty queue cleanly
+> spotify queue episode
+spotify queue=episode
+
+> queue
+{"currently_playing":{"type":"track","id":"4cOdK2wGLETKBW3PvgPWqT","uri":"spotify:track:4cOdK2wGLETKBW3PvgPWqT","name":"Never Gonna Give You Up","artists":["Rick Astley"],"album":"Whenever You Need Somebody","duration_ms":213573},"queue":[{"type":"track","id":"2WfaOiMkCvy7F5fcp2zZ8L","uri":"spotify:track:2WfaOiMkCvy7F5fcp2zZ8L","name":"Take On Me","artists":["a-ha"],"album":"Hunting High and Low","duration_ms":225280},{"type":"episode","id":"512ojhOuo1ktJprKbVcKyQ","uri":"spotify:episode:512ojhOuo1ktJprKbVcKyQ","name":"Episode 1: Distributed Systems","show":"Systems Podcast","duration_ms":1800000}]}
+
+> queue --text
+Now playing: Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody)
+Queue:
+1. Take On Me - a-ha (Hunting High and Low)
+2. [episode] Episode 1: Distributed Systems - Systems Podcast
+
+> spotify queue empty
+spotify queue=empty
+
+> queue --text
+Queue is empty
+
+# PB-4 & D1 & D30 & I1 & I7: Play history shows played_at and validates cursor/limit flags strictly client-side
+> recent --limit 5 --after 1767600000000
+{"items":[{"played_at":"2026-01-05T08:45:00.000Z","track":{"type":"track","id":"4cOdK2wGLETKBW3PvgPWqT","uri":"spotify:track:4cOdK2wGLETKBW3PvgPWqT","name":"Never Gonna Give You Up","artists":["Rick Astley"],"album":"Whenever You Need Somebody","duration_ms":213573}}]}
+
+> spotify last-query
+GET /me/player/recently-played?limit=5&after=1767600000000
+
+> recent --text
+1. Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody) [played_at=2026-01-05T08:45:00.000Z]
+
+> spotify recent empty
+spotify recent=empty
+
+> recent --text
+No recent tracks
+
+> recent --limit 0
+error: [1/INVALID_ARGUMENT] --limit must be an integer between 1 and 50
+
+> recent --limit 51
+error: [1/INVALID_ARGUMENT] --limit must be an integer between 1 and 50
+
+> recent --limit 3.14
+error: [1/INVALID_ARGUMENT] --limit must be an integer between 1 and 50
+
+> recent --limit 5abc
+error: [1/INVALID_ARGUMENT] --limit must be an integer between 1 and 50
+
+> recent --after -1
+error: [1/INVALID_ARGUMENT] --after must be a non-negative integer
+
+> recent --after 1000 --before 2000
+error: [1/INVALID_ARGUMENT] Cannot specify both --after and --before

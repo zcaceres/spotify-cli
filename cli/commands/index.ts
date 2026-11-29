@@ -3,6 +3,7 @@ import { apiRequest, authLogin, authLogout, authStatusCmd } from "./auth.ts";
 import { browser } from "./browser.ts";
 import { clock } from "./clock.ts";
 import { oauth } from "./oauth.ts";
+import { devicesCmd, nowCmd, playerStateCmd, queueCmd, recentCmd } from "./playback.ts";
 import { spotify } from "./spotify.ts";
 import { store } from "./store.ts";
 import { terminal } from "./terminal.ts";
@@ -18,7 +19,12 @@ export const commands: Readonly<Record<string, Command>> = {
   "auth-logout": authLogout,
   browser,
   clock,
+  devices: devicesCmd,
+  now: nowCmd,
   oauth,
+  "player-state": playerStateCmd,
+  queue: queueCmd,
+  recent: recentCmd,
   spotify,
   store,
   terminal,

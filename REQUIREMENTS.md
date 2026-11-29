@@ -9,6 +9,7 @@ and a withdrawn decision keeps its heading as one line.
 What each journey's users can do and see is in its acceptance criteria, which cite these rules:
 
 - **Auth:** Human Listener or Agent / Script authenticates via PKCE, checks Auth Status, runs resilient authenticated requests with refresh, and logs out ([acceptance criteria](docs/journeys/auth/acceptance-criteria.md)).
+- **Playback:** Human Listener or Agent / Script inspects active playback, devices, queue, and history, controls transport and device transfer, starts playback via URIs/URLs/IDs/search, and queues tracks or episodes ([acceptance criteria](docs/journeys/playback/acceptance-criteria.md)).
 
 ## Sources
 
@@ -107,7 +108,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 - Every item mutation enriches its output consistently (including `queue add` when passed a `spotify:` URI) using explicit action-specific output schemas and reports `searched` whenever a query was resolved (D5, D10, D12, I8).
 
 ### Playback, Catalog, Playlists & Library
-- Playback commands cover active state (`player state`), currently playing (`now`), transport (`play`, `pause`, `next`, `prev`, `seek`, `volume`, `shuffle`, `repeat`), `queue` / `queue add`, `devices`, `transfer`, and `recent`, handling tracks, episodes, and ads without crashing (D2, D3, D6, U4, I2).
+- Playback commands cover active state (`player state`), currently playing (`now`), transport (`play`, `pause`, `next`, `prev`, `seek`, `volume`, `shuffle`, `repeat`), `queue` / `queue add`, `devices`, `transfer`, and `recent` under both `player <subcommand>` and top-level shortcuts, handling idle (`204`), paused, tracks, episodes, and ads without crashing, enforcing strict client-side numeric/flag validation, and surfacing `NO_ACTIVE_DEVICE` / `PREMIUM_REQUIRED` cleanly (D2, D3, D6, D24–D30, I2, I7).
 - Catalog and library commands provide maximum Spotify Web API parity across tracks, albums, artists, shows, episodes, and audiobooks, including `search`, `track find`, `artist` lookup, library save/remove/saved, and artist follow/unfollow/following (D2, D3, D6, U6).
 - Deprecated commands (`track features`, `track recommendations`) remain available for extended-quota apps and translate `403`/`404` into `ErrorCode.DEPRECATED` (D3).
 - Playlist commands (`playlist` get/list/items/add/remove/replace/create/update) align with Spotify's Feb 2026 `/items` contract, drop redundant `playlist rename`, and handle `null`/unavailable slots and episodes safely (D2, D3, D4, D6, U5, U6, I2).
@@ -248,13 +249,40 @@ for an undecided rule and will change with it.
 
 - **Decided (2026-11-28):** Add HTTP resilience vocabulary to Terminology — Nouns: **Retry Plan** (`RetryPlan`) and **HTTP Response Outcome** (`HttpResponseOutcome`); Verbs: **send API request**, **plan rate limit retry** (`planRateLimitRetry`), and **classify response** (`classifyResponse`) (D9, D13, D16, I5). Retain `api-request` as the harness domain command name.
 
+### D24. Canonical `player` command group with top-level playback shortcuts
+
+- **Decided (2026-11-28):** Register all playback commands under both the canonical `player <subcommand>` group (`player now`, `player play`, `player pause`, `player next`, `player prev`, `player seek`, `player volume`, `player shuffle`, `player repeat`, `player queue`, `player queue add`, `player devices`, `player transfer`, `player recent`) and their ergonomic top-level shortcuts (`now`, `play`, ..., `recent`), with `player state` exposed under `player` only (D3, D6).
+
+### D25. `play` input resolution, `--type` default, and context auto-routing
+
+- **Decided (2026-11-28):** In `play <input>`, bare 22-character IDs and natural-language queries default to searching/playing `track`, overridable via `--type track|album|artist|playlist|show|episode`. Container types (`album`, `playlist`, `artist`, `show`) auto-route to Spotify's `context_uri`, while single playable items (`track`, `episode`) route to `uris`. Combining `--uri`/positional target with `--context` fails client-side with `ExitCode.ARGS` (1) and `INVALID_ARGUMENT` (D7, D10, I3). Resolves U4.
+
+### D26. Playback episode parity and `additional_types`
+
+- **Decided (2026-11-28):** `queue add` accepts both `track` and `episode` (via URI, share URL, bare ID as `track`, or query with optional `--type track|episode`) and rejects incompatible types (`album`, `playlist`, `artist`, `show`, `audiobook`) client-side with `ExitCode.ARGS` (1) and `INVALID_ARGUMENT` (I3). `GET /me/player` and `GET /me/player/currently-playing` always pass `additional_types=track,episode` so podcast episodes and ads are modeled without crashing (D2, I2).
+
+### D27. Consistent playback mutation enrichment
+
+- **Decided (2026-11-28):** `play <target>` returns `{ status: "playing", uri?, items?, searched? }` (bare `play` resume remains `{ status: "playing" }`), and `queue add <target>` always returns `{ status: "added_to_queue", uri, items?, searched? }` across URIs, share URLs, bare IDs, and search queries alike, using best-effort metadata enrichment so enrichment failures never fail an already-succeeded playback mutation (D10, D12, I8).
+
+### D28. Idle, paused, episode, and ad playback output contract
+
+- **Decided (2026-11-28):** Both `player state` and `now` exit `0` with `{ status: "not_playing" }` when Spotify returns HTTP `204`. When playback is active, both JSON and `--text` expose playing/paused status, item type (`track`, `episode`, `ad`, or `unknown`), title + artist/show, and progress/duration, with `player state` additionally exposing device (`id`, `name`, `type`, `volume_percent`, `is_active`, `is_restricted`), `shuffle_state`, and `repeat_state` (D1, D2, I1, I2).
+
+### D29. Dedicated `NO_ACTIVE_DEVICE` and `PREMIUM_REQUIRED` error codes
+
+- **Decided (2026-11-28):** Add `ErrorCode.NO_ACTIVE_DEVICE` and `ErrorCode.PREMIUM_REQUIRED` (`ExitCode.API`, 3) when Spotify returns `error.reason === "NO_ACTIVE_DEVICE"` (HTTP `404`) or `error.reason === "PREMIUM_REQUIRED"` (HTTP `403`), surfacing Spotify's error message while preserving `NOT_FOUND` and `FORBIDDEN` for other `404`/`403` responses (D9, D13).
+
+### D30. Strict client-side playback argument and flag validation
+
+- **Decided (2026-11-28):** Validate playback inputs strictly client-side with `ExitCode.ARGS` (1) and `ErrorCode.INVALID_ARGUMENT` before calling Spotify: strict base-10 integer parsing on all numeric args/flags (rejecting floats and trailing characters), `seek >= 0`, `volume 0..100`, `play --offset >= 0` and `--position >= 0` (rejecting `--offset` on bare resume with no target), `recent --limit 1..50` and rejecting simultaneous `--after` and `--before`, and honoring `--play=true|false` on `transfer` while rejecting invalid `--play=` values (D13, I7).
+
 ## Undecided Questions
 
 | # | Question | Meanwhile |
 |---|---|---|
-| U4 | **Playback:** When `play <query>` uses search-then-act without an explicit type flag, what catalog type should it search (track default, or `--type`)? | Default to `track` unless `--type` is provided; decide in `/dd-journey playback`. |
 | U5 | **Playlists:** When `playlist items` or `playlist remove --index` encounters `null`/unavailable slots, should 1-based `--index` count raw Spotify slots or only playable items? | Count raw playlist slots so `--index` aligns with `playlist items`; decide in `/dd-journey playlists`. |
-| U6 | **Catalog & Playlists:** Should `playlist add`/`remove`/`replace` and `queue add` accept `episode` URIs alongside `track` URIs, and what exact subcommands should `show`/`episode`/`audiobook` expose? | Allow both track and episode URIs in playlists/queue; mirror `track`/`album` subcommands for `show`/`episode`/`audiobook`; decide in `/dd-journey playlists` & `/dd-journey catalog-library`. |
+| U6 | **Catalog & Playlists:** Should `playlist add`/`remove`/`replace` accept `episode` URIs alongside `track` URIs, and what exact subcommands should `show`/`episode`/`audiobook` expose? (Playback/`queue add` episode parity is decided by D26.) | Allow both track and episode URIs in playlists; mirror `track`/`album` subcommands for `show`/`episode`/`audiobook`; decide in `/dd-journey playlists` & `/dd-journey catalog-library`. |
 
 ### Resolved questions
 
@@ -265,3 +293,4 @@ Pointers only, so an old reference to a U# still leads somewhere. The decision s
 | U1 | [D15](#d15-atomic-rename-token-persistence-for-concurrent-refresh) |
 | U2 | [D16](#d16-http-429-only-retry-policy-with-60s-retry-after-cap) |
 | U3 | [D16](#d16-http-429-only-retry-policy-with-60s-retry-after-cap) |
+| U4 | [D25](#d25-play-input-resolution---type-default-and-context-auto-routing) |
