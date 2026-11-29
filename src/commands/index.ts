@@ -45,6 +45,7 @@ import {
   nowCommand,
   pauseCommand,
   playCommand,
+  playerStateCommand,
   prevCommand,
   queueAddCommand,
   queueCommand,
@@ -108,17 +109,159 @@ export const commands = new Map<string, CommandDef>([
     },
   ],
 
-  // Player
+  // Player — canonical `player <subcommand>` group and top-level playback shortcuts (D3, D6, D24)
+  [
+    "player state",
+    {
+      handler: playerStateCommand,
+      description: "Full active playback state (device, shuffle, repeat, item)",
+      usage: "spotify player state",
+      textFormat: fmt.formatPlaybackState,
+    },
+  ],
+  [
+    "player now",
+    {
+      handler: nowCommand,
+      description: "Currently playing track, episode, or ad",
+      usage: "spotify player now",
+      textFormat: fmt.formatNow,
+    },
+  ],
+  [
+    "player play",
+    {
+      handler: playCommand,
+      description: "Start or resume playback",
+      usage:
+        "spotify player play [<target>] [--uri <uri>] [--context <uri>] [--type <type>] [--device <id>] [--offset <n>] [--position <ms>]",
+      textFormat: fmt.formatPlay,
+    },
+  ],
+  [
+    "player pause",
+    {
+      handler: pauseCommand,
+      description: "Pause playback",
+      usage: "spotify player pause [--device <id>]",
+      textFormat: fmt.formatPause,
+    },
+  ],
+  [
+    "player next",
+    {
+      handler: nextCommand,
+      description: "Skip to next item",
+      usage: "spotify player next [--device <id>]",
+      textFormat: fmt.formatNext,
+    },
+  ],
+  [
+    "player prev",
+    {
+      handler: prevCommand,
+      description: "Skip to previous item",
+      usage: "spotify player prev [--device <id>]",
+      textFormat: fmt.formatPrev,
+    },
+  ],
+  [
+    "player seek",
+    {
+      handler: seekCommand,
+      description: "Seek to position (ms)",
+      usage: "spotify player seek <ms> [--device <id>]",
+      textFormat: fmt.formatSeek,
+    },
+  ],
+  [
+    "player volume",
+    {
+      handler: volumeCommand,
+      description: "Set volume (0-100)",
+      usage: "spotify player volume <0-100> [--device <id>]",
+      textFormat: fmt.formatVolume,
+    },
+  ],
+  [
+    "player shuffle",
+    {
+      handler: shuffleCommand,
+      description: "Toggle shuffle (on|off)",
+      usage: "spotify player shuffle <on|off> [--device <id>]",
+      textFormat: fmt.formatShuffle,
+    },
+  ],
+  [
+    "player repeat",
+    {
+      handler: repeatCommand,
+      description: "Set repeat mode (off|track|context)",
+      usage: "spotify player repeat <off|track|context> [--device <id>]",
+      textFormat: fmt.formatRepeat,
+    },
+  ],
+  [
+    "player queue",
+    {
+      handler: queueCommand,
+      description: "Show playback queue",
+      usage: "spotify player queue",
+      textFormat: fmt.formatQueue,
+    },
+  ],
+  [
+    "player queue add",
+    {
+      handler: queueAddCommand,
+      description: "Add track or episode to queue",
+      usage: "spotify player queue add <target> [--type track|episode] [--device <id>]",
+      textFormat: fmt.formatQueueAdd,
+    },
+  ],
+  [
+    "player devices",
+    {
+      handler: devicesCommand,
+      description: "List available devices",
+      usage: "spotify player devices",
+      textFormat: fmt.formatDevices,
+    },
+  ],
+  [
+    "player transfer",
+    {
+      handler: transferCommand,
+      description: "Transfer playback to device",
+      usage: "spotify player transfer <device_id> [--play[=true|false]]",
+      textFormat: fmt.formatTransfer,
+    },
+  ],
+  [
+    "player recent",
+    {
+      handler: recentCommand,
+      description: "Recently played tracks",
+      usage: "spotify player recent [--limit N] [--after <ms>] [--before <ms>]",
+      textFormat: fmt.formatRecent,
+    },
+  ],
   [
     "now",
-    { handler: nowCommand, description: "Currently playing track", usage: "spotify now", textFormat: fmt.formatNow },
+    {
+      handler: nowCommand,
+      description: "Currently playing track, episode, or ad",
+      usage: "spotify now",
+      textFormat: fmt.formatNow,
+    },
   ],
   [
     "play",
     {
       handler: playCommand,
-      description: "Start/resume playback",
-      usage: "spotify play [--uri <uri>] [--device <id>]",
+      description: "Start or resume playback",
+      usage:
+        "spotify play [<target>] [--uri <uri>] [--context <uri>] [--type <type>] [--device <id>] [--offset <n>] [--position <ms>]",
       textFormat: fmt.formatPlay,
     },
   ],
@@ -135,7 +278,7 @@ export const commands = new Map<string, CommandDef>([
     "next",
     {
       handler: nextCommand,
-      description: "Skip to next track",
+      description: "Skip to next item",
       usage: "spotify next [--device <id>]",
       textFormat: fmt.formatNext,
     },
@@ -144,7 +287,7 @@ export const commands = new Map<string, CommandDef>([
     "prev",
     {
       handler: prevCommand,
-      description: "Skip to previous track",
+      description: "Skip to previous item",
       usage: "spotify prev [--device <id>]",
       textFormat: fmt.formatPrev,
     },
@@ -154,7 +297,7 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: seekCommand,
       description: "Seek to position (ms)",
-      usage: "spotify seek <ms>",
+      usage: "spotify seek <ms> [--device <id>]",
       textFormat: fmt.formatSeek,
     },
   ],
@@ -163,7 +306,7 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: volumeCommand,
       description: "Set volume (0-100)",
-      usage: "spotify volume <0-100>",
+      usage: "spotify volume <0-100> [--device <id>]",
       textFormat: fmt.formatVolume,
     },
   ],
@@ -172,7 +315,7 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: shuffleCommand,
       description: "Toggle shuffle (on|off)",
-      usage: "spotify shuffle <on|off>",
+      usage: "spotify shuffle <on|off> [--device <id>]",
       textFormat: fmt.formatShuffle,
     },
   ],
@@ -181,7 +324,7 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: repeatCommand,
       description: "Set repeat mode (off|track|context)",
-      usage: "spotify repeat <off|track|context>",
+      usage: "spotify repeat <off|track|context> [--device <id>]",
       textFormat: fmt.formatRepeat,
     },
   ],
@@ -193,8 +336,8 @@ export const commands = new Map<string, CommandDef>([
     "queue add",
     {
       handler: queueAddCommand,
-      description: "Add track to queue",
-      usage: "spotify queue add <uri> [--device <id>]",
+      description: "Add track or episode to queue",
+      usage: "spotify queue add <target> [--type track|episode] [--device <id>]",
       textFormat: fmt.formatQueueAdd,
     },
   ],
@@ -212,7 +355,7 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: transferCommand,
       description: "Transfer playback to device",
-      usage: "spotify transfer <device_id>",
+      usage: "spotify transfer <device_id> [--play[=true|false]]",
       textFormat: fmt.formatTransfer,
     },
   ],
@@ -221,7 +364,7 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: recentCommand,
       description: "Recently played tracks",
-      usage: "spotify recent [--limit N]",
+      usage: "spotify recent [--limit N] [--after <ms>] [--before <ms>]",
       textFormat: fmt.formatRecent,
     },
   ],

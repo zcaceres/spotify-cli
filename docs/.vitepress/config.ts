@@ -85,6 +85,17 @@ export default defineConfig({
           ],
         },
         {
+          text: 'Playback',
+          collapsed: false,
+          items: [
+            { text: 'playback/nouns', link: '/api/playback/nouns' },
+            { text: 'playback/verbs', link: '/api/playback/verbs' },
+            { text: 'playback/ports', link: '/api/playback/ports' },
+            { text: 'playback/format', link: '/api/playback/format' },
+            { text: 'shared/entity', link: '/api/shared/entity' },
+          ],
+        },
+        {
           text: 'Schemas',
           collapsed: false,
           items: [

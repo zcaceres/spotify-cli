@@ -222,6 +222,49 @@ describe("spotifyFetch", () => {
     expect(e404.details.code).toBe(ErrorCode.NOT_FOUND);
     expect(e404.exitCode).toBe(ExitCode.API);
 
+    // D29: dedicated NO_ACTIVE_DEVICE (404) and PREMIUM_REQUIRED (403) error codes
+    const noDevCtx = await setupClient(
+      mock(
+        async () =>
+          new Response(
+            JSON.stringify({ error: { status: 404, message: "No active device found", reason: "NO_ACTIVE_DEVICE" } }),
+            {
+              status: 404,
+              headers: { "content-type": "application/json" },
+            },
+          ),
+      ),
+    );
+    try {
+      await noDevCtx.spotifyFetch("/me/player/pause", { method: "PUT" });
+      expect.unreachable("should have thrown");
+    } catch (err) {
+      expect((err as SpotifyCliError).exitCode).toBe(ExitCode.API);
+      expect((err as SpotifyCliError).details.code).toBe(ErrorCode.NO_ACTIVE_DEVICE);
+      expect((err as SpotifyCliError).message).toBe("No active device found");
+    }
+
+    const premCtx = await setupClient(
+      mock(
+        async () =>
+          new Response(
+            JSON.stringify({ error: { status: 403, message: "Premium required", reason: "PREMIUM_REQUIRED" } }),
+            {
+              status: 403,
+              headers: { "content-type": "application/json" },
+            },
+          ),
+      ),
+    );
+    try {
+      await premCtx.spotifyFetch("/me/player/volume", { method: "PUT" });
+      expect.unreachable("should have thrown");
+    } catch (err) {
+      expect((err as SpotifyCliError).exitCode).toBe(ExitCode.API);
+      expect((err as SpotifyCliError).details.code).toBe(ErrorCode.PREMIUM_REQUIRED);
+      expect((err as SpotifyCliError).message).toBe("Premium required");
+    }
+
     const e500 = await makeStatus(500);
     expect(e500.details.code).toBe(ErrorCode.API_ERROR);
     expect(e500.exitCode).toBe(ExitCode.API);

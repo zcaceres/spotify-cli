@@ -14,11 +14,12 @@ Add `--text` to any command for concise plain text. It works well for terminal c
 
 ```sh
 $ spotify now --text
-Now playing: Thunderstruck - AC/DC
+Playing: Thunderstruck - AC/DC (The Razors Edge)
+Progress: 42000 / 292000 ms
 
 $ spotify devices --text
-1. Living Room Speaker (Speaker) [active]
-2. MacBook Pro (Computer)
+1. Living Room Speaker (Speaker, id=dev_speaker, volume=75%, active)
+2. MacBook Pro (Computer, id=dev_macbook, volume=50%)
 
 $ spotify volume 80 --text
 Volume set to 80
@@ -81,13 +82,21 @@ $ spotify auth status
 { "status": "valid", "expires_at": 1767607200000, "scope": ["user-read-playback-state", "user-modify-playback-state", "..."] }
 ```
 
-## Player <Badge type="tip" text="14 commands" />
+## Player <Badge type="tip" text="15 commands" />
 
-Control playback, manage the queue, and choose Spotify Connect devices. Most commands accept `--device`.
+Control playback, manage the queue, and choose Spotify Connect devices. All playback commands are available both under the canonical `player <subcommand>` group (`spotify player state`, `spotify player now`, `spotify player play`, `spotify player queue add`, ...) and as top-level shortcuts (`spotify now`, `spotify play`, `spotify queue add`, ...). Most commands accept `--device`.
+
+### player state <Badge type="info" text="PLAYER" />
+
+Show full active playback state (device, shuffle, repeat, playing/paused status, track/episode/ad metadata, progress, and context), or `{"status":"not_playing"}` when idle.
+
+```sh
+$ spotify player state
+```
 
 ### now <Badge type="info" text="PLAYER" />
 
-Show the current track and playback state.
+Show the current track, episode, or ad and playback status (`{"status":"not_playing"}` when idle).
 
 ```sh
 $ spotify now
@@ -95,28 +104,35 @@ $ spotify now
 
 ```json
 {
-  "item": {
-    "name": "Bohemian Rhapsody",
-    "artists": [{ "name": "Queen" }],
-    "album": { "name": "A Night at the Opera" }
-  },
+  "status": "playing",
   "is_playing": true,
-  "progress_ms": 42000
+  "currently_playing_type": "track",
+  "progress_ms": 42000,
+  "item": {
+    "type": "track",
+    "id": "4u7EnebtmKWzUH433cf5Qv",
+    "uri": "spotify:track:4u7EnebtmKWzUH433cf5Qv",
+    "name": "Bohemian Rhapsody",
+    "artists": ["Queen"],
+    "album": "A Night at the Opera",
+    "duration_ms": 354320
+  }
 }
 ```
 
 ### play <Badge type="info" text="PLAYER" />
 
-Start or resume playback, optionally on a specific device.
+Start or resume playback across tracks, episodes, containers (`album`, `playlist`, `artist`, `show`), share URLs, bare IDs, or search queries (defaulting to `track`, overridable via `--type`).
 
 ```sh
-$ spotify play [--uri <uri>] [--context <uri>] [--device <id>] [--offset <n>] [--position <ms>]
+$ spotify play [<target>] [--uri <uri>] [--context <uri>] [--type <type>] [--device <id>] [--offset <n>] [--position <ms>]
 ```
 
 | Option | Type | Description |
 |---|---|---|
-| `--uri` | `string` | Spotify URI of a track to play |
-| `--context` | `string` | Context URI (album, playlist, or artist) to play within |
+| `--uri` | `string` | Spotify URI, share URL, bare ID, or query to play |
+| `--context` | `string` | Container URI (`album`, `playlist`, `artist`, `show`) to play within |
+| `--type` | `string` | Search/ID type (`track`, `album`, `artist`, `playlist`, `show`, `episode`; default `track`) |
 | `--device` | `string` | Target device ID |
 | `--offset` | `integer` | Zero-based track offset within context |
 | `--position` | `integer` | Start position in milliseconds |
@@ -201,10 +217,10 @@ $ spotify queue
 
 ### queue add <Badge type="info" text="PLAYER" />
 
-Add a track to the queue by URI, ID, or search query.
+Add a track or podcast episode to the queue by Spotify URI, share URL, bare track ID, or search query (`--type track|episode`, default `track`). Rejects container URIs (`album`, `playlist`, `artist`, `show`, `audiobook`) client-side.
 
 ```sh
-$ spotify queue add <uri|id|query> [--device <id>]
+$ spotify queue add <uri|url|id|query> [--type track|episode] [--device <id>]
 ```
 
 ```sh
@@ -219,12 +235,12 @@ $ spotify queue add "bohemian rhapsody"
     { "type": "track", "id": "1BvDpRRJj7aYJfYUrxyH5N", "name": "Bohemian Rhapsody", "artist": "Queen", "album": "The Best Songs Of All Time" }
   ],
   "searched": [
-    { "query": "bohemian rhapsody", "match": { "type": "track", "id": "1BvDpRRJj7aYJfYUrxyH5N", "name": "Bohemian Rhapsody", "artist": "Queen" } }
+    { "query": "bohemian rhapsody", "match": { "type": "track", "id": "1BvDpRRJj7aYJfYUrxyH5N", "name": "Bohemian Rhapsody", "artist": "Queen", "album": "The Best Songs Of All Time" } }
   ]
 }
 ```
 
-The `searched` field only appears when a search was performed. Full `spotify:` URIs are passed through directly.
+The `searched` field appears whenever search-then-act resolved a query; `items` is enriched consistently across URIs, share URLs, bare IDs, and queries alike (best-effort).
 
 ### devices <Badge type="info" text="PLAYER" />
 
@@ -686,16 +702,16 @@ All commands use the same exit codes.
 |---|---|
 | `1` | `MISSING_ARGUMENT`, `INVALID_ARGUMENT`, `UNKNOWN_COMMAND` |
 | `2` | `NOT_LOGGED_IN`, `TOKEN_EXPIRED`, `TOKEN_CORRUPTED`, `MISSING_CLIENT_ID`, `OAUTH_FAILED` |
-| `3` | `API_ERROR`, `RATE_LIMITED`, `NOT_FOUND`, `FORBIDDEN`, `DEPRECATED` |
+| `3` | `API_ERROR`, `RATE_LIMITED`, `NOT_FOUND`, `FORBIDDEN`, `DEPRECATED`, `NO_ACTIVE_DEVICE`, `PREMIUM_REQUIRED` |
 | `4` | `NETWORK_ERROR` |
 
 Errors are written to stderr as JSON (or plaintext with `--text`):
 
 ```json
-{ "error": "No active device found", "details": { "code": "NOT_FOUND", "status": 404, "path": "/me/player/seek" } }
+{ "error": "No active device found", "details": { "code": "NO_ACTIVE_DEVICE", "status": 404, "path": "/me/player/seek" } }
 ```
 
 ```sh
 # With --text
-Error: No active device found [NOT_FOUND]
+Error: No active device found [NO_ACTIVE_DEVICE]
 ```

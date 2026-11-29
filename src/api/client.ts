@@ -27,6 +27,7 @@ import { classifyResponse, planRateLimitRetry } from "../http/verbs.ts";
 import { createRealLocalStore } from "../integrations/local-store/real.ts";
 import { createRealSpotifyAccounts } from "../integrations/spotify-accounts/real.ts";
 import { logNotice } from "../output.js";
+import { classifyPlaybackError } from "../playback/verbs.ts";
 
 /** Options for a Spotify API request. */
 export interface RequestOptions {
@@ -203,6 +204,23 @@ export function createSpotifyFetch(deps: SpotifyFetchDeps): FetchFn {
     const classified = classifyResponse(response.status, parsedBody, contentType, path);
     if (!classified.ok) {
       const bodyText = await response.text().catch(() => "");
+      if (bodyText) {
+        let errorJson: unknown;
+        try {
+          errorJson = JSON.parse(bodyText);
+        } catch {
+          errorJson = undefined;
+        }
+        if (errorJson !== undefined) {
+          const playbackErr = classifyPlaybackError(response.status, errorJson, path);
+          if (playbackErr.code === "NO_ACTIVE_DEVICE") {
+            throw apiError(playbackErr.message, { code: ErrorCode.NO_ACTIVE_DEVICE, status: response.status, path });
+          }
+          if (playbackErr.code === "PREMIUM_REQUIRED") {
+            throw apiError(playbackErr.message, { code: ErrorCode.PREMIUM_REQUIRED, status: response.status, path });
+          }
+        }
+      }
       const error = bodyText
         ? { ...classified.error, message: `Spotify API error ${response.status}: ${bodyText}` }
         : classified.error;

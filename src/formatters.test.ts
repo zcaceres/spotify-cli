@@ -18,6 +18,7 @@ import {
   formatNow,
   formatPause,
   formatPlay,
+  formatPlaybackState,
   formatPlaylist,
   formatPlaylistAdd,
   formatPlaylistCreate,
@@ -161,14 +162,56 @@ describe("formatQueue", () => {
   });
 });
 
+describe("formatPlaybackState", () => {
+  test("formats active playback state with full parity (D1, D28, I1)", () => {
+    const out = formatPlaybackState({
+      status: "playing",
+      is_playing: true,
+      currently_playing_type: "track",
+      progress_ms: 42000,
+      item: {
+        type: "track",
+        id: "t1",
+        uri: "spotify:track:t1",
+        name: "Thunderstruck",
+        artists: ["AC/DC"],
+        album: "The Razors Edge",
+        duration_ms: 292000,
+      },
+      device: {
+        id: "dev_1",
+        name: "MacBook Pro",
+        type: "Computer",
+        is_active: true,
+        is_restricted: false,
+        volume_percent: 75,
+      },
+      shuffle_state: false,
+      repeat_state: "off",
+    });
+    expect(out).toBe(
+      [
+        "Playing: Thunderstruck - AC/DC (The Razors Edge)",
+        "Progress: 42000 / 292000 ms",
+        "Device: MacBook Pro (Computer, id=dev_1, volume=75%, active)",
+        "Shuffle: off | Repeat: off",
+      ].join("\n"),
+    );
+  });
+
+  test("formats idle state", () => {
+    expect(formatPlaybackState({ status: "not_playing" })).toBe("Not playing");
+  });
+});
+
 describe("formatQueueAdd", () => {
-  test("formats with resolved items", () => {
+  test("formats with normalized resolved items", () => {
     const data = {
       status: "added_to_queue",
       uri: "spotify:track:abc",
-      items: [{ name: "Thunderstruck", artists: [{ name: "AC/DC" }] }],
+      items: [{ type: "track", id: "abc", name: "Thunderstruck", artist: "AC/DC", album: "The Razors Edge" }],
     };
-    expect(formatQueueAdd(data)).toBe("Added to queue: Thunderstruck - AC/DC");
+    expect(formatQueueAdd(data)).toBe("Added to queue: Thunderstruck - AC/DC (The Razors Edge) (spotify:track:abc)");
   });
 
   test("falls back to URI when no items", () => {
@@ -178,16 +221,29 @@ describe("formatQueueAdd", () => {
 });
 
 describe("formatDevices", () => {
-  test("formats device list", () => {
-    const result = formatDevices(fixtures.devices);
-    expect(result).toBe("1. Test MacBook (Computer)");
+  test("formats device list with full parity (id, volume, active/restricted)", () => {
+    const result = formatDevices({
+      devices: [
+        {
+          id: "dev_1",
+          name: "Test MacBook",
+          type: "Computer",
+          is_active: false,
+          is_restricted: false,
+          volume_percent: 50,
+        },
+      ],
+    });
+    expect(result).toBe("1. Test MacBook (Computer, id=dev_1, volume=50%)");
   });
 
-  test("marks active device", () => {
+  test("marks active and restricted devices", () => {
     const data = {
-      devices: [{ name: "Speaker", type: "Speaker", is_active: true }],
+      devices: [
+        { id: "dev_2", name: "Speaker", type: "Speaker", is_active: true, is_restricted: true, volume_percent: null },
+      ],
     };
-    expect(formatDevices(data)).toBe("1. Speaker (Speaker) [active]");
+    expect(formatDevices(data)).toBe("1. Speaker (Speaker, id=dev_2, volume=n/a, active, restricted)");
   });
 
   test("handles no devices", () => {
@@ -196,15 +252,35 @@ describe("formatDevices", () => {
 });
 
 describe("formatTransfer", () => {
-  test("formats transfer", () => {
+  test("formats transfer with and without play flag", () => {
     expect(formatTransfer({ status: "transferred", device_id: "dev123" })).toBe("Transferred playback to dev123");
+    expect(formatTransfer({ status: "transferred", device_id: "dev123", play: false })).toBe(
+      "Transferred playback to dev123 (play=false)",
+    );
   });
 });
 
 describe("formatRecent", () => {
-  test("formats recently played tracks", () => {
-    const result = formatRecent(fixtures.recentlyPlayed);
-    expect(result).toBe("1. Never Gonna Give You Up - Rick Astley");
+  test("formats recently played tracks preserving played_at (D1, I1)", () => {
+    const result = formatRecent({
+      items: [
+        {
+          played_at: "2026-01-05T08:45:00.000Z",
+          track: {
+            type: "track",
+            id: "t1",
+            uri: "spotify:track:t1",
+            name: "Never Gonna Give You Up",
+            artists: ["Rick Astley"],
+            album: "Whenever You Need Somebody",
+            duration_ms: 213573,
+          },
+        },
+      ],
+    });
+    expect(result).toBe(
+      "1. Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody) [played_at=2026-01-05T08:45:00.000Z]",
+    );
   });
 
   test("handles empty recent", () => {

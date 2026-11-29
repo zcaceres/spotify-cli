@@ -192,6 +192,14 @@ describe("--help flag", () => {
     expect(result.command).toBe("playlist create");
     expect(result.args.flags.help).toBe("");
   });
+
+  test("resolves 2-word and 3-word canonical player subcommands (D24)", () => {
+    expect(parseArgs(argv("player", "state")).command).toBe("player state");
+    const qa = parseArgs(argv("player", "queue", "add", "spotify:track:4cOdK2wGLETKBW3PvgPWqT", "--device", "d1"));
+    expect(qa.command).toBe("player queue add");
+    expect(qa.args.positional).toEqual(["spotify:track:4cOdK2wGLETKBW3PvgPWqT"]);
+    expect(qa.args.flags.device).toBe("d1");
+  });
 });
 
 // --- error cases ---

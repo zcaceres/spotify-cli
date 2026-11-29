@@ -1,33 +1,26 @@
 /**
- * Input identification heuristic — determines whether user input
- * is a Spotify URI, a bare Spotify ID, or a search query.
+ * Input identification heuristic — delegates to {@link parseEntityReference} in the shared kernel (D7, I3).
  *
  * @module
  */
 
-export type Identified =
-  | { kind: "uri"; type: string; id: string; uri: string }
-  | { kind: "id"; id: string }
-  | { kind: "query"; query: string };
+import { argsError, ErrorCode } from "./errors.js";
+import { type EntityReference, parseEntityReference } from "./shared/entity.ts";
 
-const URI_RE = /^spotify:([a-z]+):([A-Za-z0-9]+)$/;
-const ID_RE = /^[A-Za-z0-9]{22}$/;
+/** Classified user input reference (canonical URI, bare 22-char ID, or search query). */
+export type Identified = EntityReference;
 
+/**
+ * Classify a CLI entity input into a Spotify URI, 22-character base-62 ID, or search query.
+ *
+ * @param input - Raw CLI input string.
+ * @returns Classified {@link Identified} reference.
+ * @throws `SpotifyCliError` with `INVALID_ARGUMENT` (exit 1) on empty or malformed Spotify URIs/URLs.
+ */
 export function identify(input: string): Identified {
-  const uriMatch = URI_RE.exec(input);
-  if (uriMatch?.[1] && uriMatch[2]) {
-    return { kind: "uri", type: uriMatch[1], id: uriMatch[2], uri: input };
+  const parsed = parseEntityReference(input);
+  if (!parsed.ok) {
+    throw argsError(parsed.error, ErrorCode.INVALID_ARGUMENT);
   }
-
-  // Reject malformed spotify: URIs — don't let them fall through to search,
-  // which could silently resolve to an unrelated item.
-  if (input.startsWith("spotify:")) {
-    throw new Error(`Malformed Spotify URI: ${input}`);
-  }
-
-  if (ID_RE.test(input)) {
-    return { kind: "id", id: input };
-  }
-
-  return { kind: "query", query: input };
+  return parsed.value;
 }
