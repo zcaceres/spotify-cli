@@ -29,8 +29,8 @@ Where this journey lives in the code. Each noun is a type in the context's `noun
 
 | Context | Nouns | Verbs | Queries | Harness commands |
 |---|---|---|---|---|
-| `src/playback/` | `Device`, `PlayableItem`, `PlaybackContext`, `PlaybackState`, `CurrentlyPlaying`, `Queue`, `PlayHistoryEntry`, `PlayHistory`, `RecentQuery`, `PlaybackError`, `SeekRequest`, `VolumeRequest`, `ShuffleRequest`, `RepeatRequest`, `TransferRequest`, `TransportResult`, *(Slice 03)* `PlayRequest`, `PlayResult`, `QueueAddResult` | `validateRecentQuery`, `parsePlaybackState`, `parseCurrentlyPlaying`, `parseDevices`, `parseQueue`, `parsePlayHistory`, `validateSeek`, `validateVolume`, `validateShuffle`, `validateRepeat`, `validateTransfer`, `classifyPlaybackError`, *(Slice 03)* `buildPlayRequest`, `validateQueueAddTarget` | *(none)* | `player-state`, `now`, `devices`, `queue`, `recent`, `pause`, `next`, `prev`, `seek`, `volume`, `shuffle`, `repeat`, `transfer`, *(Slice 03)* `play`, `queue-add` |
-| `src/shared/` *(Slice 03)* | `EntityReference`, `ItemSummary`, `ResolvedMatch` | *(Slice 03)* `parseEntityReference` | — | *(exercised via `play`, `queue-add`)* |
+| `src/playback/` | `Device`, `PlayableItem`, `PlaybackContext`, `PlaybackState`, `CurrentlyPlaying`, `Queue`, `PlayHistoryEntry`, `PlayHistory`, `RecentQuery`, `PlaybackError`, `SeekRequest`, `VolumeRequest`, `ShuffleRequest`, `RepeatRequest`, `TransferRequest`, `TransportResult`, `PlayRequest`, `PlayResult`, `QueueAddRequest`, `QueueAddResult` | `validateRecentQuery`, `parsePlaybackState`, `parseCurrentlyPlaying`, `parseDevices`, `parseQueue`, `parsePlayHistory`, `validateSeek`, `validateVolume`, `validateShuffle`, `validateRepeat`, `validateTransfer`, `classifyPlaybackError`, `validatePlayInput`, `buildPlayRequest`, `validateQueueAddInput` | *(none)* | `player-state`, `now`, `devices`, `queue`, `recent`, `pause`, `next`, `prev`, `seek`, `volume`, `shuffle`, `repeat`, `transfer`, `play`, `queue-add` |
+| `src/shared/` | `EntityType`, `EntityReference`, `ItemSummary`, `ResolvedMatch` | `parseEntityReference` | — | *(exercised via `play`, `queue-add`)* |
 
 ## External systems
 
@@ -51,13 +51,13 @@ turned up. Each has a [spec](specs/) and a scenario in `scenarios/playback/`.
 
 1. **01: Playback Inspect** *(tracer bullet)* — Inspect `player state`, `now`, `devices`, `queue`, and `recent` with `additional_types=track,episode`, idle (`204`), paused, episode, and ad handling, strict `recent` validation, malformed-payload edge errors, and JSON/`--text` parity. Covers PB-1, PB-2, PB-3, PB-4, PB-12 (malformed payload). ([spec](specs/01-playback-inspect/spec.md), `scenarios/playback/01-playback-inspect.txt`)
 2. **02: Transport & Device Transfer** — `pause`, `next`, `prev`, `seek`, `volume`, `shuffle`, `repeat`, and `transfer` (`--play=true|false`) with strict client-side numeric/enum validation and `NO_ACTIVE_DEVICE` / `PREMIUM_REQUIRED` error mapping. Covers PB-8, PB-9, PB-10, PB-12 (`NO_ACTIVE_DEVICE`, `PREMIUM_REQUIRED`). ([spec](specs/02-transport-and-transfer/spec.md), `scenarios/playback/02-transport-and-transfer.txt`)
+3. **03: Entity Resolution, `play` & `queue add`** — Unified `Entity Reference` parser (URIs, share URLs, legacy user playlist URIs, bare IDs, queries), search-then-act, `play` context auto-routing & `--type`, `queue add` for tracks & episodes, and consistent best-effort enrichment. Covers PB-5, PB-6, PB-7, PB-11, D25, D26, D27. ([spec](specs/03-play-and-queue-add/spec.md), `scenarios/playback/03-play-and-queue-add.txt`)
 
 ### Next
 
 In the order we expect to build them; reorder freely. Each says where it came from: criteria, a finding (a
 `/dd-verify` note) or a decision. A slice waiting on an open question says which.
 
-- **03: Entity Resolution, `play` & `queue add`** — Unified `Entity Reference` parser (URIs, share URLs, legacy user playlist URIs, bare IDs, queries), search-then-act, `play` context auto-routing & `--type`, `queue add` for tracks & episodes, and consistent best-effort enrichment. From PB-5, PB-6, PB-7, PB-11, D25, D26, D27.
 - **04: Production CLI Wiring** — Wire `src/commands/player.ts`, `src/commands/index.ts` (registering canonical `player <subcommand>` + top-level shortcuts per D24), `src/formatters.ts`, `src/parse.ts`, `src/identify.ts`, `src/resolve.ts`, `src/errors.ts`, and `src/api/player.ts` onto `src/playback/` with real Spotify Web API adapters. From PB-1 through PB-12, D24.
 
 ## Deferred

@@ -1,0 +1,126 @@
+# PB-5 & D27 & I1: Bare play resumes playback (with optional --device and --position) and rejects --offset
+> play
+{"status":"playing"}
+
+> spotify last-query
+PUT /me/player/play
+
+> play --device dev_macbook --position 15000 --text
+Playing
+
+> spotify last-query
+PUT /me/player/play?device_id=dev_macbook {"position_ms":15000}
+
+> play --offset 2
+error: [1/INVALID_ARGUMENT] --offset requires a target URI or --context
+
+# PB-6 & D7 & D25 & D27 & I1 & I8: play resolves track URI, share URL, bare ID, container URIs, and search queries with auto-routing and enrichment
+> play spotify:track:4cOdK2wGLETKBW3PvgPWqT
+{"status":"playing","uri":"spotify:track:4cOdK2wGLETKBW3PvgPWqT","items":[{"type":"track","id":"4cOdK2wGLETKBW3PvgPWqT","name":"Never Gonna Give You Up","artist":"Rick Astley","album":"Whenever You Need Somebody"}]}
+
+> spotify last-query
+PUT /me/player/play {"uris":["spotify:track:4cOdK2wGLETKBW3PvgPWqT"]}
+
+> play https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy?si=abc123 --offset 1 --text
+Playing: Global Warming - Pitbull (spotify:album:4aawyAB9vmqN3uQ7FjRGTy)
+
+> spotify last-query
+PUT /me/player/play {"context_uri":"spotify:album:4aawyAB9vmqN3uQ7FjRGTy","offset":{"position":1}}
+
+> play spotify:user:spotify:playlist:37i9dQZF1DXcBWIGoYBM5M
+{"status":"playing","uri":"spotify:playlist:37i9dQZF1DXcBWIGoYBM5M","items":[{"type":"playlist","id":"37i9dQZF1DXcBWIGoYBM5M","name":"Today's Top Hits","owner":"Spotify"}]}
+
+> spotify last-query
+PUT /me/player/play {"context_uri":"spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"}
+
+> play 4cOdK2wGLETKBW3PvgPWqT --text
+Playing: Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody) (spotify:track:4cOdK2wGLETKBW3PvgPWqT)
+
+> spotify last-query
+PUT /me/player/play {"uris":["spotify:track:4cOdK2wGLETKBW3PvgPWqT"]}
+
+> play "Never Gonna Give You Up"
+{"status":"playing","uri":"spotify:track:4cOdK2wGLETKBW3PvgPWqT","items":[{"type":"track","id":"4cOdK2wGLETKBW3PvgPWqT","name":"Never Gonna Give You Up","artist":"Rick Astley","album":"Whenever You Need Somebody"}],"searched":[{"query":"Never Gonna Give You Up","match":{"type":"track","id":"4cOdK2wGLETKBW3PvgPWqT","name":"Never Gonna Give You Up","artist":"Rick Astley","album":"Whenever You Need Somebody"}}]}
+
+> play "Systems Podcast" --type show --text
+Playing: Systems Podcast - Systems Media (spotify:show:4rOoJ6Egrf8K2IrywzwOMk)
+Searched: "Systems Podcast" -> Systems Podcast - Systems Media
+
+> spotify last-query
+PUT /me/player/play {"context_uri":"spotify:show:4rOoJ6Egrf8K2IrywzwOMk"}
+
+# PB-6 & D27: Best-effort enrichment falls back cleanly without failing playback when metadata lookup fails
+> spotify lookup-fail
+next metadata lookup will fail
+
+> play spotify:episode:512ojhOuo1ktJprKbVcKyQ --text
+Playing: spotify:episode:512ojhOuo1ktJprKbVcKyQ
+
+> spotify last-query
+PUT /me/player/play {"uris":["spotify:episode:512ojhOuo1ktJprKbVcKyQ"]}
+
+# PB-7 & D7 & D25 & D30 & I3 & I7: play rejects conflicting flags, malformed inputs, invalid types/ints, and 0-match queries
+> play spotify:track:4cOdK2wGLETKBW3PvgPWqT --context spotify:album:4aawyAB9vmqN3uQ7FjRGTy
+error: [1/INVALID_ARGUMENT] Cannot specify both a target URI and --context
+
+> play --context "Global Warming"
+error: [1/INVALID_ARGUMENT] --context with a bare ID or query requires --type album, playlist, artist, or show
+
+> play spotify:track:
+error: [1/INVALID_ARGUMENT] Malformed Spotify URI: spotify:track:
+
+> play https://open.spotify.com/unknown/123
+error: [1/INVALID_ARGUMENT] Malformed Spotify URL: https://open.spotify.com/unknown/123
+
+> play "test" --type podcast
+error: [1/INVALID_ARGUMENT] Invalid --type: podcast. Must be one of: track, album, artist, playlist, show, episode
+
+> play spotify:album:4aawyAB9vmqN3uQ7FjRGTy --offset -1
+error: [1/INVALID_ARGUMENT] --offset must be a non-negative integer
+
+> play --position 3.14
+error: [1/INVALID_ARGUMENT] --position must be a non-negative integer
+
+> spotify search-empty
+next search will return 0 matches
+
+> play "nonexistent song"
+error: [3/NOT_FOUND] No track found matching "nonexistent song"
+
+# PB-11 & D7 & D12 & D26 & D27 & I1 & I3 & I8: queue-add accepts tracks & episodes with consistent enrichment across URIs, URLs, IDs, and queries
+> queue-add spotify:track:4cOdK2wGLETKBW3PvgPWqT
+{"status":"added_to_queue","uri":"spotify:track:4cOdK2wGLETKBW3PvgPWqT","items":[{"type":"track","id":"4cOdK2wGLETKBW3PvgPWqT","name":"Never Gonna Give You Up","artist":"Rick Astley","album":"Whenever You Need Somebody"}]}
+
+> spotify last-query
+POST /me/player/queue?uri=spotify%3Atrack%3A4cOdK2wGLETKBW3PvgPWqT
+
+> queue-add https://open.spotify.com/episode/512ojhOuo1ktJprKbVcKyQ --device dev_macbook --text
+Added to queue: [episode] Episode 1: Distributed Systems - Systems Podcast (spotify:episode:512ojhOuo1ktJprKbVcKyQ)
+
+> spotify last-query
+POST /me/player/queue?uri=spotify%3Aepisode%3A512ojhOuo1ktJprKbVcKyQ&device_id=dev_macbook
+
+> queue-add "Distributed Systems" --type episode
+{"status":"added_to_queue","uri":"spotify:episode:512ojhOuo1ktJprKbVcKyQ","items":[{"type":"episode","id":"512ojhOuo1ktJprKbVcKyQ","name":"Episode 1: Distributed Systems","show":"Systems Podcast"}],"searched":[{"query":"Distributed Systems","match":{"type":"episode","id":"512ojhOuo1ktJprKbVcKyQ","name":"Episode 1: Distributed Systems","show":"Systems Podcast"}}]}
+
+> spotify lookup-fail
+next metadata lookup will fail
+
+> queue-add spotify:track:4cOdK2wGLETKBW3PvgPWqT --text
+Added to queue: spotify:track:4cOdK2wGLETKBW3PvgPWqT
+
+# PB-11 & D7 & D26 & I3: queue-add rejects malformed URIs, incompatible container types, invalid --type, and 0-match queries
+> queue-add spotify:album:4aawyAB9vmqN3uQ7FjRGTy
+error: [1/INVALID_ARGUMENT] queue add only supports track and episode URIs, got album
+
+> queue-add "test" --type album
+error: [1/INVALID_ARGUMENT] Invalid --type for queue add: album. Must be track or episode
+
+> queue-add spotify:bad
+error: [1/INVALID_ARGUMENT] Malformed Spotify URI: spotify:bad
+
+> spotify search-empty
+next search will return 0 matches
+
+> queue-add "missing track"
+error: [3/NOT_FOUND] No track found matching "missing track"

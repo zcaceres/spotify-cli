@@ -4,16 +4,21 @@ import {
   formatPlaybackError,
   formatPlaybackState,
   formatPlayHistory,
+  formatPlayResult,
   formatQueue,
+  formatQueueAddResult,
   formatTransportResult,
 } from "../../src/playback/format.ts";
-import type { RecentQueryInput } from "../../src/playback/nouns.ts";
+import type { PlayInput, PlayTargetType, QueueAddInput, RecentQueryInput } from "../../src/playback/nouns.ts";
 import {
+  buildPlayRequest,
   parseCurrentlyPlaying,
   parseDevices,
   parsePlaybackState,
   parsePlayHistory,
   parseQueue,
+  validatePlayInput,
+  validateQueueAddInput,
   validateRecentQuery,
   validateRepeat,
   validateSeek,
@@ -21,6 +26,7 @@ import {
   validateTransfer,
   validateVolume,
 } from "../../src/playback/verbs.ts";
+import type { ItemSummary, ResolvedMatch } from "../../src/shared/entity.ts";
 import { err, type OutputMode, ok, type Result } from "../../src/shared/types.ts";
 import type { Command } from "../command.ts";
 
@@ -508,6 +514,340 @@ export const transferCmd: Command = {
           ...(validated.value.play !== undefined ? { play: validated.value.play } : {}),
         },
         parsed.value.mode,
+      ),
+    );
+  },
+};
+
+function parsePlayArgs(
+  args: readonly string[],
+): Result<{ readonly mode: OutputMode; readonly input: PlayInput }, string> {
+  let mode: OutputMode = "json";
+  let uriFlag: string | undefined;
+  let positional: string | undefined;
+  let context: string | undefined;
+  let type: string | undefined;
+  let deviceId: string | undefined;
+  let offset: string | undefined;
+  let position: string | undefined;
+
+  for (let i = 0; i < args.length; i++) {
+    const token = args[i];
+    if (token === undefined) continue;
+
+    if (token === "--text" || token === "--text=true") {
+      mode = "text";
+      continue;
+    }
+    if (token === "--text=false") {
+      mode = "json";
+      continue;
+    }
+    if (token.startsWith("--text=")) {
+      return err(`[1/INVALID_ARGUMENT] Invalid value for --text: ${token.slice("--text=".length)}`);
+    }
+    if (token === "--uri") {
+      uriFlag = args[i + 1] ?? "";
+      i += 1;
+      continue;
+    }
+    if (token.startsWith("--uri=")) {
+      uriFlag = token.slice("--uri=".length);
+      continue;
+    }
+    if (token === "--context") {
+      context = args[i + 1] ?? "";
+      i += 1;
+      continue;
+    }
+    if (token.startsWith("--context=")) {
+      context = token.slice("--context=".length);
+      continue;
+    }
+    if (token === "--type") {
+      type = args[i + 1] ?? "";
+      i += 1;
+      continue;
+    }
+    if (token.startsWith("--type=")) {
+      type = token.slice("--type=".length);
+      continue;
+    }
+    if (token === "--device") {
+      const value = args[i + 1];
+      if (value === undefined || value === "") return err("[1/INVALID_ARGUMENT] --device requires a value");
+      deviceId = value;
+      i += 1;
+      continue;
+    }
+    if (token.startsWith("--device=")) {
+      const value = token.slice("--device=".length);
+      if (value === "") return err("[1/INVALID_ARGUMENT] --device requires a value");
+      deviceId = value;
+      continue;
+    }
+    if (token === "--offset") {
+      offset = args[i + 1] ?? "";
+      i += 1;
+      continue;
+    }
+    if (token.startsWith("--offset=")) {
+      offset = token.slice("--offset=".length);
+      continue;
+    }
+    if (token === "--position") {
+      position = args[i + 1] ?? "";
+      i += 1;
+      continue;
+    }
+    if (token.startsWith("--position=")) {
+      position = token.slice("--position=".length);
+      continue;
+    }
+    if (!token.startsWith("--") && positional === undefined) {
+      positional = token;
+      continue;
+    }
+    return err(`[1/INVALID_ARGUMENT] Unknown argument: ${token}`);
+  }
+
+  const uriOrTarget = uriFlag ?? positional;
+  return ok({
+    mode,
+    input: {
+      ...(uriOrTarget !== undefined ? { uriOrTarget } : {}),
+      ...(context !== undefined ? { context } : {}),
+      ...(type !== undefined ? { type } : {}),
+      ...(deviceId !== undefined ? { deviceId } : {}),
+      ...(offset !== undefined ? { offset } : {}),
+      ...(position !== undefined ? { position } : {}),
+    },
+  });
+}
+
+function parseQueueAddArgs(
+  args: readonly string[],
+): Result<{ readonly mode: OutputMode; readonly input: QueueAddInput }, string> {
+  let mode: OutputMode = "json";
+  let target: string | undefined;
+  let type: string | undefined;
+  let deviceId: string | undefined;
+
+  for (let i = 0; i < args.length; i++) {
+    const token = args[i];
+    if (token === undefined) continue;
+
+    if (token === "--text" || token === "--text=true") {
+      mode = "text";
+      continue;
+    }
+    if (token === "--text=false") {
+      mode = "json";
+      continue;
+    }
+    if (token.startsWith("--text=")) {
+      return err(`[1/INVALID_ARGUMENT] Invalid value for --text: ${token.slice("--text=".length)}`);
+    }
+    if (token === "--type") {
+      type = args[i + 1] ?? "";
+      i += 1;
+      continue;
+    }
+    if (token.startsWith("--type=")) {
+      type = token.slice("--type=".length);
+      continue;
+    }
+    if (token === "--device") {
+      const value = args[i + 1];
+      if (value === undefined || value === "") return err("[1/INVALID_ARGUMENT] --device requires a value");
+      deviceId = value;
+      i += 1;
+      continue;
+    }
+    if (token.startsWith("--device=")) {
+      const value = token.slice("--device=".length);
+      if (value === "") return err("[1/INVALID_ARGUMENT] --device requires a value");
+      deviceId = value;
+      continue;
+    }
+    if (!token.startsWith("--") && target === undefined) {
+      target = token;
+      continue;
+    }
+    return err(`[1/INVALID_ARGUMENT] Unknown argument: ${token}`);
+  }
+
+  return ok({
+    mode,
+    input: {
+      ...(target !== undefined ? { input: target } : {}),
+      ...(type !== undefined ? { type } : {}),
+      ...(deviceId !== undefined ? { deviceId } : {}),
+    },
+  });
+}
+
+/** Domain command running `play` (`PUT /me/player/play`) with unified Entity Reference resolution and enrichment. */
+export const playCmd: Command = {
+  kind: "domain",
+  usage:
+    "play [<input>] [--uri <uri>] [--context <uri>] [--type <type>] [--device <id>] [--offset <n>] [--position <ms>] [--text[=true|false]]",
+  summary: "start or resume playback across tracks, episodes, containers, and search queries",
+  run: async (args, world) => {
+    const parsedArgs = parsePlayArgs(args);
+    if (!parsedArgs.ok) return parsedArgs;
+
+    const validated = validatePlayInput(parsedArgs.value.input);
+    if (!validated.ok) return err(formatPlaybackError(validated.error));
+
+    if (validated.value.kind === "resume") {
+      const started = await world.spotifyApi.startPlayback({
+        ...(validated.value.deviceId !== undefined ? { deviceId: validated.value.deviceId } : {}),
+        ...(validated.value.positionMs !== undefined ? { positionMs: validated.value.positionMs } : {}),
+      });
+      if (!started.ok) return err(formatPlaybackError(started.error));
+      return ok(formatPlayResult({ status: "playing" }, parsedArgs.value.mode));
+    }
+
+    const target = validated.value;
+    let uri: string;
+    let resolvedType: PlayTargetType;
+    let lookupId: string | undefined;
+    let items: readonly ItemSummary[] | undefined;
+    let searched: readonly ResolvedMatch[] | undefined;
+
+    switch (target.ref.kind) {
+      case "query": {
+        const searchRes = await world.spotifyApi.searchTopItem(target.ref.query, target.searchType);
+        if (!searchRes.ok) return err(formatPlaybackError(searchRes.error));
+        if (searchRes.value === undefined) {
+          return err(`[3/NOT_FOUND] No ${target.searchType} found matching "${target.ref.query}"`);
+        }
+        const match = searchRes.value;
+        resolvedType = match.type;
+        uri = `spotify:${match.type}:${match.id}`;
+        items = [match];
+        searched = [{ query: target.ref.query, match }];
+        break;
+      }
+      case "uri": {
+        if (target.ref.type === "audiobook") {
+          return err("[1/INVALID_ARGUMENT] Cannot play audiobook URI directly");
+        }
+        resolvedType = target.ref.type;
+        uri = target.ref.uri;
+        lookupId = target.ref.id;
+        break;
+      }
+      case "id": {
+        resolvedType = target.searchType;
+        uri = `spotify:${resolvedType}:${target.ref.id}`;
+        lookupId = target.ref.id;
+        break;
+      }
+      default:
+        return target.ref satisfies never;
+    }
+
+    const request = buildPlayRequest(target, { uri, type: resolvedType });
+    const started = await world.spotifyApi.startPlayback(request);
+    if (!started.ok) return err(formatPlaybackError(started.error));
+
+    if (items === undefined && lookupId !== undefined) {
+      const lookedUp = await world.spotifyApi.lookupItemSummary(resolvedType, lookupId);
+      if (lookedUp.ok && lookedUp.value !== undefined) {
+        items = [lookedUp.value];
+      }
+    }
+
+    return ok(
+      formatPlayResult(
+        {
+          status: "playing",
+          uri,
+          ...(items !== undefined ? { items } : {}),
+          ...(searched !== undefined ? { searched } : {}),
+        },
+        parsedArgs.value.mode,
+      ),
+    );
+  },
+};
+
+/** Domain command running `add to queue` (`POST /me/player/queue`) for tracks and episodes with enrichment. */
+export const queueAddCmd: Command = {
+  kind: "domain",
+  usage: "queue-add <input> [--type <track|episode>] [--device <id>] [--text[=true|false]]",
+  summary: "append a track or episode to the playback queue with consistent enrichment",
+  run: async (args, world) => {
+    const parsedArgs = parseQueueAddArgs(args);
+    if (!parsedArgs.ok) return parsedArgs;
+
+    const validated = validateQueueAddInput(parsedArgs.value.input);
+    if (!validated.ok) return err(formatPlaybackError(validated.error));
+
+    const target = validated.value;
+    let uri: string;
+    let resolvedType: "track" | "episode";
+    let lookupId: string | undefined;
+    let items: readonly ItemSummary[] | undefined;
+    let searched: readonly ResolvedMatch[] | undefined;
+
+    switch (target.ref.kind) {
+      case "query": {
+        const searchRes = await world.spotifyApi.searchTopItem(target.ref.query, target.searchType);
+        if (!searchRes.ok) return err(formatPlaybackError(searchRes.error));
+        if (searchRes.value === undefined) {
+          return err(`[3/NOT_FOUND] No ${target.searchType} found matching "${target.ref.query}"`);
+        }
+        const match = searchRes.value;
+        resolvedType = target.searchType;
+        uri = `spotify:${match.type}:${match.id}`;
+        items = [match];
+        searched = [{ query: target.ref.query, match }];
+        break;
+      }
+      case "uri": {
+        if (target.ref.type !== "track" && target.ref.type !== "episode") {
+          return err(`[1/INVALID_ARGUMENT] queue add only supports track and episode URIs, got ${target.ref.type}`);
+        }
+        resolvedType = target.ref.type;
+        uri = target.ref.uri;
+        lookupId = target.ref.id;
+        break;
+      }
+      case "id": {
+        resolvedType = target.searchType;
+        uri = `spotify:${resolvedType}:${target.ref.id}`;
+        lookupId = target.ref.id;
+        break;
+      }
+      default:
+        return target.ref satisfies never;
+    }
+
+    const added = await world.spotifyApi.addToQueue({
+      uri,
+      ...(target.deviceId !== undefined ? { deviceId: target.deviceId } : {}),
+    });
+    if (!added.ok) return err(formatPlaybackError(added.error));
+
+    if (items === undefined && lookupId !== undefined) {
+      const lookedUp = await world.spotifyApi.lookupItemSummary(resolvedType, lookupId);
+      if (lookedUp.ok && lookedUp.value !== undefined) {
+        items = [lookedUp.value];
+      }
+    }
+
+    return ok(
+      formatQueueAddResult(
+        {
+          status: "added_to_queue",
+          uri,
+          ...(items !== undefined ? { items } : {}),
+          ...(searched !== undefined ? { searched } : {}),
+        },
+        parsedArgs.value.mode,
       ),
     );
   },
