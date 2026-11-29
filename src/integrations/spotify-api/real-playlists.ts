@@ -31,7 +31,7 @@ export type RealSpotifyPlaylists = {
   readonly listUserPlaylists: ListUserPlaylists;
   /** `GET /playlists/{id}/items?additional_types=track,episode` */
   readonly listPlaylistItems: ListPlaylistItems;
-  /** `GET /search?type=playlist&limit=1` */
+  /** `GET /search?type=playlist&limit=10` */
   readonly searchTopPlaylist: SearchTopPlaylist;
   /** `POST /me/playlists` */
   readonly createPlaylist: CreatePlaylist;
@@ -115,6 +115,9 @@ function mapError(error: unknown): PlaylistError {
     if (error.details.code === ErrorCode.FORBIDDEN) {
       return { exitCode: 3, code: "FORBIDDEN", message: error.message };
     }
+    if (error.details.code === ErrorCode.RATE_LIMITED) {
+      return { exitCode: 3, code: "RATE_LIMITED", message: error.message };
+    }
     return { exitCode: 3, code: "API_ERROR", message: error.message };
   }
   return { exitCode: 3, code: "API_ERROR", message: error instanceof Error ? error.message : String(error) };
@@ -172,7 +175,7 @@ export function createRealSpotifyPlaylists(fetch: FetchFn = defaultFetch): RealS
 
   const searchTopPlaylist: SearchTopPlaylist = async (query) => {
     try {
-      const raw = await fetch("/search", { params: { q: query, type: "playlist", limit: 1 } });
+      const raw = await fetch("/search", { params: { q: query, type: "playlist", limit: 10 } });
       const parsed = SearchEnvelopeRaw.safeParse(raw);
       if (!parsed.success) return ok(undefined);
       const first = parsed.data.playlists?.items.find((entry) => entry !== null && entry !== undefined);

@@ -26,7 +26,6 @@ import {
   formatPlaylistRemove,
   formatPlaylistReplace,
   formatPlaylists,
-  formatPlaylistTracks,
   formatPrev,
   formatQueue,
   formatQueueAdd,
@@ -572,10 +571,33 @@ describe("formatPlaylists", () => {
   });
 });
 
-describe("formatPlaylistTracks", () => {
-  test("formats playlist track list", () => {
-    const result = formatPlaylistTracks(fixtures.playlistTracks);
+describe("formatPlaylistItems", () => {
+  test("formats playlist item list", () => {
+    const result = formatPlaylistItems(fixtures.playlistTracks);
     expect(result).toBe("1. Thunderstruck - AC/DC");
+  });
+
+  test("handles empty raw playlist items fallback", () => {
+    expect(formatPlaylistItems({ items: [] })).toBe("No items in playlist");
+  });
+
+  test("renders (unavailable) for raw Spotify unavailable item and track slots (D32, I2)", () => {
+    expect(
+      formatPlaylistItems({
+        items: [
+          { added_at: "2026-01-01T00:00:00Z", is_local: false, item: null },
+          { added_at: "2026-01-01T00:00:00Z", is_local: false, track: null },
+        ],
+      }),
+    ).toBe("1. (unavailable)\n2. (unavailable)");
+  });
+
+  test("renders (unavailable) for raw unavailable slot and null entry without throwing (D32, I2)", () => {
+    expect(
+      formatPlaylistItems({
+        items: [{ added_at: "2026-01-01T00:00:00Z", is_local: false, item: null }, null],
+      }),
+    ).toBe("1. (unavailable)\n2. (unavailable)");
   });
 });
 

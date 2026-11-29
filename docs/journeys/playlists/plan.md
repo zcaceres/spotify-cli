@@ -37,7 +37,8 @@ Every system outside ours is mocked in `src/integrations/<system>/`; world comma
 | System | What we need from it | World commands |
 |---|---|---|
 | `spotify-api` | Playlist endpoints (`GET /playlists/{id}`, `GET /me/playlists`, `GET/POST/PUT/DELETE /playlists/{id}/items`, `POST /me/playlists`, `PUT /playlists/{id}`), catalog search (`type=playlist|track|episode`) & item lookup, `additional_types=track,episode` query tracking, `404`/`403`/malformed payloads | `spotify playlist <default\|mixed\|empty\|malformed>`, `spotify playlists <default\|empty\|malformed>`, `spotify search-empty`, `spotify lookup-fail`, `spotify next-status <status>`, `spotify last-query`, `spotify queries`, `spotify clear-queries`, `spotify calls` |
-| `filesystem` / `stdin` | Reading `--uris-file <path>` (including missing/unreadable errors) and piped stdin `-` | `store write-file <path> <content...>`, `store write-bulk-uris <path> <count>`, `store remove-file <path>`, `terminal stdin <content...>` |
+| `local-store` | Reading `--uris-file <path>` (including missing/unreadable errors) | `store write-file <path> <content...>`, `store write-bulk-uris <path> <count>`, `store remove-file <path>` |
+| `terminal` | Reading piped stdin `-` | `terminal stdin <content...>` |
 
 ## Slices
 

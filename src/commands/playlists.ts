@@ -88,6 +88,8 @@ function playlistErrorToCli(error: PlaylistError): SpotifyCliError {
       return apiError(error.message, { code: ErrorCode.NOT_FOUND });
     case "FORBIDDEN":
       return apiError(error.message, { code: ErrorCode.FORBIDDEN });
+    case "RATE_LIMITED":
+      return apiError(error.message, { code: ErrorCode.RATE_LIMITED, status: 429 });
     case "API_ERROR":
       return apiError(error.message, { code: ErrorCode.API_ERROR });
     case "INVALID_ARGUMENT":
@@ -97,6 +99,12 @@ function playlistErrorToCli(error: PlaylistError): SpotifyCliError {
     default:
       return error.code satisfies never;
   }
+}
+
+function parseBooleanFlag(name: string, raw: string | undefined): boolean {
+  if (raw === undefined || raw === "false") return false;
+  if (raw === "" || raw === "true") return true;
+  throw argsError(`Invalid value for --${name}: ${raw}`, ErrorCode.INVALID_ARGUMENT);
 }
 
 function defaultDeps(): PlaylistCommandDeps {
@@ -214,11 +222,15 @@ async function enrichResolvedItems(
       summaries.push(item.summary);
       continue;
     }
-    const looked = await deps.playlists.lookupPlaylistItemSummary(item.type, item.id);
-    if (!looked.ok || looked.value === undefined) {
+    try {
+      const looked = await deps.playlists.lookupPlaylistItemSummary(item.type, item.id);
+      if (!looked.ok || looked.value === undefined) {
+        return undefined;
+      }
+      summaries.push(looked.value);
+    } catch {
       return undefined;
     }
-    summaries.push(looked.value);
   }
   return summaries;
 }
@@ -366,7 +378,7 @@ export function createPlaylistCommands(overrides?: Partial<PlaylistCommandDeps>)
     if (!target.ok) throw playlistErrorToCli(target.error);
     if (target.value.kind !== "id") throw argsError(REPLACE_USAGE, ErrorCode.INVALID_ARGUMENT);
 
-    const wantsClear = args.flags.clear !== undefined;
+    const wantsClear = parseBooleanFlag("clear", args.flags.clear);
     const hasInputSources = args.positional.slice(1).length > 0 || args.flags["uris-file"] !== undefined;
     if (wantsClear && hasInputSources) {
       throw argsError("Cannot combine --clear with item inputs", ErrorCode.INVALID_ARGUMENT);
@@ -484,9 +496,9 @@ export function createPlaylistCommands(overrides?: Partial<PlaylistCommandDeps>)
     const validated = validateCreatePlaylist({
       ...(args.positional[0] !== undefined ? { name: args.positional[0] } : {}),
       ...(args.flags.description !== undefined ? { description: args.flags.description } : {}),
-      ...(args.flags.public !== undefined ? { public: true } : {}),
-      ...(args.flags.private !== undefined ? { private: true } : {}),
-      ...(args.flags.collaborative !== undefined ? { collaborative: true } : {}),
+      ...(parseBooleanFlag("public", args.flags.public) ? { public: true } : {}),
+      ...(parseBooleanFlag("private", args.flags.private) ? { private: true } : {}),
+      ...(parseBooleanFlag("collaborative", args.flags.collaborative) ? { collaborative: true } : {}),
     });
     if (!validated.ok) throw playlistErrorToCli(validated.error);
 
@@ -508,10 +520,10 @@ export function createPlaylistCommands(overrides?: Partial<PlaylistCommandDeps>)
       ...(args.positional[0] !== undefined ? { target: args.positional[0] } : {}),
       ...(args.flags.name !== undefined ? { name: args.flags.name } : {}),
       ...(args.flags.description !== undefined ? { description: args.flags.description } : {}),
-      ...(args.flags.public !== undefined ? { public: true } : {}),
-      ...(args.flags.private !== undefined ? { private: true } : {}),
-      ...(args.flags.collaborative !== undefined ? { collaborative: true } : {}),
-      ...(args.flags["no-collaborative"] !== undefined ? { noCollaborative: true } : {}),
+      ...(parseBooleanFlag("public", args.flags.public) ? { public: true } : {}),
+      ...(parseBooleanFlag("private", args.flags.private) ? { private: true } : {}),
+      ...(parseBooleanFlag("collaborative", args.flags.collaborative) ? { collaborative: true } : {}),
+      ...(parseBooleanFlag("no-collaborative", args.flags["no-collaborative"]) ? { noCollaborative: true } : {}),
     });
     if (!validated.ok) throw playlistErrorToCli(validated.error);
 
