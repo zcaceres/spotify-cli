@@ -1,16 +1,20 @@
 import {
   formatPlaylist,
+  formatPlaylistCreated,
   formatPlaylistError,
   formatPlaylistItems,
   formatPlaylistList,
+  formatPlaylistUpdated,
 } from "../../src/playlists/format.ts";
-import type { PlaylistPaginationInput } from "../../src/playlists/nouns.ts";
+import type { CreatePlaylistInput, PlaylistPaginationInput, UpdatePlaylistInput } from "../../src/playlists/nouns.ts";
 import {
   parsePlaylist,
   parsePlaylistItems,
   parsePlaylistList,
+  validateCreatePlaylist,
   validatePlaylistPagination,
   validatePlaylistTarget,
+  validateUpdatePlaylist,
 } from "../../src/playlists/verbs.ts";
 import type { ResolvedMatch } from "../../src/shared/entity.ts";
 import { err, type OutputMode, ok, type Result } from "../../src/shared/types.ts";
@@ -184,5 +188,200 @@ export const playlistItemsCmd: Command = {
     if (!parsed.ok) return err(formatPlaylistError(parsed.error));
 
     return ok(formatPlaylistItems(parsed.value, parsedArgs.value.mode));
+  },
+};
+
+function parseCreateArgs(
+  args: readonly string[],
+): Result<{ readonly mode: OutputMode; readonly input: CreatePlaylistInput }, string> {
+  let mode: OutputMode = "json";
+  let name: string | undefined;
+  let description: string | undefined;
+  let isPublic = false;
+  let isPrivate = false;
+  let collaborative = false;
+
+  for (let i = 0; i < args.length; i++) {
+    const token = args[i];
+    if (token === undefined) continue;
+
+    if (token === "--text" || token === "--text=true") {
+      mode = "text";
+      continue;
+    }
+    if (token === "--text=false") {
+      mode = "json";
+      continue;
+    }
+    if (token.startsWith("--text=")) {
+      return err(`[1/INVALID_ARGUMENT] Invalid value for --text: ${token.slice("--text=".length)}`);
+    }
+    if (token === "--description") {
+      description = args[i + 1] ?? "";
+      i += 1;
+      continue;
+    }
+    if (token.startsWith("--description=")) {
+      description = token.slice("--description=".length);
+      continue;
+    }
+    if (token === "--public") {
+      isPublic = true;
+      continue;
+    }
+    if (token === "--private") {
+      isPrivate = true;
+      continue;
+    }
+    if (token === "--collaborative") {
+      collaborative = true;
+      continue;
+    }
+    if (token.startsWith("-")) {
+      return err(`[1/INVALID_ARGUMENT] Unknown argument: ${token}`);
+    }
+    if (name === undefined) {
+      name = token;
+      continue;
+    }
+    return err(`[1/INVALID_ARGUMENT] Unexpected argument: ${token}`);
+  }
+
+  return ok({
+    mode,
+    input: {
+      ...(name !== undefined ? { name } : {}),
+      ...(description !== undefined ? { description } : {}),
+      ...(isPublic ? { public: true } : {}),
+      ...(isPrivate ? { private: true } : {}),
+      ...(collaborative ? { collaborative: true } : {}),
+    },
+  });
+}
+
+function parseUpdateArgs(
+  args: readonly string[],
+): Result<{ readonly mode: OutputMode; readonly input: UpdatePlaylistInput }, string> {
+  let mode: OutputMode = "json";
+  let target: string | undefined;
+  let name: string | undefined;
+  let description: string | undefined;
+  let isPublic = false;
+  let isPrivate = false;
+  let collaborative = false;
+  let noCollaborative = false;
+
+  for (let i = 0; i < args.length; i++) {
+    const token = args[i];
+    if (token === undefined) continue;
+
+    if (token === "--text" || token === "--text=true") {
+      mode = "text";
+      continue;
+    }
+    if (token === "--text=false") {
+      mode = "json";
+      continue;
+    }
+    if (token.startsWith("--text=")) {
+      return err(`[1/INVALID_ARGUMENT] Invalid value for --text: ${token.slice("--text=".length)}`);
+    }
+    if (token === "--name") {
+      name = args[i + 1] ?? "";
+      i += 1;
+      continue;
+    }
+    if (token.startsWith("--name=")) {
+      name = token.slice("--name=".length);
+      continue;
+    }
+    if (token === "--description") {
+      description = args[i + 1] ?? "";
+      i += 1;
+      continue;
+    }
+    if (token.startsWith("--description=")) {
+      description = token.slice("--description=".length);
+      continue;
+    }
+    if (token === "--public") {
+      isPublic = true;
+      continue;
+    }
+    if (token === "--private") {
+      isPrivate = true;
+      continue;
+    }
+    if (token === "--collaborative") {
+      collaborative = true;
+      continue;
+    }
+    if (token === "--no-collaborative") {
+      noCollaborative = true;
+      continue;
+    }
+    if (token.startsWith("-")) {
+      return err(`[1/INVALID_ARGUMENT] Unknown argument: ${token}`);
+    }
+    if (target === undefined) {
+      target = token;
+      continue;
+    }
+    return err(`[1/INVALID_ARGUMENT] Unexpected argument: ${token}`);
+  }
+
+  return ok({
+    mode,
+    input: {
+      ...(target !== undefined ? { target } : {}),
+      ...(name !== undefined ? { name } : {}),
+      ...(description !== undefined ? { description } : {}),
+      ...(isPublic ? { public: true } : {}),
+      ...(isPrivate ? { private: true } : {}),
+      ...(collaborative ? { collaborative: true } : {}),
+      ...(noCollaborative ? { noCollaborative: true } : {}),
+    },
+  });
+}
+
+/** Domain command running `create playlist` (`POST /me/playlists`). */
+export const playlistCreateCmd: Command = {
+  kind: "domain",
+  usage: "playlist-create <name> [--description <text>] [--public|--private] [--collaborative] [--text[=true|false]]",
+  summary: "create a new playlist for the current user",
+  run: async (args, world) => {
+    const parsedArgs = parseCreateArgs(args);
+    if (!parsedArgs.ok) return parsedArgs;
+
+    const validated = validateCreatePlaylist(parsedArgs.value.input);
+    if (!validated.ok) return err(formatPlaylistError(validated.error));
+
+    const created = await world.spotifyApi.createPlaylist(validated.value);
+    if (!created.ok) return err(formatPlaylistError(created.error));
+
+    const parsed = parsePlaylist(created.value);
+    if (!parsed.ok) return err(formatPlaylistError(parsed.error));
+
+    return ok(formatPlaylistCreated(parsed.value, parsedArgs.value.mode));
+  },
+};
+
+/** Domain command running `update playlist` (`PUT /playlists/{id}`). */
+export const playlistUpdateCmd: Command = {
+  kind: "domain",
+  usage:
+    "playlist-update <id|uri|url> [--name <text>] [--description <text>] [--public|--private] [--collaborative|--no-collaborative] [--text[=true|false]]",
+  summary: "update details of an existing playlist by explicit URI, share URL, or bare ID",
+  run: async (args, world) => {
+    const parsedArgs = parseUpdateArgs(args);
+    if (!parsedArgs.ok) return parsedArgs;
+
+    const validated = validateUpdatePlaylist(parsedArgs.value.input);
+    if (!validated.ok) return err(formatPlaylistError(validated.error));
+
+    const updated = await world.spotifyApi.updatePlaylist(validated.value);
+    if (!updated.ok) return err(formatPlaylistError(updated.error));
+
+    return ok(formatPlaylistUpdated(validated.value, parsedArgs.value.mode));
   },
 };

@@ -1,11 +1,20 @@
 import { describe, expect, it } from "bun:test";
-import { formatPlaylist, formatPlaylistError, formatPlaylistItems, formatPlaylistList } from "./format.ts";
+import {
+  formatPlaylist,
+  formatPlaylistCreated,
+  formatPlaylistError,
+  formatPlaylistItems,
+  formatPlaylistList,
+  formatPlaylistUpdated,
+} from "./format.ts";
 import {
   parsePlaylist,
   parsePlaylistItems,
   parsePlaylistList,
+  validateCreatePlaylist,
   validatePlaylistPagination,
   validatePlaylistTarget,
+  validateUpdatePlaylist,
 } from "./verbs.ts";
 
 describe("validatePlaylistTarget (D7, D34, I3)", () => {
@@ -382,5 +391,128 @@ describe("playlists formatters JSON and --text parity (D1, I1)", () => {
     expect(formatPlaylistError({ exitCode: 4, code: "NETWORK_ERROR", message: "Timeout" })).toBe(
       "[4/NETWORK_ERROR] Timeout",
     );
+  });
+});
+
+describe("validateCreatePlaylist & validateUpdatePlaylist (D4, D34, D37, I3, I7)", () => {
+  it("validates playlist create flags and sets public=false when collaborative is enabled", () => {
+    expect(validateCreatePlaylist({ name: "Road Trip", description: "Highway classics", collaborative: true })).toEqual(
+      {
+        ok: true,
+        value: { name: "Road Trip", description: "Highway classics", public: false, collaborative: true },
+      },
+    );
+    expect(validateCreatePlaylist({ name: "Party", public: true, description: "" })).toEqual({
+      ok: true,
+      value: { name: "Party", public: true },
+    });
+    expect(validateCreatePlaylist({})).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: "Usage: spotify playlist create <name> [--description <text>] [--public|--private] [--collaborative]",
+      },
+    });
+    expect(validateCreatePlaylist({ name: "Bad", public: true, private: true })).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "Cannot specify both --public and --private" },
+    });
+    expect(validateCreatePlaylist({ name: "Bad", public: true, collaborative: true })).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message:
+          "Cannot specify both --public and --collaborative (Spotify requires collaborative playlists to be private)",
+      },
+    });
+  });
+
+  it("validates playlist update target and flags, allowing empty description and rejecting queries/conflicts", () => {
+    expect(
+      validateUpdatePlaylist({
+        target: "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M",
+        name: "Renamed",
+        description: "",
+        private: true,
+      }),
+    ).toEqual({
+      ok: true,
+      value: { id: "37i9dQZF1DXcBWIGoYBM5M", name: "Renamed", description: "", public: false },
+    });
+    expect(validateUpdatePlaylist({ target: "Today's Top Hits", name: "Oops" })).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: 'Playlist mutations require a playlist URI, URL, or 22-character ID (got query: "Today\'s Top Hits")',
+      },
+    });
+    expect(validateUpdatePlaylist({ target: "37i9dQZF1DXcBWIGoYBM5M" })).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message:
+          "At least one field must be provided: --name, --description, --public/--private, or --collaborative/--no-collaborative",
+      },
+    });
+    expect(validateUpdatePlaylist({ target: "37i9dQZF1DXcBWIGoYBM5M", name: "  " })).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "Playlist --name cannot be empty" },
+    });
+    expect(
+      validateUpdatePlaylist({ target: "37i9dQZF1DXcBWIGoYBM5M", collaborative: true, noCollaborative: true }),
+    ).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: "Cannot specify both --collaborative and --no-collaborative",
+      },
+    });
+    expect(validateUpdatePlaylist({ target: "37i9dQZF1DXcBWIGoYBM5M", public: true, collaborative: true })).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message:
+          "Cannot specify both --public and --collaborative (Spotify requires collaborative playlists to be private)",
+      },
+    });
+  });
+
+  it("formats created and updated playlist outputs with full JSON and --text parity", () => {
+    expect(
+      formatPlaylistCreated(
+        {
+          id: "pl_created_1",
+          uri: "spotify:playlist:pl_created_1",
+          name: "Road Trip",
+          description: "Highway classics",
+          owner: "Alice",
+          public: false,
+          collaborative: true,
+          followers: 0,
+          total: 0,
+          snapshot_id: "snap_created_1",
+        },
+        "text",
+      ),
+    ).toEqual([
+      "Created playlist: Road Trip by Alice (spotify:playlist:pl_created_1)",
+      "Description: Highway classics",
+      "Details: 0 items, 0 followers, private, collaborative, snapshot=snap_created_1",
+    ]);
+
+    expect(
+      formatPlaylistUpdated(
+        { id: "37i9dQZF1DXcBWIGoYBM5M", name: "Renamed", description: "", public: false, collaborative: true },
+        "text",
+      ),
+    ).toEqual([
+      'Updated playlist 37i9dQZF1DXcBWIGoYBM5M: name="Renamed", description="", public=false, collaborative=true',
+    ]);
   });
 });

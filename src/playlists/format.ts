@@ -7,6 +7,7 @@ import type {
   PlaylistItemsPage,
   PlaylistListPage,
   PlaylistSummary,
+  PlaylistUpdateResult,
 } from "./nouns.ts";
 
 function formatVisibility(isPublic: boolean | null, collaborative: boolean): string {
@@ -131,6 +132,45 @@ export function formatPlaylistItems(page: PlaylistItemsPage, mode: OutputMode): 
   lines.push(`Showing ${start}-${end} of ${page.total} items (offset=${page.offset}, limit=${page.limit})`);
   lines.push(...formatSearchedLines(page.searched));
   return lines;
+}
+
+/**
+ * Format a newly created {@link Playlist} in JSON or `--text` mode with full field parity (D1, D37, I1).
+ *
+ * @param playlist - Normalized created playlist payload.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Output lines to print.
+ */
+export function formatPlaylistCreated(playlist: Playlist, mode: OutputMode): readonly string[] {
+  if (mode === "json") return [JSON.stringify(playlist)];
+  const vis = formatVisibility(playlist.public, playlist.collaborative);
+  const lines: string[] = [`Created playlist: ${playlist.name} by ${playlist.owner} (${playlist.uri})`];
+  if (playlist.description !== "") {
+    lines.push(`Description: ${playlist.description}`);
+  }
+  lines.push(
+    `Details: ${playlist.total} items, ${playlist.followers} followers, ${vis}, snapshot=${playlist.snapshot_id}`,
+  );
+  return lines;
+}
+
+/**
+ * Format a {@link PlaylistUpdateResult} in JSON or `--text` mode with full field parity (D1, D37, I1).
+ *
+ * @param result - Updated playlist fields payload.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Output lines to print.
+ */
+export function formatPlaylistUpdated(result: PlaylistUpdateResult, mode: OutputMode): readonly string[] {
+  if (mode === "json") return [JSON.stringify(result)];
+  const changes: string[] = [];
+  if (result.name !== undefined) changes.push(`name="${result.name}"`);
+  if (result.description !== undefined) changes.push(`description="${result.description}"`);
+  if (result.public !== undefined) changes.push(`public=${result.public}`);
+  if (result.collaborative !== undefined) changes.push(`collaborative=${result.collaborative}`);
+  return [
+    changes.length > 0 ? `Updated playlist ${result.id}: ${changes.join(", ")}` : `Updated playlist ${result.id}`,
+  ];
 }
 
 /**

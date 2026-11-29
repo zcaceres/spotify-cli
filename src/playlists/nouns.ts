@@ -160,3 +160,64 @@ export type PlaylistItemsPage = {
   /** Search-then-act resolution trace when the playlist was resolved by query (D10, D34, I8). */
   readonly searched?: readonly ResolvedMatch[];
 };
+
+/** Raw CLI inputs for `playlist create` prior to validation (D37). */
+export type CreatePlaylistInput = {
+  /** Raw playlist title. */
+  readonly name?: string;
+  /** Optional raw description text. */
+  readonly description?: string;
+  /** Whether `--public` was passed. */
+  readonly public?: boolean;
+  /** Whether `--private` was passed. */
+  readonly private?: boolean;
+  /** Whether `--collaborative` was passed. */
+  readonly collaborative?: boolean;
+};
+
+/** Validated request payload for `POST /me/playlists` (D37). */
+export type CreatePlaylistRequest = {
+  /** Non-empty playlist title. */
+  readonly name: string;
+  /** Optional non-empty description. */
+  readonly description?: string;
+  /** Explicit visibility (`false` automatically when `collaborative: true`). */
+  readonly public?: boolean;
+  /** Explicit collaborative flag. */
+  readonly collaborative?: boolean;
+};
+
+/** Raw CLI inputs for `playlist update` prior to validation (D4, D34, D37). */
+export type UpdatePlaylistInput = {
+  /** Raw target playlist reference (URI, legacy URI, share URL, or 22-char ID). */
+  readonly target?: string;
+  /** Optional new playlist title. */
+  readonly name?: string;
+  /** Optional new description (`""` clears the description). */
+  readonly description?: string;
+  /** Whether `--public` was passed. */
+  readonly public?: boolean;
+  /** Whether `--private` was passed. */
+  readonly private?: boolean;
+  /** Whether `--collaborative` was passed. */
+  readonly collaborative?: boolean;
+  /** Whether `--no-collaborative` was passed. */
+  readonly noCollaborative?: boolean;
+};
+
+/** Validated request payload for `PUT /playlists/{id}` (D34, D37). */
+export type UpdatePlaylistRequest = {
+  /** Target Spotify playlist ID. */
+  readonly id: string;
+  /** Optional new playlist title. */
+  readonly name?: string;
+  /** Optional new description (`""` clears). */
+  readonly description?: string;
+  /** Optional updated public visibility. */
+  readonly public?: boolean;
+  /** Optional updated collaborative flag. */
+  readonly collaborative?: boolean;
+};
+
+/** Structured CLI output for `playlist update` (D1, D37, I1). */
+export type PlaylistUpdateResult = UpdatePlaylistRequest;

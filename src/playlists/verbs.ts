@@ -2,6 +2,8 @@ import { z } from "zod";
 import { parseEntityReference, type ResolvedMatch } from "../shared/entity.ts";
 import { err, ok, type Result } from "../shared/types.ts";
 import type {
+  CreatePlaylistInput,
+  CreatePlaylistRequest,
   Playlist,
   PlaylistError,
   PlaylistItem,
@@ -13,6 +15,8 @@ import type {
   PlaylistSummary,
   PlaylistTarget,
   PlaylistTargetMode,
+  UpdatePlaylistInput,
+  UpdatePlaylistRequest,
 } from "./nouns.ts";
 
 const STRICT_INT_RE = /^-?\d+$/;
@@ -325,5 +329,105 @@ export function parsePlaylistItems(
     limit: parsed.data.limit,
     offset: parsed.data.offset,
     ...(searched !== undefined && searched.length > 0 ? { searched } : {}),
+  });
+}
+
+const CREATE_USAGE =
+  "Usage: spotify playlist create <name> [--description <text>] [--public|--private] [--collaborative]";
+const UPDATE_USAGE =
+  "Usage: spotify playlist update <id|uri|url> [--name <text>] [--description <text>] [--public|--private] [--collaborative|--no-collaborative]";
+
+/**
+ * Validate `playlist create` inputs strictly client-side (D13, D37, I7).
+ *
+ * @param input - Raw playlist create CLI inputs.
+ * @returns Validated {@link CreatePlaylistRequest} or `INVALID_ARGUMENT` {@link PlaylistError}.
+ */
+export function validateCreatePlaylist(input: CreatePlaylistInput): Result<CreatePlaylistRequest, PlaylistError> {
+  const name = input.name?.trim();
+  if (!name) {
+    return err(invalidArgument(CREATE_USAGE));
+  }
+  const wantsPublic = input.public === true;
+  const wantsPrivate = input.private === true;
+  const wantsCollaborative = input.collaborative === true;
+
+  if (wantsPublic && wantsPrivate) {
+    return err(invalidArgument("Cannot specify both --public and --private"));
+  }
+  if (wantsPublic && wantsCollaborative) {
+    return err(
+      invalidArgument(
+        "Cannot specify both --public and --collaborative (Spotify requires collaborative playlists to be private)",
+      ),
+    );
+  }
+
+  const description = input.description !== undefined && input.description !== "" ? input.description : undefined;
+  const publicFlag = wantsPublic ? true : wantsPrivate || wantsCollaborative ? false : undefined;
+
+  return ok({
+    name,
+    ...(description !== undefined ? { description } : {}),
+    ...(publicFlag !== undefined ? { public: publicFlag } : {}),
+    ...(wantsCollaborative ? { collaborative: true } : {}),
+  });
+}
+
+/**
+ * Validate `playlist update` target and metadata flags strictly client-side (D4, D13, D34, D37, I3, I7).
+ *
+ * @param input - Raw playlist update CLI inputs.
+ * @returns Validated {@link UpdatePlaylistRequest} or `INVALID_ARGUMENT` {@link PlaylistError}.
+ */
+export function validateUpdatePlaylist(input: UpdatePlaylistInput): Result<UpdatePlaylistRequest, PlaylistError> {
+  const targetResult = validatePlaylistTarget(input.target, "write", UPDATE_USAGE);
+  if (!targetResult.ok) return targetResult;
+  if (targetResult.value.kind !== "id") {
+    return err(invalidArgument(UPDATE_USAGE));
+  }
+
+  const wantsPublic = input.public === true;
+  const wantsPrivate = input.private === true;
+  const wantsCollaborative = input.collaborative === true;
+  const wantsNoCollaborative = input.noCollaborative === true;
+
+  if (wantsPublic && wantsPrivate) {
+    return err(invalidArgument("Cannot specify both --public and --private"));
+  }
+  if (wantsCollaborative && wantsNoCollaborative) {
+    return err(invalidArgument("Cannot specify both --collaborative and --no-collaborative"));
+  }
+  if (wantsPublic && wantsCollaborative) {
+    return err(
+      invalidArgument(
+        "Cannot specify both --public and --collaborative (Spotify requires collaborative playlists to be private)",
+      ),
+    );
+  }
+
+  if (input.name !== undefined && input.name.trim() === "") {
+    return err(invalidArgument("Playlist --name cannot be empty"));
+  }
+
+  const name = input.name !== undefined ? input.name.trim() : undefined;
+  const description = input.description;
+  const publicFlag = wantsPublic ? true : wantsPrivate ? false : undefined;
+  const collaborativeFlag = wantsCollaborative ? true : wantsNoCollaborative ? false : undefined;
+
+  if (name === undefined && description === undefined && publicFlag === undefined && collaborativeFlag === undefined) {
+    return err(
+      invalidArgument(
+        "At least one field must be provided: --name, --description, --public/--private, or --collaborative/--no-collaborative",
+      ),
+    );
+  }
+
+  return ok({
+    id: targetResult.value.id,
+    ...(name !== undefined ? { name } : {}),
+    ...(description !== undefined ? { description } : {}),
+    ...(publicFlag !== undefined ? { public: publicFlag } : {}),
+    ...(collaborativeFlag !== undefined ? { collaborative: collaborativeFlag } : {}),
   });
 }
