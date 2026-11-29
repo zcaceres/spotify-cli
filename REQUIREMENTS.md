@@ -10,6 +10,7 @@ What each journey's users can do and see is in its acceptance criteria, which ci
 
 - **Auth:** Human Listener or Agent / Script authenticates via PKCE, checks Auth Status, runs resilient authenticated requests with refresh, and logs out ([acceptance criteria](docs/journeys/auth/acceptance-criteria.md)).
 - **Playback:** Human Listener or Agent / Script inspects active playback, devices, queue, and history, controls transport and device transfer, starts playback via URIs/URLs/IDs/search, and queues tracks or episodes ([acceptance criteria](docs/journeys/playback/acceptance-criteria.md)).
+- **Playlists:** Human Listener or Agent / Script inspects playlists and items (tracks, episodes, local, unavailable), creates and updates playlists, and adds, removes, or replaces items with 100-URI chunking, `--uris-file`/stdin, and enrichment ([acceptance criteria](docs/journeys/playlists/acceptance-criteria.md)).
 
 ## Sources
 
@@ -41,7 +42,7 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **Album:** a music album containing tracks, identified by a Spotify ID/URI (D2).
 - **Artist:** a music artist/creator in Spotify's catalog, identified by a Spotify ID/URI (D2).
 - **Playlist:** a user- or Spotify-curated ordered collection of playlist items, identified by a Spotify ID/URI and versioned by a `snapshot_id` (D2, D6).
-- **Playlist Item:** an ordered slot in a playlist referencing a Track, Episode, or unavailable (`null`) entry (D2, D6, U5).
+- **Playlist Item:** an ordered 1-based slot in a playlist referencing a Track, Episode, local track, or unavailable (`null`) entry (D2, D6, D32, D33).
 - **Show / Episode / Audiobook:** non-music audio catalog entities exposed by the Spotify Web API (D2, U6).
 - **Device:** a Spotify Connect playback target (desktop, mobile, speaker, web player) (D2, D6).
 - **Playback State:** the active playback session — device, playing/paused status, progress, shuffle, repeat, Playback Context, and currently playing Playable Item (D2, D3, D6, D28, D31).
@@ -115,7 +116,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 - Playback commands cover active state (`player state`), currently playing (`now`), transport (`play`, `pause`, `next`, `prev`, `seek`, `volume`, `shuffle`, `repeat`), `queue` / `queue add`, `devices`, `transfer`, and `recent` under both `player <subcommand>` and top-level shortcuts, handling idle (`204`), paused, tracks, episodes, and ads without crashing, enforcing strict client-side numeric/flag validation, and surfacing `NO_ACTIVE_DEVICE` / `PREMIUM_REQUIRED` cleanly (D2, D3, D6, D24–D30, I2, I7).
 - Catalog and library commands provide maximum Spotify Web API parity across tracks, albums, artists, shows, episodes, and audiobooks, including `search`, `track find`, `artist` lookup, library save/remove/saved, and artist follow/unfollow/following (D2, D3, D6, U6).
 - Deprecated commands (`track features`, `track recommendations`) remain available for extended-quota apps and translate `403`/`404` into `ErrorCode.DEPRECATED` (D3).
-- Playlist commands (`playlist` get/list/items/add/remove/replace/create/update) align with Spotify's Feb 2026 `/items` contract, drop redundant `playlist rename`, and handle `null`/unavailable slots and episodes safely (D2, D3, D4, D6, U5, U6, I2).
+- Playlist commands (`playlist` get/list/items/add/remove/replace/create/update) align with Spotify's Feb 2026 `/items` contract, drop redundant `playlist rename`, pass `additional_types=track,episode`, count raw 1-based slots for `null`/unavailable entries, support track + episode mutations, enforce safe target playlist resolution, validate pagination/create/update/batch inputs strictly, and chunk mutations at 100 URIs (D2, D3, D4, D6, D32–D38, I2, I5, I7).
 
 ### Caching & HTTP Resilience
 - The local Metadata Cache at `~/.spotify-cli/cache.json` stores up to 500 LRU Item Summaries keyed by `<type>:<id>` with a 24-hour TTL, flushed at most once per command, bypassed via `--no-cache`, and purged via `cache clear` (D8, I4).
@@ -285,12 +286,39 @@ for an undecided rule and will change with it.
 
 - **Decided (2026-11-29):** Add playback domain vocabulary to Terminology — Nouns: **Currently Playing** (`CurrentlyPlaying`, snapshot for `now` omitting `device`, `shuffle_state`, and `repeat_state`), **Playable Item** (`PlayableItem`, the `Track | Episode` union returned by playback endpoints, distinct from `Playlist Item`), and **Playback Context** (`PlaybackContext`, active container `{ type, uri }` on `Playback State`, `Currently Playing`, and `Play History`); Verb: **classify playback error** (`classifyPlaybackError`, kept separate from HTTP-level `classify response` in D23 so playback error reasons stay inside `src/playback/`) (D2, D23, D25, D26, D28, D29).
 
+### D32. Raw 1-based playlist slot indexing and unavailable/local slots
+
+- **Decided (2026-11-29):** `playlist items` and `playlist remove --index` count raw 1-based Spotify slots so displayed item numbers always match `--index`. Unavailable (`item: null`) slots are modeled explicitly (`status: "unavailable"`, rendered as `(unavailable)` in `--text`) and local tracks (`is_local: true`) are rendered cleanly without crashing. Selecting an unavailable or local slot via `--index` (which has no removable Spotify URI) fails with `ExitCode.ARGS` (1) and `ErrorCode.INVALID_ARGUMENT` (D2, D5, I2). Resolves U5.
+
+### D33. Playlist episode parity and `additional_types`
+
+- **Decided (2026-11-29):** `GET /playlists/{id}` and `GET /playlists/{id}/items` always pass `additional_types=track,episode` so podcast episodes are returned as typed `Episode` items rather than `null`. `playlist add`, `playlist remove`, and `playlist replace` accept both `track` and `episode` URIs/share URLs, default bare 22-character IDs and search queries to `track` with optional `--type track|episode`, and reject incompatible types (`album`, `playlist`, `artist`, `show`, `audiobook`) client-side with `ExitCode.ARGS` (1) and `ErrorCode.INVALID_ARGUMENT` (D2, D7, D10, D26, I2, I3).
+
+### D34. Safe target playlist resolution (reads vs. mutations)
+
+- **Decided (2026-11-29):** Playlist read commands (`playlist <target>`, `playlist items <target>`) accept playlist URIs (including legacy `spotify:user:<user>:playlist:<id>`), `open.spotify.com` share URLs, 22-character bare IDs, and search-then-act queries (`type=playlist`, reporting `searched` when resolved and failing with `NOT_FOUND` on 0 matches). Playlist mutating commands (`playlist add`, `playlist remove`, `playlist replace`, `playlist update`) require an explicit playlist URI, legacy playlist URI, share URL, or 22-character bare ID and reject raw search queries or non-playlist URIs client-side with `ExitCode.ARGS` (1) and `ErrorCode.INVALID_ARGUMENT` to prevent accidental mutation of the wrong playlist (D7, D10, I3).
+
+### D35. `playlist replace` 100-URI chunking and `--clear`
+
+- **Decided (2026-11-29):** `playlist replace` replaces `>100` items by sending `PUT /playlists/{id}/items` with the first 100 URIs followed by sequential `POST /playlists/{id}/items` chunks of up to 100 URIs, preserving exact item order and returning the final `snapshot_id`. `playlist replace <id> --clear` (mutually exclusive with item inputs) empties a playlist via `PUT /playlists/{id}/items` with `{ uris: [] }` (D3, D9, D12, I5).
+
+### D36. Playlist item mutation chunking and `remove` match/index rules
+
+- **Decided (2026-11-29):** `playlist add` with `--position <n>` rejects negative or non-integer positions client-side and advances `position += chunk.length` for each subsequent 100-URI chunk so insertion order is preserved. `playlist remove` matches `--match` case-insensitively across track name, artist names, episode name, and show name (skipping unavailable slots), fails with `NOT_FOUND` (`ExitCode.API`, 3) when a `--match` filter matches 0 items, validates `--index` strictly as positive 1-based integers within playlist length (`ExitCode.ARGS`, 1), and sends deduplicated URIs in 100-URI `DELETE /playlists/{id}/items` chunks (`{ items: [{ uri }] }`) returning the final `snapshot_id` (D7, D9, D12, D32, D33, I5).
+
+### D37. `playlist create` and `playlist update` flag rules
+
+- **Decided (2026-11-29):** `playlist create <name>` supports `--description <text>`, `--public|--private` (mutually exclusive), and `--collaborative`. `playlist update <id>` requires at least one of `--name`, `--description`, `--public|--private`, or `--collaborative|--no-collaborative` (mutually exclusive pairs). Both reject combining `--public` and `--collaborative` client-side with `ExitCode.ARGS` (1) and `ErrorCode.INVALID_ARGUMENT` because Spotify requires collaborative playlists to be private; `playlist rename` is dropped (D4, D13, I7).
+
+### D38. Strict client-side playlist pagination and batch-input validation
+
+- **Decided (2026-11-29):** Validate playlist query and batch inputs strictly client-side with `ExitCode.ARGS` (1) and `ErrorCode.INVALID_ARGUMENT` before calling Spotify: strict base-10 integer parsing on `--limit`, `--offset`, `--position`, and `--index`; `playlist list --limit 1..50`; `playlist items --limit 1..100`; `--offset >= 0`; unreadable or missing `--uris-file` fails with `ExitCode.ARGS` (1) and `INVALID_ARGUMENT`; and an empty effective item list (after trimming whitespace and skipping blank lines and `#` comments) fails with `ExitCode.ARGS` (1) and `INVALID_ARGUMENT` (D10, D13, I7).
+
 ## Undecided Questions
 
 | # | Question | Meanwhile |
 |---|---|---|
-| U5 | **Playlists:** When `playlist items` or `playlist remove --index` encounters `null`/unavailable slots, should 1-based `--index` count raw Spotify slots or only playable items? | Count raw playlist slots so `--index` aligns with `playlist items`; decide in `/dd-journey playlists`. |
-| U6 | **Catalog & Playlists:** Should `playlist add`/`remove`/`replace` accept `episode` URIs alongside `track` URIs, and what exact subcommands should `show`/`episode`/`audiobook` expose? (Playback/`queue add` episode parity is decided by D26.) | Allow both track and episode URIs in playlists; mirror `track`/`album` subcommands for `show`/`episode`/`audiobook`; decide in `/dd-journey playlists` & `/dd-journey catalog-library`. |
+| U6 | **Catalog & Library:** What exact subcommands should `show`, `episode`, and `audiobook` expose? (Playback episode parity is decided by D26; Playlist episode parity is decided by D33.) | Mirror `track`/`album` subcommands for `show`/`episode`/`audiobook`; decide in `/dd-journey catalog-library`. |
 
 ### Resolved questions
 
@@ -302,3 +330,4 @@ Pointers only, so an old reference to a U# still leads somewhere. The decision s
 | U2 | [D16](#d16-http-429-only-retry-policy-with-60s-retry-after-cap) |
 | U3 | [D16](#d16-http-429-only-retry-policy-with-60s-retry-after-cap) |
 | U4 | [D25](#d25-play-input-resolution---type-default-and-context-auto-routing) |
+| U5 | [D32](#d32-raw-1-based-playlist-slot-indexing-and-unavailablelocal-slots) |

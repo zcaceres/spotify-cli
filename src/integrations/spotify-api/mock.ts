@@ -21,6 +21,8 @@ import type {
   TransferPlayback,
 } from "../../playback/ports.ts";
 import { classifyPlaybackError } from "../../playback/verbs.ts";
+import { PLAYLIST_ADDITIONAL_TYPES, type PlaylistError, type PlaylistPagination } from "../../playlists/nouns.ts";
+import type { GetPlaylist, ListPlaylistItems, ListUserPlaylists, SearchTopPlaylist } from "../../playlists/ports.ts";
 import type { ItemSummary } from "../../shared/entity.ts";
 import { err, ok, type Result } from "../../shared/types.ts";
 
@@ -46,6 +48,12 @@ export type QueueFixtureMode = "default" | "episode" | "empty";
 
 /** Scriptable play history fixture state for {@link SpotifyApiMock}. */
 export type RecentFixtureMode = "default" | "empty";
+
+/** Scriptable single-playlist & playlist-items fixture state for {@link SpotifyApiMock}. */
+export type PlaylistFixtureMode = "default" | "mixed" | "empty" | "malformed";
+
+/** Scriptable user-playlists list fixture state for {@link SpotifyApiMock}. */
+export type PlaylistsListFixtureMode = "default" | "empty" | "malformed";
 
 const FIXTURE_TRACK_1 = {
   type: "track",
@@ -171,6 +179,14 @@ export type SpotifyApiMock = {
   readonly searchTopItem: SearchTopItem;
   /** Execute mocked metadata lookup for best-effort enrichment. */
   readonly lookupItemSummary: LookupItemSummary;
+  /** Execute mocked `GET /playlists/{id}?additional_types=track,episode`. */
+  readonly getPlaylist: GetPlaylist;
+  /** Execute mocked `GET /me/playlists`. */
+  readonly listUserPlaylists: ListUserPlaylists;
+  /** Execute mocked `GET /playlists/{id}/items?additional_types=track,episode`. */
+  readonly listPlaylistItems: ListPlaylistItems;
+  /** Execute mocked `GET /search?type=playlist`. */
+  readonly searchTopPlaylist: SearchTopPlaylist;
   /** Queue an HTTP status code (with optional `Retry-After` header value) for the next request. */
   readonly queueStatus: (status: number, retryAfter?: string) => void;
   /** Queue a Spotify playback error with status, optional reason, and optional message. */
@@ -191,6 +207,10 @@ export type SpotifyApiMock = {
   readonly setQueueMode: (mode: QueueFixtureMode) => void;
   /** Switch the mocked play history fixture mode. */
   readonly setRecentMode: (mode: RecentFixtureMode) => void;
+  /** Switch the mocked single-playlist and playlist-items fixture mode. */
+  readonly setPlaylistMode: (mode: PlaylistFixtureMode) => void;
+  /** Switch the mocked user-playlists list fixture mode. */
+  readonly setPlaylistsListMode: (mode: PlaylistsListFixtureMode) => void;
   /** Return the last `METHOD <path>` recorded by playback endpoints. */
   readonly lastQuery: () => string;
   /** Total number of requests sent to the mock so far. */
@@ -241,6 +261,8 @@ export function createSpotifyApiMock(): SpotifyApiMock {
   let devicesMode: DevicesFixtureMode = "default";
   let queueMode: QueueFixtureMode = "default";
   let recentMode: RecentFixtureMode = "default";
+  let playlistMode: PlaylistFixtureMode = "default";
+  let playlistsListMode: PlaylistsListFixtureMode = "default";
   let recordedLastQuery = "none";
   let nextSearchEmpty = false;
   let nextLookupFail = false;
@@ -474,6 +496,143 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     return ok(candidate.id === id ? candidate : undefined);
   };
 
+  const nextPlaylistHttpError = (path: string): PlaylistError | undefined => {
+    const next = queue.shift();
+    if (next === undefined) return undefined;
+    if (next.kind === "status" && next.status >= 400) {
+      const code = next.status === 404 ? "NOT_FOUND" : next.status === 403 ? "FORBIDDEN" : "API_ERROR";
+      return { exitCode: 3, code, message: `Spotify API error (${next.status}) on ${path}` };
+    }
+    if (next.kind === "timeout") {
+      return { exitCode: 4, code: "NETWORK_ERROR", message: `Spotify API timeout on ${path}` };
+    }
+    if (next.kind === "network") {
+      return { exitCode: 4, code: "NETWORK_ERROR", message: `Spotify API network error on ${path}` };
+    }
+    return undefined;
+  };
+
+  const buildPaginationParams = (pagination: PlaylistPagination, initial?: Record<string, string>): string => {
+    const params = new URLSearchParams(initial);
+    if (pagination.limit !== undefined) params.set("limit", String(pagination.limit));
+    if (pagination.offset !== undefined) params.set("offset", String(pagination.offset));
+    const qs = params.toString();
+    return qs.length > 0 ? `?${qs}` : "";
+  };
+
+  const getPlaylist: GetPlaylist = async (id) => {
+    calls += 1;
+    const basePath = `/playlists/${id}`;
+    recordedLastQuery = `GET ${basePath}?additional_types=${PLAYLIST_ADDITIONAL_TYPES}`;
+    const queuedErr = nextPlaylistHttpError(basePath);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (playlistMode === "malformed") return ok({ broken: true });
+    return ok({
+      id,
+      uri: `spotify:playlist:${id}`,
+      name: "Today's Top Hits",
+      description: "Top hits right now",
+      owner: { id: "spotify", display_name: "Spotify" },
+      public: true,
+      collaborative: false,
+      followers: { total: 1200000 },
+      items: { total: playlistMode === "empty" ? 0 : playlistMode === "mixed" ? 4 : 2 },
+      snapshot_id: "snap_pl_1",
+    });
+  };
+
+  const listUserPlaylists: ListUserPlaylists = async (pagination) => {
+    calls += 1;
+    const qs = buildPaginationParams(pagination);
+    recordedLastQuery = `GET /me/playlists${qs}`;
+    const queuedErr = nextPlaylistHttpError("/me/playlists");
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (playlistsListMode === "malformed") return ok({ broken: true });
+    const limit = pagination.limit ?? 20;
+    const offset = pagination.offset ?? 0;
+    if (playlistsListMode === "empty") {
+      return ok({ items: [], total: 0, limit, offset });
+    }
+    const all = [
+      {
+        id: "37i9dQZF1DXcBWIGoYBM5M",
+        uri: "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M",
+        name: "Today's Top Hits",
+        description: "Top hits right now",
+        owner: { id: "spotify", display_name: "Spotify" },
+        public: true,
+        collaborative: false,
+        items: { total: 2 },
+        snapshot_id: "snap_pl_1",
+      },
+      {
+        id: "2xK9mN4pQ8rS1tV5wX7yZ0",
+        uri: "spotify:playlist:2xK9mN4pQ8rS1tV5wX7yZ0",
+        name: "Weekend Mix",
+        description: "",
+        owner: { id: "alice", display_name: "Alice" },
+        public: false,
+        collaborative: true,
+        items: { total: 12 },
+        snapshot_id: "snap_pl_2",
+      },
+    ];
+    return ok({ items: all.slice(offset, offset + limit), total: all.length, limit, offset });
+  };
+
+  const listPlaylistItems: ListPlaylistItems = async (id, pagination) => {
+    calls += 1;
+    const basePath = `/playlists/${id}/items`;
+    const extraParts = [`additional_types=${PLAYLIST_ADDITIONAL_TYPES}`];
+    if (pagination.limit !== undefined) extraParts.push(`limit=${pagination.limit}`);
+    if (pagination.offset !== undefined) extraParts.push(`offset=${pagination.offset}`);
+    recordedLastQuery = `GET ${basePath}?${extraParts.join("&")}`;
+    const queuedErr = nextPlaylistHttpError(`/playlists/${id}`);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (playlistMode === "malformed") return ok({ broken: true });
+    const limit = pagination.limit ?? 100;
+    const offset = pagination.offset ?? 0;
+    if (playlistMode === "empty") {
+      return ok({ items: [], total: 0, limit, offset });
+    }
+    const all =
+      playlistMode === "mixed"
+        ? [
+            { added_at: "2026-03-14T18:03:21Z", added_by: { id: "alice" }, is_local: false, item: FIXTURE_TRACK_1 },
+            { added_at: "2026-03-15T10:00:00Z", added_by: { id: "alice" }, is_local: false, item: FIXTURE_EPISODE_1 },
+            { added_at: "2026-03-10T09:00:00Z", added_by: { id: "alice" }, is_local: false, item: null },
+            {
+              added_at: "2026-03-11T12:00:00Z",
+              added_by: { id: "alice" },
+              is_local: true,
+              item: {
+                type: "track",
+                id: null,
+                uri: "spotify:local:Local+Band:Demos:Demo+Recording:180",
+                name: "Demo Recording",
+                artists: [{ name: "Local Band" }],
+                album: { name: "Demos" },
+                duration_ms: 180000,
+              },
+            },
+          ]
+        : [
+            { added_at: "2026-03-14T18:03:21Z", added_by: { id: "alice" }, is_local: false, item: FIXTURE_TRACK_1 },
+            { added_at: "2026-03-14T18:05:00Z", added_by: { id: "alice" }, is_local: false, item: FIXTURE_TRACK_2 },
+          ];
+    return ok({ items: all.slice(offset, offset + limit), total: all.length, limit, offset });
+  };
+
+  const searchTopPlaylist: SearchTopPlaylist = async (_query) => {
+    calls += 1;
+    if (nextSearchEmpty) {
+      nextSearchEmpty = false;
+      return ok(undefined);
+    }
+    const playlist = FIXTURE_CATALOG.playlist;
+    return ok(playlist.type === "playlist" ? playlist : undefined);
+  };
+
   return {
     request,
     getPlaybackState,
@@ -493,6 +652,10 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     addToQueue,
     searchTopItem,
     lookupItemSummary,
+    getPlaylist,
+    listUserPlaylists,
+    listPlaylistItems,
+    searchTopPlaylist,
     queueStatus: (status, retryAfter) => {
       queue.push(retryAfter === undefined ? { kind: "status", status } : { kind: "status", status, retryAfter });
     },
@@ -526,6 +689,12 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     },
     setRecentMode: (mode) => {
       recentMode = mode;
+    },
+    setPlaylistMode: (mode) => {
+      playlistMode = mode;
+    },
+    setPlaylistsListMode: (mode) => {
+      playlistsListMode = mode;
     },
     lastQuery: () => recordedLastQuery,
     callCount: () => calls,

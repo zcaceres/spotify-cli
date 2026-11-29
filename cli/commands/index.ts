@@ -20,6 +20,7 @@ import {
   transferCmd,
   volumeCmd,
 } from "./playback.ts";
+import { playlistCmd, playlistItemsCmd, playlistListCmd } from "./playlists.ts";
 import { spotify } from "./spotify.ts";
 import { store } from "./store.ts";
 import { terminal } from "./terminal.ts";
@@ -42,6 +43,9 @@ export const commands: Readonly<Record<string, Command>> = {
   pause: pauseCmd,
   play: playCmd,
   "player-state": playerStateCmd,
+  playlist: playlistCmd,
+  "playlist-items": playlistItemsCmd,
+  "playlist-list": playlistListCmd,
   prev: prevCmd,
   queue: queueCmd,
   "queue-add": queueAddCmd,

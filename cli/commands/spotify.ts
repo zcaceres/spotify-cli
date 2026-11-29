@@ -1,6 +1,8 @@
 import type {
   DevicesFixtureMode,
   PlaybackFixtureMode,
+  PlaylistFixtureMode,
+  PlaylistsListFixtureMode,
   QueueFixtureMode,
   RecentFixtureMode,
 } from "../../src/integrations/spotify-api/mock.ts";
@@ -11,6 +13,8 @@ const PLAYBACK_MODES: readonly PlaybackFixtureMode[] = ["track", "paused", "epis
 const DEVICES_MODES: readonly DevicesFixtureMode[] = ["default", "empty"];
 const QUEUE_MODES: readonly QueueFixtureMode[] = ["default", "episode", "empty"];
 const RECENT_MODES: readonly RecentFixtureMode[] = ["default", "empty"];
+const PLAYLIST_MODES: readonly PlaylistFixtureMode[] = ["default", "mixed", "empty", "malformed"];
+const PLAYLISTS_LIST_MODES: readonly PlaylistsListFixtureMode[] = ["default", "empty", "malformed"];
 
 function isOneOf<T extends string>(value: string | undefined, allowed: readonly T[]): value is T {
   return value !== undefined && allowed.some((item) => item === value);
@@ -20,7 +24,7 @@ function isOneOf<T extends string>(value: string | undefined, allowed: readonly 
 export const spotify: Command = {
   kind: "world",
   usage:
-    "spotify next-status <status> [retry-after] | spotify next-reason <status> <reason> [message...] | spotify next-timeout | spotify next-network-error | spotify search-empty | spotify lookup-fail | spotify calls | spotify playback <track|paused|episode|ad|idle|malformed> | spotify devices <default|empty> | spotify queue <default|episode|empty> | spotify recent <default|empty> | spotify last-query",
+    "spotify next-status <status> [retry-after] | spotify next-reason <status> <reason> [message...] | spotify next-timeout | spotify next-network-error | spotify search-empty | spotify lookup-fail | spotify calls | spotify playback <track|paused|episode|ad|idle|malformed> | spotify devices <default|empty> | spotify queue <default|episode|empty> | spotify recent <default|empty> | spotify playlist <default|mixed|empty|malformed> | spotify playlists <default|empty|malformed> | spotify last-query",
   summary: "script Spotify Web API responses, playback fixtures, and inspect queries/call count",
   run: async ([sub, arg1, arg2, ...rest], world) => {
     switch (sub) {
@@ -90,6 +94,20 @@ export const spotify: Command = {
         }
         world.spotifyApi.setRecentMode(arg1);
         return ok([`spotify recent=${arg1}`]);
+      }
+      case "playlist": {
+        if (!isOneOf(arg1, PLAYLIST_MODES)) {
+          return err(`invalid playlist fixture: "${arg1 ?? ""}"`);
+        }
+        world.spotifyApi.setPlaylistMode(arg1);
+        return ok([`spotify playlist=${arg1}`]);
+      }
+      case "playlists": {
+        if (!isOneOf(arg1, PLAYLISTS_LIST_MODES)) {
+          return err(`invalid playlists fixture: "${arg1 ?? ""}"`);
+        }
+        world.spotifyApi.setPlaylistsListMode(arg1);
+        return ok([`spotify playlists=${arg1}`]);
       }
       case "last-query":
         return ok([world.spotifyApi.lastQuery()]);
