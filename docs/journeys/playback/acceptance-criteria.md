@@ -1,9 +1,9 @@
 # Playback: Acceptance Criteria
 
 A **Human Listener** or **Agent / Script** with an active **Auth Session** inspects active **Playback State**,
-available **Devices**, the **Queue**, and **Play History**, starts or resumes playback across tracks, episodes, and
-containers, controls transport and device transfer, and appends tracks or episodes to the queue. Built so far as the
-harness and CLI ([plan](plan.md)).
+**Currently Playing**, available **Devices**, the **Queue**, and **Play History**, starts or resumes playback across
+tracks, episodes, and containers, controls transport and device transfer, and appends tracks or episodes to the queue.
+Built so far as the harness and CLI ([plan](plan.md)).
 
 Rules that hold whichever journey is involved, and the decisions (D#), questions (U#) and invariants (I#) cited here,
 are in [`REQUIREMENTS.md`](../../../REQUIREMENTS.md). These criteria say what Human Listeners and Agents / Scripts can
@@ -14,16 +14,16 @@ invariants it cites. Scenarios that share an id make up one criterion.
 
 ## Steps
 
-1. **Inspect Playback & Context (`player state`, `now`, `devices`, `queue`, `recent`).** The actor inspects active playback (including idle, paused, episode, and ad states), devices, queue, and play history.
+1. **Inspect Playback, Devices, Queue & History (`player state`, `now`, `devices`, `queue`, `recent`).** The actor inspects active playback (including idle, paused, episode, and ad states), devices, queue, and play history.
 2. **Start or Resume Playback (`play`).** The actor resumes playback or starts a track, episode, or container resolved from a URI, share URL, bare ID, or search query.
 3. **Control Transport & Transfer Devices (`pause`, `next`, `prev`, `seek`, `volume`, `shuffle`, `repeat`, `transfer`).** The actor controls playback transport/settings and transfers playback between devices with strict client-side validation.
 4. **Queue Items (`queue add`).** The actor appends a track or episode to the playback queue with consistent enrichment and `searched` reporting.
 5. **Surface Playback Errors.** The actor receives deterministic typed error codes when devices are missing/restricted, Spotify payloads are malformed, or arguments are invalid.
 
-## 1. Inspect Playback & Context (`player state`, `now`, `devices`, `queue`, `recent`)
+## 1. Inspect Playback, Devices, Queue & History (`player state`, `now`, `devices`, `queue`, `recent`)
 
 ```gherkin
-@PB-1 @D1 @D2 @D3 @D24 @D26 @D28 @I1 @I2
+@PB-1 @D1 @D2 @D3 @D24 @D26 @D28 @D31 @I1 @I2
 Scenario: Active track playback (playing or paused) in player state and now
   Given Spotify playback is active with a track (playing or paused)
   When the actor runs player state or now (or player now) in JSON or --text mode
@@ -59,7 +59,7 @@ Scenario: Empty device list renders cleanly
 ```
 
 ```gherkin
-@PB-3 @D1 @D2 @D6 @D24 @I1 @I2
+@PB-3 @D1 @D2 @D6 @D24 @D31 @I1 @I2
 Scenario: Inspect playback queue containing tracks, episodes, or empty queue
   Given Spotify returns a playback queue containing tracks and episodes (or an empty queue with or without currently_playing)
   When the actor runs queue (or player queue) in JSON or --text mode
@@ -161,7 +161,7 @@ Scenario: queue add rejects malformed URIs, incompatible types, and 0-match quer
 ## 5. Surface Playback Errors
 
 ```gherkin
-@PB-12 @D2 @D5 @D9 @D13 @D29 @I2
+@PB-12 @D2 @D5 @D9 @D13 @D29 @D31 @I2
 Scenario: Spotify NO_ACTIVE_DEVICE and PREMIUM_REQUIRED map to dedicated ErrorCodes
   Given Spotify returns HTTP 404 with reason "NO_ACTIVE_DEVICE" or HTTP 403 with reason "PREMIUM_REQUIRED"
   When the actor runs a playback command

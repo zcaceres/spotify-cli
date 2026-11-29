@@ -72,7 +72,7 @@ const TrackSummaryRaw = z.object({
 const EpisodeSummaryRaw = z.object({
   id: z.string(),
   name: z.string(),
-  show: z.object({ name: z.string() }),
+  show: z.object({ name: z.string() }).nullable().optional(),
 });
 
 const AlbumSummaryRaw = z.object({
@@ -114,7 +114,7 @@ function parseItemSummary(type: PlayTargetType, raw: unknown): ItemSummary | und
     case "episode": {
       const p = EpisodeSummaryRaw.safeParse(raw);
       if (!p.success) return undefined;
-      return { type: "episode", id: p.data.id, name: p.data.name, show: p.data.show.name };
+      return { type: "episode", id: p.data.id, name: p.data.name, show: p.data.show?.name ?? "unknown" };
     }
     case "album": {
       const p = AlbumSummaryRaw.safeParse(raw);

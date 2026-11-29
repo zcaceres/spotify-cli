@@ -26,7 +26,7 @@ export type Device = {
 };
 
 /** Normalized music track returned by playback endpoints (D2, D28, I2). */
-export type TrackItem = {
+export type Track = {
   /** Discriminator identifying a track. */
   readonly type: "track";
   /** Spotify track ID. */
@@ -44,7 +44,7 @@ export type TrackItem = {
 };
 
 /** Normalized podcast episode returned by playback endpoints (D2, D26, D28, I2). */
-export type EpisodeItem = {
+export type Episode = {
   /** Discriminator identifying an episode. */
   readonly type: "episode";
   /** Spotify episode ID. */
@@ -59,10 +59,10 @@ export type EpisodeItem = {
   readonly duration_ms: number;
 };
 
-/** Any playable catalog item returned by playback endpoints (D2, D26, I2). */
-export type PlayableItem = TrackItem | EpisodeItem;
+/** Any playable catalog item returned by playback endpoints (D2, D26, D31, I2). */
+export type PlayableItem = Track | Episode;
 
-/** Container context (album, playlist, artist, or show) currently playing. */
+/** Container context (album, playlist, artist, or show) currently playing (D25, D28, D31). */
 export type PlaybackContext = {
   /** Context kind (`album`, `playlist`, `artist`, `show`, etc.). */
   readonly type: string;
@@ -100,7 +100,7 @@ export type PlaybackState =
       readonly context?: PlaybackContext;
     };
 
-/** Currently playing summary from `GET /me/player/currently-playing` (D28). */
+/** Currently playing summary from `GET /me/player/currently-playing` (D28, D31). */
 export type CurrentlyPlaying =
   | { readonly status: "not_playing" }
   | {
@@ -131,7 +131,7 @@ export type PlayHistoryEntry = {
   /** ISO-8601 timestamp when the track finished playing. */
   readonly played_at: string;
   /** Normalized track summary. */
-  readonly track: TrackItem;
+  readonly track: Track;
 };
 
 /** Play history response from `GET /me/player/recently-played`. */

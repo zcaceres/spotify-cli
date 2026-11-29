@@ -7,6 +7,7 @@
  * @module
  */
 
+import { z } from "zod";
 import {
   formatAuthStatus as formatAuthStatusLines,
   formatLogin as formatLoginLines,
@@ -212,33 +213,77 @@ export function formatRepeat(data: unknown): string {
   ).join("\n");
 }
 
+const NormalizedTrackSchema = z.object({
+  type: z.literal("track"),
+  id: z.string(),
+  uri: z.string(),
+  name: z.string(),
+  artists: z.array(z.string()),
+  album: z.string(),
+  duration_ms: z.number(),
+});
+
+const NormalizedEpisodeSchema = z.object({
+  type: z.literal("episode"),
+  id: z.string(),
+  uri: z.string(),
+  name: z.string(),
+  show: z.string(),
+  duration_ms: z.number(),
+});
+
+const NormalizedPlayableItemSchema = z.discriminatedUnion("type", [NormalizedTrackSchema, NormalizedEpisodeSchema]);
+
+const NormalizedQueueSchema = z.object({
+  currently_playing: NormalizedPlayableItemSchema.nullable(),
+  queue: z.array(NormalizedPlayableItemSchema),
+});
+
+const NormalizedPlayHistorySchema = z.object({
+  items: z.array(
+    z.object({
+      played_at: z.string(),
+      track: NormalizedTrackSchema,
+    }),
+  ),
+});
+
+function parseNormalizedQueue(data: unknown): Queue | undefined {
+  const parsed = NormalizedQueueSchema.safeParse(data);
+  return parsed.success ? parsed.data : undefined;
+}
+
+function parseNormalizedPlayHistory(data: unknown): PlayHistory | undefined {
+  const parsed = NormalizedPlayHistorySchema.safeParse(data);
+  return parsed.success ? parsed.data : undefined;
+}
+
+function rawQueueItemLine(item: unknown): string {
+  if (typeof item === "object" && item !== null) {
+    const show = Reflect.get(item, "show");
+    if (typeof show === "object" && show !== null) {
+      const name = str(Reflect.get(item, "name"));
+      const showName = str(Reflect.get(show, "name"));
+      return showName ? `${name} - ${showName}` : name;
+    }
+  }
+  return trackLine(item);
+}
+
 /** Formats `spotify queue` via `src/playback/format.ts` (D1, D2, I1). */
 export function formatQueue(data: unknown): string {
   if (typeof data !== "object" || data === null) return "(empty queue)";
-  const d = data as Rec;
-  if (Array.isArray(d.queue)) {
-    const first = d.queue[0] as Rec | undefined;
-    const cp = d.currently_playing as Rec | null | undefined;
-    const isNormalized =
-      (first === undefined || first.type === "track" || first.type === "episode") &&
-      (cp === null || cp === undefined || cp.type === "track" || cp.type === "episode");
-    if (isNormalized) {
-      return formatQueueLines(
-        {
-          currently_playing: (cp ?? null) as Queue["currently_playing"],
-          queue: d.queue as Queue["queue"],
-        },
-        "text",
-      ).join("\n");
-    }
+  const normalized = parseNormalizedQueue(data);
+  if (normalized !== undefined) {
+    return formatQueueLines(normalized, "text").join("\n");
   }
-  const currently = d.currently_playing;
-  const queue = d.queue as unknown[] | undefined;
+  const currently = Reflect.get(data, "currently_playing");
+  const queue = Reflect.get(data, "queue");
   const lines: string[] = [];
-  if (currently) lines.push(`Now playing: ${trackLine(currently)}`);
-  if (queue && queue.length > 0) {
+  if (currently) lines.push(`Now playing: ${rawQueueItemLine(currently)}`);
+  if (Array.isArray(queue) && queue.length > 0) {
     lines.push("Queue:");
-    lines.push(numberedList(queue, trackLine));
+    lines.push(numberedList(queue, rawQueueItemLine));
   } else {
     lines.push("Queue is empty");
   }
@@ -280,17 +325,14 @@ export function formatTransfer(data: unknown): string {
 /** Formats `spotify recent` via `src/playback/format.ts` (D1, I1). */
 export function formatRecent(data: unknown): string {
   if (typeof data !== "object" || data === null) return "No recent tracks";
-  const d = data as Rec;
-  const items = d.items as unknown[] | undefined;
-  if (!items || items.length === 0) return "No recent tracks";
-  const first = items[0] as Rec | undefined;
-  const firstTrack = first?.track as Rec | undefined;
-  if (first && typeof first.played_at === "string" && firstTrack && firstTrack.type === "track") {
-    return formatPlayHistoryLines(data as PlayHistory, "text").join("\n");
+  const normalized = parseNormalizedPlayHistory(data);
+  if (normalized !== undefined) {
+    return formatPlayHistoryLines(normalized, "text").join("\n");
   }
+  const items = Reflect.get(data, "items");
+  if (!Array.isArray(items) || items.length === 0) return "No recent tracks";
   return numberedList(items, (item) => {
-    const i = item as Rec;
-    const track = i.track ?? i;
+    const track = typeof item === "object" && item !== null ? (Reflect.get(item, "track") ?? item) : item;
     return trackLine(track);
   });
 }

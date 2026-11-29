@@ -44,9 +44,12 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **Playlist Item:** an ordered slot in a playlist referencing a Track, Episode, or unavailable (`null`) entry (D2, D6, U5).
 - **Show / Episode / Audiobook:** non-music audio catalog entities exposed by the Spotify Web API (D2, U6).
 - **Device:** a Spotify Connect playback target (desktop, mobile, speaker, web player) (D2, D6).
-- **Playback State:** the active playback session — device, playing/paused status, progress, shuffle, repeat, context, and currently playing item (D2, D3, D6).
-- **Queue:** the currently playing item and upcoming items queued for playback (D2, D6).
-- **Play History:** recently played items with timestamps and playback contexts (D2, D6).
+- **Playback State:** the active playback session — device, playing/paused status, progress, shuffle, repeat, Playback Context, and currently playing Playable Item (D2, D3, D6, D28, D31).
+- **Currently Playing:** the currently-playing snapshot returned by `now` (`GET /me/player/currently-playing`) — playing/paused/not-playing status, progress, Playback Context, and Playable Item, omitting device, shuffle, and repeat (D2, D28, D31).
+- **Playable Item:** a Track or Episode returned by playback endpoints (`player state`, `now`, `queue`), distinct from Playlist Item (D2, D26, D31).
+- **Playback Context:** the active playback container (`type` and `uri` for an album, playlist, artist, or show) returned on Playback State, Currently Playing, and Play History (D25, D28, D31).
+- **Queue:** the currently playing Playable Item and upcoming Playable Items queued for playback (D2, D6, D31).
+- **Play History:** recently played items with timestamps and Playback Contexts (D2, D6, D31).
 - **User Profile:** the authenticated Spotify user's account profile (D2, D6).
 - **Entity Reference** *(derived)*: a parsed CLI input classified as a Spotify URI, `open.spotify.com` share URL, 22-character base-62 ID, or search query (D7, D10).
 - **Resolved Match** *(derived)*: the top catalog match returned by search-then-act for a query, reported in `searched` alongside the resolved item (D7, D10, D12).
@@ -64,6 +67,7 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **send API request / plan rate limit retry / classify response:** execute an authenticated Spotify Web API request with token refresh, 15s timeout, bounded `429` retry planning, and deterministic HTTP response classification (D9, D11, D13, D16, D21, D23).
 - **play / pause / skip next / skip prev / seek / set volume / set shuffle / set repeat / transfer / get state / get now / list devices / get recent:** control and inspect active Spotify playback and devices (D3, D6).
 - **list queue / add to queue:** inspect upcoming queue items or append an item to the playback queue (D6, D10, D12).
+- **classify playback error:** map a Spotify playback HTTP error response (`NO_ACTIVE_DEVICE`, `PREMIUM_REQUIRED`, `NOT_FOUND`, `FORBIDDEN`, or `API_ERROR`) into a typed `PlaybackError`, distinct from HTTP-level `classify response` (D29, D31).
 - **search / find track:** search the Spotify catalog by query and type, or look up an exact track by title and artist (D2, D6).
 - **get item / list saved / save / remove / follow / unfollow / list following / list top:** inspect catalog entities (track, album, artist, show, episode, audiobook) and manage the user's saved library and followed artists (D2, D3, D6, D10).
 - **get playlist / list playlists / list playlist items / add playlist items / remove playlist items / replace playlist items / create playlist / update playlist:** read, curate, and update playlists (D3, D6, D10).
@@ -276,6 +280,10 @@ for an undecided rule and will change with it.
 ### D30. Strict client-side playback argument and flag validation
 
 - **Decided (2026-11-28):** Validate playback inputs strictly client-side with `ExitCode.ARGS` (1) and `ErrorCode.INVALID_ARGUMENT` before calling Spotify: strict base-10 integer parsing on all numeric args/flags (rejecting floats and trailing characters), `seek >= 0`, `volume 0..100`, `play --offset >= 0` and `--position >= 0` (rejecting `--offset` on bare resume with no target), `recent --limit 1..50` and rejecting simultaneous `--after` and `--before`, and honoring `--play=true|false` on `transfer` while rejecting invalid `--play=` values (D13, I7).
+
+### D31. Playback domain Terminology
+
+- **Decided (2026-11-29):** Add playback domain vocabulary to Terminology — Nouns: **Currently Playing** (`CurrentlyPlaying`, snapshot for `now` omitting `device`, `shuffle_state`, and `repeat_state`), **Playable Item** (`PlayableItem`, the `Track | Episode` union returned by playback endpoints, distinct from `Playlist Item`), and **Playback Context** (`PlaybackContext`, active container `{ type, uri }` on `Playback State`, `Currently Playing`, and `Play History`); Verb: **classify playback error** (`classifyPlaybackError`, kept separate from HTTP-level `classify response` in D23 so playback error reasons stay inside `src/playback/`) (D2, D23, D25, D26, D28, D29).
 
 ## Undecided Questions
 

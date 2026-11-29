@@ -41,7 +41,32 @@ export type ResolvedMatch = {
 const CANONICAL_URI_RE = /^spotify:([a-z]+):([A-Za-z0-9]+)$/;
 const LEGACY_PLAYLIST_URI_RE = /^spotify:user:[^:]+:playlist:([A-Za-z0-9]+)$/;
 const BARE_ID_RE = /^[A-Za-z0-9]{22}$/;
-const SHARE_URL_RE = /^https?:\/\/open\.spotify\.com\/(?:intl-[a-z]{2,3}\/)?([a-z]+)\/([A-Za-z0-9]+)\/?(?:\?.*)?$/;
+const SHARE_URL_PATH_RE = /^\/(?:intl-[a-z]{2,3}\/)?([a-z]+)\/([A-Za-z0-9]+)\/?$/;
+
+function parseShareUrl(trimmed: string): EntityReference | undefined {
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return undefined;
+  }
+  if (
+    (url.protocol !== "https:" && url.protocol !== "http:") ||
+    url.hostname !== "open.spotify.com" ||
+    url.port !== "" ||
+    url.username !== "" ||
+    url.password !== ""
+  ) {
+    return undefined;
+  }
+  const pathMatch = SHARE_URL_PATH_RE.exec(url.pathname);
+  if (pathMatch?.[1] && pathMatch[2] && isEntityType(pathMatch[1])) {
+    const type = pathMatch[1];
+    const id = pathMatch[2];
+    return { kind: "uri", type, id, uri: `spotify:${type}:${id}` };
+  }
+  return undefined;
+}
 
 /**
  * Parse a raw CLI entity input into a typed {@link EntityReference} at the edge (D5, D7, I3).
@@ -77,11 +102,9 @@ export function parseEntityReference(raw: string): Result<EntityReference, strin
   }
 
   if (/^https?:\/\/open\.spotify\.com\b/i.test(trimmed)) {
-    const urlMatch = SHARE_URL_RE.exec(trimmed);
-    if (urlMatch?.[1] && urlMatch[2] && isEntityType(urlMatch[1])) {
-      const type = urlMatch[1];
-      const id = urlMatch[2];
-      return ok({ kind: "uri", type, id, uri: `spotify:${type}:${id}` });
+    const parsedUrl = parseShareUrl(trimmed);
+    if (parsedUrl !== undefined) {
+      return ok(parsedUrl);
     }
     return err(`Malformed Spotify URL: ${trimmed}`);
   }

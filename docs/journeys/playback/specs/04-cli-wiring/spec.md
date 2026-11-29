@@ -107,7 +107,7 @@ All 12 Playback criteria (`PB-1`–`PB-12`) are already covered by `scenarios/pl
     `prev`, `seek`, `volume`, `shuffle`, `repeat`, `queue`, `queue add` (track & episode + enrichment + incompatible
     type rejection), `devices`, `transfer` (`--play=true|false`), `recent`, and `NO_ACTIVE_DEVICE`/`PREMIUM_REQUIRED`.
   - `src/cli.test.ts`: 3-word command resolution (`player queue add`) and canonical `player <subcommand>` aliases.
-  - `src/parse.test.ts` & `src/identify.test.ts`: strict integer parsing (`"3.14"`, `"2abc"` rejected) and share URL /
+  - `src/test/parse.test.ts` & `src/identify.test.ts`: strict integer parsing (`"3.14"`, `"2abc"` rejected) and share URL /
     legacy playlist URI parsing.
   - `src/formatters.test.ts` & `src/test/client.test.ts`: full playback `--text` parity and `NO_ACTIVE_DEVICE` /
     `PREMIUM_REQUIRED` client error mapping.

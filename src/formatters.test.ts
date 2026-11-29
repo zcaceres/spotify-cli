@@ -160,6 +160,89 @@ describe("formatQueue", () => {
   test("handles null data", () => {
     expect(formatQueue(null)).toBe("(empty queue)");
   });
+
+  test("formats normalized queue with tracks and episodes", () => {
+    const result = formatQueue({
+      currently_playing: {
+        type: "track",
+        id: "t1",
+        uri: "spotify:track:t1",
+        name: "Thunderstruck",
+        artists: ["AC/DC"],
+        album: "The Razors Edge",
+        duration_ms: 292333,
+      },
+      queue: [
+        {
+          type: "episode",
+          id: "e1",
+          uri: "spotify:episode:e1",
+          name: "How Sound Works",
+          show: "Science Show",
+          duration_ms: 1800000,
+        },
+      ],
+    });
+    expect(result).toBe(
+      [
+        "Now playing: Thunderstruck - AC/DC (The Razors Edge)",
+        "Queue:",
+        "1. [episode] How Sound Works - Science Show",
+      ].join("\n"),
+    );
+  });
+
+  test("formats raw Spotify TrackObject and EpisodeObject payloads without [object Object]", () => {
+    const rawTracks = formatQueue({
+      currently_playing: fixtures.track,
+      queue: [fixtures.track],
+    });
+    expect(rawTracks).not.toContain("[object Object]");
+    expect(rawTracks).toBe("Now playing: Thunderstruck - AC/DC\nQueue:\n1. Thunderstruck - AC/DC");
+
+    const rawEpisodes = formatQueue({
+      currently_playing: {
+        type: "episode",
+        id: "e1",
+        uri: "spotify:episode:e1",
+        name: "Ep 1",
+        show: { name: "Science Show" },
+        duration_ms: 120000,
+      },
+      queue: [
+        {
+          type: "episode",
+          id: "e2",
+          uri: "spotify:episode:e2",
+          name: "Ep 2",
+          show: { name: "Science Show" },
+          duration_ms: 180000,
+        },
+      ],
+    });
+    expect(rawEpisodes).not.toContain("[object Object]");
+    expect(rawEpisodes).toBe("Now playing: Ep 1 - Science Show\nQueue:\n1. Ep 2 - Science Show");
+  });
+
+  test("falls back cleanly when a later queue item is raw Spotify TrackObject", () => {
+    const result = formatQueue({
+      currently_playing: null,
+      queue: [
+        {
+          type: "track",
+          id: "t1",
+          uri: "spotify:track:t1",
+          name: "Song A",
+          artists: ["Artist A"],
+          album: "Album A",
+          duration_ms: 1000,
+        },
+        fixtures.track,
+      ],
+    });
+    expect(result).not.toContain("[object Object]");
+    expect(result).toBe("Queue:\n1. Song A - Artist A\n2. Thunderstruck - AC/DC");
+  });
 });
 
 describe("formatPlaybackState", () => {
@@ -285,6 +368,37 @@ describe("formatRecent", () => {
 
   test("handles empty recent", () => {
     expect(formatRecent({ items: [] })).toBe("No recent tracks");
+  });
+
+  test("formats raw Spotify recentlyPlayed payload without [object Object]", () => {
+    const result = formatRecent(fixtures.recentlyPlayed);
+    expect(result).not.toContain("[object Object]");
+    expect(result).toBe("1. Never Gonna Give You Up - Rick Astley");
+  });
+
+  test("falls back cleanly when a later recent item contains a raw Spotify TrackObject", () => {
+    const result = formatRecent({
+      items: [
+        {
+          played_at: "2026-01-05T08:45:00.000Z",
+          track: {
+            type: "track",
+            id: "t1",
+            uri: "spotify:track:t1",
+            name: "Song A",
+            artists: ["Artist A"],
+            album: "Album A",
+            duration_ms: 1000,
+          },
+        },
+        {
+          played_at: "2026-01-05T08:40:00.000Z",
+          track: fixtures.track,
+        },
+      ],
+    });
+    expect(result).not.toContain("[object Object]");
+    expect(result).toBe("1. Song A - Artist A\n2. Thunderstruck - AC/DC");
   });
 });
 

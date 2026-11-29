@@ -35,7 +35,8 @@ dedicated error codes when Spotify reports missing devices or Premium restrictio
 
 The Terminology this slice uses.
 
-- **Device**, **pause**, **skip next**, **skip prev**, **seek**, **set volume**, **set shuffle**, **set repeat**, **transfer**
+- **Device**, **pause**, **skip next**, **skip prev**, **seek**, **set volume**, **set shuffle**, **set repeat**,
+  **transfer**, **classify playback error**
 
 ## What it reads and writes
 
@@ -58,7 +59,7 @@ The Terminology this slice uses.
 | `validateShuffle(stateRaw, deviceId?)` | Requires `"on"` or `"off"` (D13, D30). | `INVALID_ARGUMENT`: `Usage: spotify shuffle <on\|off>` |
 | `validateRepeat(stateRaw, deviceId?)` | Requires `"off"`, `"track"`, or `"context"` (D13, D30). | `INVALID_ARGUMENT`: `Usage: spotify repeat <off\|track\|context>` |
 | `validateTransfer(deviceId, playFlag?)` | Requires non-empty trimmed `deviceId`; `playFlag` omitted → no `play`, `""` or `"true"` → `play: true`, `"false"` → `play: false`, anything else rejected (D13, D30, I7). | `INVALID_ARGUMENT`: `Usage: spotify transfer <device_id>` / `Invalid value for --play: <value>` |
-| `classifyPlaybackError(status, body, path)` | Parses optional `{ error: { message?, reason? } }` with Zod; maps `404` + `reason: "NO_ACTIVE_DEVICE"` → `NO_ACTIVE_DEVICE`, `403` + `reason: "PREMIUM_REQUIRED"` → `PREMIUM_REQUIRED`, other `404` → `NOT_FOUND`, other `403` → `FORBIDDEN`, other statuses → `API_ERROR` (all `exitCode: 3`, D9, D13, D29). | *(returns `PlaybackError`)* |
+| `classifyPlaybackError(status, body, path)` | Parses optional `{ error: { message?, reason? } }` with Zod; maps `404` + `reason: "NO_ACTIVE_DEVICE"` → `NO_ACTIVE_DEVICE`, `403` + `reason: "PREMIUM_REQUIRED"` → `PREMIUM_REQUIRED`, other `404` → `NOT_FOUND`, other `403` → `FORBIDDEN`, other statuses → `API_ERROR` (all `exitCode: 3`, D9, D13, D29, D31). | *(returns `PlaybackError`)* |
 
 ## Queries (`src/playback/queries.ts`)
 
@@ -80,7 +81,7 @@ No derived queries in Slice 02.
 
 ## Placeholders
 
-None — all transport, transfer, validation, and error-mapping rules are decided (`D1`, `D13`, `D24`, `D29`, `D30`).
+None — all transport, transfer, validation, and error-mapping rules are decided (`D1`, `D13`, `D24`, `D29`, `D30`, `D31`).
 
 ## Tests
 

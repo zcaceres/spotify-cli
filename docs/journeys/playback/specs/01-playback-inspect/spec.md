@@ -7,9 +7,9 @@ Covers [acceptance criteria](../../acceptance-criteria.md) PB-1, PB-2, PB-3, PB-
 
 ## Goal
 
-Establish the `src/playback/` bounded context and harness commands for inspecting live playback and context:
-`player-state`, `now`, `devices`, `queue`, and `recent`. Prove full JSON and `--text` field parity across active
-tracks (playing and paused), podcast episodes, advertisements, idle (`204`) playback, empty collections, strict
+Establish the `src/playback/` bounded context and harness commands for inspecting live playback, devices, queue, and
+play history: `player-state`, `now`, `devices`, `queue`, and `recent`. Prove full JSON and `--text` field parity across
+active tracks (playing and paused), podcast episodes, advertisements, idle (`204`) playback, empty collections, strict
 client-side validation of `recent` query flags, and clean Zod edge rejection of malformed Spotify payloads — always
 requesting `additional_types=track,episode` on playback state endpoints.
 
@@ -39,20 +39,22 @@ requesting `additional_types=track,episode` on playback state endpoints.
 
 The Terminology this slice uses.
 
-- **Track**, **Episode**, **Device**, **Playback State**, **Queue**, **Play History**, **get state**, **get now**,
-  **list devices**, **list queue**, **get recent**
+- **Track**, **Episode**, **Playable Item**, **Playback Context**, **Device**, **Playback State**, **Currently Playing**,
+  **Queue**, **Play History**, **get state**, **get now**, **list devices**, **list queue**, **get recent**
 
 ## What it reads and writes
 
 | Payload | Shape |
 |---|---|
 | `Device` | `{ readonly id: string \| null; readonly name: string; readonly type: string; readonly is_active: boolean; readonly is_restricted: boolean; readonly volume_percent: number \| null }` |
-| `PlayableItem` | `{ readonly type: "track"; readonly id: string; readonly uri: string; readonly name: string; readonly artists: readonly string[]; readonly album: string; readonly duration_ms: number } \| { readonly type: "episode"; readonly id: string; readonly uri: string; readonly name: string; readonly show: string; readonly duration_ms: number }` |
+| `Track` | `{ readonly type: "track"; readonly id: string; readonly uri: string; readonly name: string; readonly artists: readonly string[]; readonly album: string; readonly duration_ms: number }` |
+| `Episode` | `{ readonly type: "episode"; readonly id: string; readonly uri: string; readonly name: string; readonly show: string; readonly duration_ms: number }` |
+| `PlayableItem` | `Track \| Episode` |
 | `PlaybackContext` | `{ readonly type: string; readonly uri: string }` |
 | `PlaybackState` | `{ readonly status: "not_playing" } \| { readonly status: "playing" \| "paused"; readonly is_playing: boolean; readonly currently_playing_type: "track" \| "episode" \| "ad" \| "unknown"; readonly progress_ms: number \| null; readonly item: PlayableItem \| null; readonly device: Device; readonly shuffle_state: boolean; readonly repeat_state: "off" \| "track" \| "context"; readonly context?: PlaybackContext }` |
 | `CurrentlyPlaying` | `{ readonly status: "not_playing" } \| { readonly status: "playing" \| "paused"; readonly is_playing: boolean; readonly currently_playing_type: "track" \| "episode" \| "ad" \| "unknown"; readonly progress_ms: number \| null; readonly item: PlayableItem \| null; readonly context?: PlaybackContext }` |
 | `Queue` | `{ readonly currently_playing: PlayableItem \| null; readonly queue: readonly PlayableItem[] }` |
-| `PlayHistoryEntry` | `{ readonly played_at: string; readonly track: Extract<PlayableItem, { readonly type: "track" }> }` |
+| `PlayHistoryEntry` | `{ readonly played_at: string; readonly track: Track }` |
 | `PlayHistory` | `{ readonly items: readonly PlayHistoryEntry[] }` |
 | `RecentQuery` | `{ readonly limit?: number; readonly after?: number; readonly before?: number }` |
 | `PlaybackError` | `{ readonly exitCode: 1 \| 3; readonly code: "INVALID_ARGUMENT" \| "API_ERROR"; readonly message: string }` |
@@ -90,7 +92,7 @@ refused with `Result`, so they live in `src/playback/verbs.ts`).
 
 ## Placeholders
 
-None — all Playback inspect rules are decided (`D1`, `D2`, `D5`, `D26`, `D28`, `D30`).
+None — all Playback inspect rules are decided (`D1`, `D2`, `D5`, `D26`, `D28`, `D30`, `D31`).
 
 ## Tests
 
