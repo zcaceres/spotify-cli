@@ -1,12 +1,27 @@
+import type {
+  DevicesFixtureMode,
+  PlaybackFixtureMode,
+  QueueFixtureMode,
+  RecentFixtureMode,
+} from "../../src/integrations/spotify-api/mock.ts";
 import { err, ok } from "../../src/shared/types.ts";
 import type { Command } from "../command.ts";
 
-/** World command for scripting Spotify Web API responses (status codes, Retry-After, timeouts, network errors). */
+const PLAYBACK_MODES: readonly PlaybackFixtureMode[] = ["track", "paused", "episode", "ad", "idle", "malformed"];
+const DEVICES_MODES: readonly DevicesFixtureMode[] = ["default", "empty"];
+const QUEUE_MODES: readonly QueueFixtureMode[] = ["default", "episode", "empty"];
+const RECENT_MODES: readonly RecentFixtureMode[] = ["default", "empty"];
+
+function isOneOf<T extends string>(value: string | undefined, allowed: readonly T[]): value is T {
+  return value !== undefined && allowed.some((item) => item === value);
+}
+
+/** World command for scripting Spotify Web API responses and playback fixtures. */
 export const spotify: Command = {
   kind: "world",
   usage:
-    "spotify next-status <status> [retry-after] | spotify next-timeout | spotify next-network-error | spotify calls",
-  summary: "script Spotify Web API responses and inspect call count",
+    "spotify next-status <status> [retry-after] | spotify next-timeout | spotify next-network-error | spotify calls | spotify playback <track|paused|episode|ad|idle|malformed> | spotify devices <default|empty> | spotify queue <default|episode|empty> | spotify recent <default|empty> | spotify last-query",
+  summary: "script Spotify Web API responses, playback fixtures, and inspect queries/call count",
   run: async ([sub, arg1, arg2], world) => {
     switch (sub) {
       case "next-status": {
@@ -29,6 +44,36 @@ export const spotify: Command = {
         return ok(["queued spotify network_error"]);
       case "calls":
         return ok([`api_calls=${world.spotifyApi.callCount()}`]);
+      case "playback": {
+        if (!isOneOf(arg1, PLAYBACK_MODES)) {
+          return err(`invalid playback fixture: "${arg1 ?? ""}"`);
+        }
+        world.spotifyApi.setPlaybackMode(arg1);
+        return ok([`spotify playback=${arg1}`]);
+      }
+      case "devices": {
+        if (!isOneOf(arg1, DEVICES_MODES)) {
+          return err(`invalid devices fixture: "${arg1 ?? ""}"`);
+        }
+        world.spotifyApi.setDevicesMode(arg1);
+        return ok([`spotify devices=${arg1}`]);
+      }
+      case "queue": {
+        if (!isOneOf(arg1, QUEUE_MODES)) {
+          return err(`invalid queue fixture: "${arg1 ?? ""}"`);
+        }
+        world.spotifyApi.setQueueMode(arg1);
+        return ok([`spotify queue=${arg1}`]);
+      }
+      case "recent": {
+        if (!isOneOf(arg1, RECENT_MODES)) {
+          return err(`invalid recent fixture: "${arg1 ?? ""}"`);
+        }
+        world.spotifyApi.setRecentMode(arg1);
+        return ok([`spotify recent=${arg1}`]);
+      }
+      case "last-query":
+        return ok([world.spotifyApi.lastQuery()]);
       default:
         return err(`usage: ${spotify.usage}`);
     }
