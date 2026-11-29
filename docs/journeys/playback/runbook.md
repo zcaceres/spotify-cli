@@ -18,6 +18,7 @@ Every external system is mocked in memory and starts from its fixtures; `reset` 
 | Scenario | Shows |
 |---|---|
 | `scenarios/playback/01-playback-inspect.txt` | `player-state`, `now`, `devices`, `queue`, and `recent` across active track, paused, episode, ad, idle (`204`), empty states, `additional_types=track,episode`, strict `recent` flags, malformed payload rejection, and JSON/`--text` parity [PB-1, PB-2, PB-3, PB-4, PB-12] |
+| `scenarios/playback/02-transport-and-transfer.txt` | `pause`, `next`, `prev`, `seek`, `volume`, `shuffle`, `repeat`, and `transfer` (`--play=true\|false`), strict client-side numeric/enum validation, and `NO_ACTIVE_DEVICE` / `PREMIUM_REQUIRED` error mapping [PB-8, PB-9, PB-10, PB-12] |
 
 ```bash
 bun run harness run scenarios/playback

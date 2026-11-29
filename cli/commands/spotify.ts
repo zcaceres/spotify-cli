@@ -20,9 +20,9 @@ function isOneOf<T extends string>(value: string | undefined, allowed: readonly 
 export const spotify: Command = {
   kind: "world",
   usage:
-    "spotify next-status <status> [retry-after] | spotify next-timeout | spotify next-network-error | spotify calls | spotify playback <track|paused|episode|ad|idle|malformed> | spotify devices <default|empty> | spotify queue <default|episode|empty> | spotify recent <default|empty> | spotify last-query",
+    "spotify next-status <status> [retry-after] | spotify next-reason <status> <reason> [message...] | spotify next-timeout | spotify next-network-error | spotify calls | spotify playback <track|paused|episode|ad|idle|malformed> | spotify devices <default|empty> | spotify queue <default|episode|empty> | spotify recent <default|empty> | spotify last-query",
   summary: "script Spotify Web API responses, playback fixtures, and inspect queries/call count",
-  run: async ([sub, arg1, arg2], world) => {
+  run: async ([sub, arg1, arg2, ...rest], world) => {
     switch (sub) {
       case "next-status": {
         const status = Number(arg1);
@@ -35,6 +35,19 @@ export const spotify: Command = {
         }
         world.spotifyApi.queueStatus(status);
         return ok([`queued spotify status=${status}`]);
+      }
+      case "next-reason": {
+        const status = Number(arg1);
+        if (!Number.isInteger(status) || status < 100 || status > 599) {
+          return err(`not an HTTP status: "${arg1 ?? ""}"`);
+        }
+        const reason = arg2;
+        if (!reason) {
+          return err("missing reason (use NONE to omit reason)");
+        }
+        const message = rest.length > 0 ? rest.join(" ") : undefined;
+        world.spotifyApi.queuePlaybackReason(status, reason === "NONE" ? undefined : reason, message);
+        return ok([`queued spotify error status=${status} reason=${reason}`]);
       }
       case "next-timeout":
         world.spotifyApi.queueTimeout();

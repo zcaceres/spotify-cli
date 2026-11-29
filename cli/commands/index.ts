@@ -3,7 +3,21 @@ import { apiRequest, authLogin, authLogout, authStatusCmd } from "./auth.ts";
 import { browser } from "./browser.ts";
 import { clock } from "./clock.ts";
 import { oauth } from "./oauth.ts";
-import { devicesCmd, nowCmd, playerStateCmd, queueCmd, recentCmd } from "./playback.ts";
+import {
+  devicesCmd,
+  nextCmd,
+  nowCmd,
+  pauseCmd,
+  playerStateCmd,
+  prevCmd,
+  queueCmd,
+  recentCmd,
+  repeatCmd,
+  seekCmd,
+  shuffleCmd,
+  transferCmd,
+  volumeCmd,
+} from "./playback.ts";
 import { spotify } from "./spotify.ts";
 import { store } from "./store.ts";
 import { terminal } from "./terminal.ts";
@@ -20,12 +34,20 @@ export const commands: Readonly<Record<string, Command>> = {
   browser,
   clock,
   devices: devicesCmd,
+  next: nextCmd,
   now: nowCmd,
   oauth,
+  pause: pauseCmd,
   "player-state": playerStateCmd,
+  prev: prevCmd,
   queue: queueCmd,
   recent: recentCmd,
+  repeat: repeatCmd,
+  seek: seekCmd,
+  shuffle: shuffleCmd,
   spotify,
   store,
   terminal,
+  transfer: transferCmd,
+  volume: volumeCmd,
 };
