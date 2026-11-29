@@ -3,7 +3,7 @@
 A **Human Listener** or **Agent / Script** with an active **Auth Session** inspects active **Playback State**,
 available **Devices**, the **Queue**, and **Play History**, starts or resumes playback across tracks, episodes, and
 containers, controls transport and device transfer, and appends tracks or episodes to the queue. Built so far as the
-harness ([plan](plan.md)).
+harness and CLI ([plan](plan.md)).
 
 Rules that hold whichever journey is involved, and the decisions (D#), questions (U#) and invariants (I#) cited here,
 are in [`REQUIREMENTS.md`](../../../REQUIREMENTS.md). These criteria say what Human Listeners and Agents / Scripts can

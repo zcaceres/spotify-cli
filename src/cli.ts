@@ -74,11 +74,21 @@ export function parseArgs(argv: string[]): { command: string; args: ParsedArgs }
     throw argsError("No command provided. Run `spotify help` to see available commands.", ErrorCode.MISSING_ARGUMENT);
   }
 
-  // Try two-word subcommand first (e.g. "auth login", "playlist create")
+  // Match longest registered subcommand first (e.g. "player queue add", then "auth login", then "play")
   const second = raw[1];
+  const third = raw[2];
   let command: string;
   let argStart: number;
-  if (second && !second.startsWith("-") && commands.has(`${first} ${second}`)) {
+  if (
+    second &&
+    !second.startsWith("-") &&
+    third &&
+    !third.startsWith("-") &&
+    commands.has(`${first} ${second} ${third}`)
+  ) {
+    command = `${first} ${second} ${third}`;
+    argStart = 3;
+  } else if (second && !second.startsWith("-") && commands.has(`${first} ${second}`)) {
     command = `${first} ${second}`;
     argStart = 2;
   } else {

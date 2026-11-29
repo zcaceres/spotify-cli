@@ -57,4 +57,20 @@ describe("identify", () => {
   test("throws on URI with only type", () => {
     expect(() => identify("spotify:track")).toThrow(/Malformed Spotify URI/);
   });
+
+  test("recognizes open.spotify.com share URLs and legacy user playlist URIs (D7)", () => {
+    expect(identify("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=123")).toEqual({
+      kind: "uri",
+      type: "track",
+      id: "4uLU6hMCjMI75M1A2tKUQC",
+      uri: "spotify:track:4uLU6hMCjMI75M1A2tKUQC",
+    });
+    expect(identify("spotify:user:spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")).toEqual({
+      kind: "uri",
+      type: "playlist",
+      id: "37i9dQZF1DXcBWIGoYBM5M",
+      uri: "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M",
+    });
+    expect(() => identify("https://open.spotify.com/unknown/123")).toThrow(/Malformed Spotify URL/);
+  });
 });

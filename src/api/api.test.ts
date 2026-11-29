@@ -187,10 +187,10 @@ describe("playlists API", () => {
 });
 
 describe("player API", () => {
-  test("getCurrentlyPlaying calls correct path", async () => {
+  test("getCurrentlyPlaying calls correct path with additional_types=track,episode (D26)", async () => {
     returnValue = fixtures.currentlyPlaying;
     const result = await player.getCurrentlyPlaying(mockFetch);
-    calledWith("/me/player/currently-playing");
+    calledWith("/me/player/currently-playing", { params: { additional_types: "track,episode" } });
     expect(result).toEqual(fixtures.currentlyPlaying);
   });
 

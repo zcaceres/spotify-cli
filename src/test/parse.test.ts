@@ -19,8 +19,9 @@ describe("parseIntFlag", () => {
     expect(parseIntFlag("007", "--limit")).toBe(7);
   });
 
-  test("truncates decimal values (parseInt behavior)", () => {
-    expect(parseIntFlag("3.14", "--limit")).toBe(3);
+  test("rejects decimal values and trailing garbage strictly (D13, D30, I7)", () => {
+    expect(() => parseIntFlag("3.14", "--limit")).toThrow(SpotifyCliError);
+    expect(() => parseIntFlag("2abc", "--limit")).toThrow(SpotifyCliError);
   });
 
   test("throws SpotifyCliError for non-numeric string", () => {

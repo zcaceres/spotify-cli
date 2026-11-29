@@ -8,19 +8,19 @@
 import { spotifyFetch as defaultFetch, type FetchFn } from "./client.js";
 
 /**
- * Gets the current playback state (device, track, progress, etc.).
+ * Gets the current playback state (device, track/episode, progress, etc.).
  * @see `GET /me/player`
  */
 export function getPlaybackState(fetch: FetchFn = defaultFetch) {
-  return fetch("/me/player");
+  return fetch("/me/player", { params: { additional_types: "track,episode" } });
 }
 
 /**
- * Gets the currently playing track (lighter than full playback state).
+ * Gets the currently playing track or episode (lighter than full playback state).
  * @see `GET /me/player/currently-playing`
  */
 export function getCurrentlyPlaying(fetch: FetchFn = defaultFetch) {
-  return fetch("/me/player/currently-playing");
+  return fetch("/me/player/currently-playing", { params: { additional_types: "track,episode" } });
 }
 
 /**

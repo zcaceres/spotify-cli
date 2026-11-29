@@ -14,6 +14,26 @@ import {
 } from "./auth/format.ts";
 import type { AuthStatus, LoginResult, LogoutResult } from "./auth/nouns.ts";
 import { VERSION } from "./config.js";
+import {
+  formatCurrentlyPlaying as formatCurrentlyPlayingLines,
+  formatDevices as formatDevicesLines,
+  formatPlaybackState as formatPlaybackStateLines,
+  formatPlayHistory as formatPlayHistoryLines,
+  formatPlayResult as formatPlayResultLines,
+  formatQueueAddResult as formatQueueAddResultLines,
+  formatQueue as formatQueueLines,
+  formatTransportResult as formatTransportResultLines,
+} from "./playback/format.ts";
+import type {
+  CurrentlyPlaying,
+  Device,
+  PlaybackState,
+  PlayHistory,
+  PlayResult,
+  Queue,
+  QueueAddResult,
+  RepeatState,
+} from "./playback/nouns.ts";
 
 // ── Helpers ──
 
@@ -78,56 +98,140 @@ function itemsSummary(data: Rec, verb: string): string {
 
 // ── Player ──
 
-/** Formats `spotify now` — shows currently playing track or "Not playing". */
+/** Formats `spotify player state` with full field parity via `src/playback/format.ts` (D1, D28, I1). */
+export function formatPlaybackState(data: unknown): string {
+  if (typeof data !== "object" || data === null) return "Not playing";
+  return formatPlaybackStateLines(data as PlaybackState, "text").join("\n");
+}
+
+/** Formats `spotify now` — delegates to `src/playback/format.ts` for full JSON/`--text` parity (D1, D28, I1). */
 export function formatNow(data: unknown): string {
   if (typeof data !== "object" || data === null) return "Not playing";
   const d = data as Rec;
   if (d.status === "not_playing") return "Not playing";
+  if (d.status === "playing" || d.status === "paused") {
+    return formatCurrentlyPlayingLines(data as CurrentlyPlaying, "text").join("\n");
+  }
   const item = d.item as Rec | undefined;
   if (!item) return "Not playing";
   return `Now playing: ${trackLine(item)}`;
 }
 
+/** Formats `spotify play` via `src/playback/format.ts` (D1, D27, I1). */
 export function formatPlay(data: unknown): string {
-  if (typeof data === "object" && data !== null && (data as Rec).status === "playing") return "Playing";
+  if (typeof data === "object" && data !== null && (data as Rec).status === "playing") {
+    return formatPlayResultLines(data as PlayResult, "text").join("\n");
+  }
   return str(data);
 }
 
-export function formatPause(): string {
-  return "Paused";
+/** Formats `spotify pause` via `src/playback/format.ts` (D1, I1). */
+export function formatPause(data?: unknown): string {
+  const deviceId =
+    typeof data === "object" && data !== null ? ((data as Rec).device_id as string | undefined) : undefined;
+  return formatTransportResultLines(
+    { status: "paused", ...(deviceId !== undefined ? { device_id: deviceId } : {}) },
+    "text",
+  ).join("\n");
 }
 
-export function formatNext(): string {
-  return "Skipped to next";
+/** Formats `spotify next` via `src/playback/format.ts` (D1, I1). */
+export function formatNext(data?: unknown): string {
+  const deviceId =
+    typeof data === "object" && data !== null ? ((data as Rec).device_id as string | undefined) : undefined;
+  return formatTransportResultLines(
+    { status: "skipped_next", ...(deviceId !== undefined ? { device_id: deviceId } : {}) },
+    "text",
+  ).join("\n");
 }
 
-export function formatPrev(): string {
-  return "Skipped to previous";
+/** Formats `spotify prev` via `src/playback/format.ts` (D1, I1). */
+export function formatPrev(data?: unknown): string {
+  const deviceId =
+    typeof data === "object" && data !== null ? ((data as Rec).device_id as string | undefined) : undefined;
+  return formatTransportResultLines(
+    { status: "skipped_previous", ...(deviceId !== undefined ? { device_id: deviceId } : {}) },
+    "text",
+  ).join("\n");
 }
 
+/** Formats `spotify seek` via `src/playback/format.ts` (D1, I1). */
 export function formatSeek(data: unknown): string {
   const d = data as Rec;
-  return `Seeked to ${d.position_ms}ms`;
+  const deviceId = d.device_id as string | undefined;
+  return formatTransportResultLines(
+    {
+      status: "seeked",
+      position_ms: Number(d.position_ms ?? 0),
+      ...(deviceId !== undefined ? { device_id: deviceId } : {}),
+    },
+    "text",
+  ).join("\n");
 }
 
+/** Formats `spotify volume` via `src/playback/format.ts` (D1, I1). */
 export function formatVolume(data: unknown): string {
   const d = data as Rec;
-  return `Volume set to ${d.volume}`;
+  const deviceId = d.device_id as string | undefined;
+  return formatTransportResultLines(
+    {
+      status: "volume_set",
+      volume: Number(d.volume ?? 0),
+      ...(deviceId !== undefined ? { device_id: deviceId } : {}),
+    },
+    "text",
+  ).join("\n");
 }
 
+/** Formats `spotify shuffle` via `src/playback/format.ts` (D1, I1). */
 export function formatShuffle(data: unknown): string {
   const d = data as Rec;
-  return `Shuffle ${d.shuffle ? "on" : "off"}`;
+  const deviceId = d.device_id as string | undefined;
+  return formatTransportResultLines(
+    {
+      status: "shuffle_set",
+      shuffle: Boolean(d.shuffle),
+      ...(deviceId !== undefined ? { device_id: deviceId } : {}),
+    },
+    "text",
+  ).join("\n");
 }
 
+/** Formats `spotify repeat` via `src/playback/format.ts` (D1, I1). */
 export function formatRepeat(data: unknown): string {
   const d = data as Rec;
-  return `Repeat ${d.repeat}`;
+  const deviceId = d.device_id as string | undefined;
+  const repeat: RepeatState = d.repeat === "track" || d.repeat === "context" ? d.repeat : "off";
+  return formatTransportResultLines(
+    {
+      status: "repeat_set",
+      repeat,
+      ...(deviceId !== undefined ? { device_id: deviceId } : {}),
+    },
+    "text",
+  ).join("\n");
 }
 
+/** Formats `spotify queue` via `src/playback/format.ts` (D1, D2, I1). */
 export function formatQueue(data: unknown): string {
   if (typeof data !== "object" || data === null) return "(empty queue)";
   const d = data as Rec;
+  if (Array.isArray(d.queue)) {
+    const first = d.queue[0] as Rec | undefined;
+    const cp = d.currently_playing as Rec | null | undefined;
+    const isNormalized =
+      (first === undefined || first.type === "track" || first.type === "episode") &&
+      (cp === null || cp === undefined || cp.type === "track" || cp.type === "episode");
+    if (isNormalized) {
+      return formatQueueLines(
+        {
+          currently_playing: (cp ?? null) as Queue["currently_playing"],
+          queue: d.queue as Queue["queue"],
+        },
+        "text",
+      ).join("\n");
+    }
+  }
   const currently = d.currently_playing;
   const queue = d.queue as unknown[] | undefined;
   const lines: string[] = [];
@@ -141,37 +245,49 @@ export function formatQueue(data: unknown): string {
   return lines.join("\n");
 }
 
+/** Formats `spotify queue add` via `src/playback/format.ts` (D1, D27, I1). */
 export function formatQueueAdd(data: unknown): string {
   const d = data as Rec;
-  const items = d.items as unknown[] | undefined;
-  if (items && items.length > 0) {
-    return `Added to queue: ${trackLine(items[0])}`;
+  if (d.status === "added_to_queue" && typeof d.uri === "string") {
+    return formatQueueAddResultLines(data as QueueAddResult, "text").join("\n");
   }
   return `Added to queue: ${d.uri}`;
 }
 
+/** Formats `spotify devices` via `src/playback/format.ts` (D1, I1). */
 export function formatDevices(data: unknown): string {
   if (typeof data !== "object" || data === null) return "No devices";
   const d = data as Rec;
   const devices = (d.devices ?? d) as unknown[];
   if (!Array.isArray(devices) || devices.length === 0) return "No devices";
-  return numberedList(devices, (dev) => {
-    const d = dev as Rec;
-    const active = d.is_active ? " [active]" : "";
-    return `${d.name} (${d.type})${active}`;
-  });
+  return formatDevicesLines(devices as readonly Device[], "text").join("\n");
 }
 
+/** Formats `spotify transfer` via `src/playback/format.ts` (D1, I1). */
 export function formatTransfer(data: unknown): string {
   const d = data as Rec;
-  return `Transferred playback to ${d.device_id}`;
+  const play = typeof d.play === "boolean" ? d.play : undefined;
+  return formatTransportResultLines(
+    {
+      status: "transferred",
+      device_id: str(d.device_id),
+      ...(play !== undefined ? { play } : {}),
+    },
+    "text",
+  ).join("\n");
 }
 
+/** Formats `spotify recent` via `src/playback/format.ts` (D1, I1). */
 export function formatRecent(data: unknown): string {
   if (typeof data !== "object" || data === null) return "No recent tracks";
   const d = data as Rec;
   const items = d.items as unknown[] | undefined;
   if (!items || items.length === 0) return "No recent tracks";
+  const first = items[0] as Rec | undefined;
+  const firstTrack = first?.track as Rec | undefined;
+  if (first && typeof first.played_at === "string" && firstTrack && firstTrack.type === "track") {
+    return formatPlayHistoryLines(data as PlayHistory, "text").join("\n");
+  }
   return numberedList(items, (item) => {
     const i = item as Rec;
     const track = i.track ?? i;
