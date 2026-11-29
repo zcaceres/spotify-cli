@@ -39,7 +39,7 @@ rejection of malformed Spotify payloads, and full JSON/`--text` parity.
 
 The Terminology this slice uses.
 
-- **Playlist**, **Playlist Item**, **Track**, **Episode**, **Entity Reference**, **Resolved Match**, **Item Summary**,
+- **Playlist**, **Playlist Summary**, **Playlist Item**, **Playlist Item Entry**, **Track**, **Episode**, **Entity Reference**, **Resolved Match**, **Item Summary**,
   **get playlist**, **list playlists**, **list playlist items**
 
 ## What it reads and writes
@@ -54,7 +54,7 @@ The Terminology this slice uses.
 | `PlaylistItem` | `{ readonly position: number; readonly added_at: string \| null; readonly added_by: string \| null; readonly is_local: boolean; readonly entry: PlaylistItemEntry }` |
 | `PlaylistListPage` | `{ readonly items: readonly PlaylistSummary[]; readonly total: number; readonly limit: number; readonly offset: number }` |
 | `PlaylistItemsPage` | `{ readonly items: readonly PlaylistItem[]; readonly total: number; readonly limit: number; readonly offset: number; readonly searched?: readonly ResolvedMatch[] }` |
-| `PlaylistError` | `{ readonly exitCode: 1 \| 3 \| 4; readonly code: "INVALID_ARGUMENT" \| "NOT_FOUND" \| "FORBIDDEN" \| "API_ERROR" \| "NETWORK_ERROR"; readonly message: string }` |
+| `PlaylistError` | `{ readonly exitCode: 1 \| 3 \| 4; readonly code: "INVALID_ARGUMENT" \| "NOT_FOUND" \| "FORBIDDEN" \| "RATE_LIMITED" \| "API_ERROR" \| "NETWORK_ERROR"; readonly message: string }` |
 
 ## Verbs (`src/playlists/verbs.ts`)
 
@@ -83,7 +83,7 @@ refused with `Result`, so they live in `src/playlists/verbs.ts`).
 
 ## Placeholders
 
-None — all Playlist inspect rules are decided (`D1`, `D2`, `D5`, `D6`, `D7`, `D10`, `D13`, `D32`, `D33`, `D34`, `D38`).
+None — all Playlist inspect rules are decided (`D1`, `D2`, `D5`, `D6`, `D7`, `D10`, `D13`, `D32`, `D33`, `D34`, `D38`, `D39`).
 
 ## Tests
 

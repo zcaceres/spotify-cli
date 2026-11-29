@@ -42,7 +42,9 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **Album:** a music album containing tracks, identified by a Spotify ID/URI (D2).
 - **Artist:** a music artist/creator in Spotify's catalog, identified by a Spotify ID/URI (D2).
 - **Playlist:** a user- or Spotify-curated ordered collection of playlist items, identified by a Spotify ID/URI and versioned by a `snapshot_id` (D2, D6).
-- **Playlist Item:** an ordered 1-based slot in a playlist referencing a Track, Episode, local track, or unavailable (`null`) entry (D2, D6, D32, D33).
+- **Playlist Summary:** a trimmed Playlist projection returned by `list playlists` (`GET /me/playlists`) containing `id`, `uri`, `name`, `description`, `owner`, `public`, `collaborative`, `total`, and `snapshot_id` (omitting `followers`), distinct from full Playlist and enrichment Item Summary (D2, D6, D39).
+- **Playlist Item:** an ordered 1-based slot in a playlist (`position`, `added_at`, `added_by`, `is_local`, and `entry`) referencing a Playlist Item Entry (D2, D6, D32, D33, D39).
+- **Playlist Item Entry:** the 4-variant discriminated payload (`track`, `episode`, `local`, or `unavailable`) nested inside a Playlist Item slot's `entry` field, distinct from Playable Item (`Track | Episode` on playback endpoints) (D2, D32, D33, D39).
 - **Show / Episode / Audiobook:** non-music audio catalog entities exposed by the Spotify Web API (D2, U6).
 - **Device:** a Spotify Connect playback target (desktop, mobile, speaker, web player) (D2, D6).
 - **Playback State:** the active playback session — device, playing/paused status, progress, shuffle, repeat, Playback Context, and currently playing Playable Item (D2, D3, D6, D28, D31).
@@ -288,7 +290,7 @@ for an undecided rule and will change with it.
 
 ### D32. Raw 1-based playlist slot indexing and unavailable/local slots
 
-- **Decided (2026-11-29):** `playlist items` and `playlist remove --index` count raw 1-based Spotify slots so displayed item numbers always match `--index`. Unavailable (`item: null`) slots are modeled explicitly (`status: "unavailable"`, rendered as `(unavailable)` in `--text`) and local tracks (`is_local: true`) are rendered cleanly without crashing. Selecting an unavailable or local slot via `--index` (which has no removable Spotify URI) fails with `ExitCode.ARGS` (1) and `ErrorCode.INVALID_ARGUMENT` (D2, D5, I2). Resolves U5.
+- **Decided (2026-11-29):** `playlist items` and `playlist remove --index` count raw 1-based Spotify slots so displayed item numbers always match `--index`. Unavailable (`item: null`) slots are modeled explicitly as `PlaylistItem.entry = { kind: "unavailable" }` (rendered as `(unavailable)` in `--text`) and local tracks (`is_local: true`) are rendered cleanly without crashing. Selecting an unavailable or local slot via `--index` (which has no removable Spotify URI) fails with `ExitCode.ARGS` (1) and `ErrorCode.INVALID_ARGUMENT` (D2, D5, D39, I2). Resolves U5.
 
 ### D33. Playlist episode parity and `additional_types`
 
@@ -313,6 +315,10 @@ for an undecided rule and will change with it.
 ### D38. Strict client-side playlist pagination and batch-input validation
 
 - **Decided (2026-11-29):** Validate playlist query and batch inputs strictly client-side with `ExitCode.ARGS` (1) and `ErrorCode.INVALID_ARGUMENT` before calling Spotify: strict base-10 integer parsing on `--limit`, `--offset`, `--position`, and `--index`; `playlist list --limit 1..50`; `playlist items --limit 1..100`; `--offset >= 0`; unreadable or missing `--uris-file` fails with `ExitCode.ARGS` (1) and `INVALID_ARGUMENT`; and an empty effective item list (after trimming whitespace and skipping blank lines and `#` comments) fails with `ExitCode.ARGS` (1) and `INVALID_ARGUMENT` (D10, D13, I7).
+
+### D39. Playlists domain Terminology
+
+- **Decided (2026-11-29):** Add playlist domain vocabulary to Terminology — Nouns: **Playlist Summary** (`PlaylistSummary`, trimmed `Playlist` projection returned by `list playlists` omitting `followers`, distinct from full `Playlist` and enrichment `Item Summary`) and **Playlist Item Entry** (`PlaylistItemEntry`, the 4-variant discriminated union `{ kind: "track" | "episode" | "local" | "unavailable" }` carried in `PlaylistItem.entry`, distinct from playback's `Playable Item`) (D2, D6, D32, D33).
 
 ## Undecided Questions
 

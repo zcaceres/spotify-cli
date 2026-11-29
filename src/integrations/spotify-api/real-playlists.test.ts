@@ -104,10 +104,43 @@ describe("createRealSpotifyPlaylists", () => {
     });
   });
 
-  it("maps 404, 403, and network errors into PlaylistError while rethrowing auth errors", async () => {
+  it("finds the first non-null playlist when Spotify returns leading null slots within params.limit (PL-1, PL-3, D34, I2)", async () => {
+    const rawItems = [
+      null,
+      {
+        id: "6IKQrtMc4c00YzONcUt7QH",
+        name: "Chill  Vibes 2026 🌙",
+        owner: { display_name: "Electro Posé", id: "electroposé" },
+      },
+      null,
+    ];
+    const { fetch, calls } = createFakeFetch((path, options) => {
+      if (path === "/search" && options?.params?.type === "playlist") {
+        const limit = Number(options.params.limit ?? 20);
+        return { playlists: { items: rawItems.slice(0, limit) } };
+      }
+      return undefined;
+    });
+    const playlists = createRealSpotifyPlaylists(fetch);
+
+    expect(await playlists.searchTopPlaylist("chill vibes")).toEqual({
+      ok: true,
+      value: {
+        type: "playlist",
+        id: "6IKQrtMc4c00YzONcUt7QH",
+        name: "Chill  Vibes 2026 🌙",
+        owner: "Electro Posé",
+      },
+    });
+    expect(Number(calls[0]?.options?.params?.limit)).toBeGreaterThan(1);
+  });
+
+  it("maps 404, 403, 429 rate-limit, and network errors into PlaylistError while rethrowing auth errors", async () => {
     const { fetch } = createFakeFetch((path) => {
       if (path === "/playlists/notfound") throw apiError("Missing", { code: ErrorCode.NOT_FOUND });
       if (path === "/playlists/forbidden") throw apiError("Denied", { code: ErrorCode.FORBIDDEN });
+      if (path === "/playlists/ratelimited")
+        throw apiError("Rate limited", { code: ErrorCode.RATE_LIMITED, status: 429 });
       if (path === "/playlists/net") throw networkError("Timed out");
       throw authError("Not logged in");
     });
@@ -120,6 +153,10 @@ describe("createRealSpotifyPlaylists", () => {
     expect(await playlists.getPlaylist("forbidden")).toEqual({
       ok: false,
       error: { exitCode: 3, code: "FORBIDDEN", message: "Denied" },
+    });
+    expect(await playlists.getPlaylist("ratelimited")).toEqual({
+      ok: false,
+      error: { exitCode: 3, code: "RATE_LIMITED", message: "Rate limited" },
     });
     expect(await playlists.getPlaylist("net")).toEqual({
       ok: false,

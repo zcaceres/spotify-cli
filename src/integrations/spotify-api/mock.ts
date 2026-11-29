@@ -539,7 +539,14 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     const next = queue.shift();
     if (next === undefined) return undefined;
     if (next.kind === "status" && next.status >= 400) {
-      const code = next.status === 404 ? "NOT_FOUND" : next.status === 403 ? "FORBIDDEN" : "API_ERROR";
+      const code =
+        next.status === 404
+          ? "NOT_FOUND"
+          : next.status === 403
+            ? "FORBIDDEN"
+            : next.status === 429
+              ? "RATE_LIMITED"
+              : "API_ERROR";
       return { exitCode: 3, code, message: `Spotify API error (${next.status}) on ${path}` };
     }
     if (next.kind === "timeout") {

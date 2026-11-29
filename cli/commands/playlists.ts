@@ -480,11 +480,15 @@ async function enrichResolvedItems(
       summaries.push(item.summary);
       continue;
     }
-    const looked = await world.spotifyApi.lookupPlaylistItemSummary(item.type, item.id);
-    if (!looked.ok || looked.value === undefined) {
+    try {
+      const looked = await world.spotifyApi.lookupPlaylistItemSummary(item.type, item.id);
+      if (!looked.ok || looked.value === undefined) {
+        return undefined;
+      }
+      summaries.push(looked.value);
+    } catch {
       return undefined;
     }
-    summaries.push(looked.value);
   }
   return summaries;
 }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
+import type { FetchFn } from "../api/client.js";
+import { parseArgs } from "../cli.ts";
+import { authError, ErrorCode, ExitCode, SpotifyCliError } from "../errors.js";
 import { createSpotifyApiMock } from "../integrations/spotify-api/mock.ts";
+import { createRealSpotifyPlaylists } from "../integrations/spotify-api/real-playlists.ts";
 import type { ParsedArgs } from "./index.js";
 import { createPlaylistCommands } from "./playlists.ts";
 
@@ -173,5 +177,163 @@ describe("playlist add, replace, and remove commands (PL-6..PL-9, D32-D36, D38, 
     await expect(cmds.playlistRemoveCommand(args(["37i9dQZF1DXcBWIGoYBM5M"], { match: "" }))).rejects.toThrow(
       /--match cannot be empty/,
     );
+  });
+
+  it("does not fail already-succeeded playlist mutations when post-mutation enrichment throws (PL-6..PL-8, D12, I8)", async () => {
+    const mock = createSpotifyApiMock();
+    const outputs: unknown[] = [];
+    const cmds = createPlaylistCommands({
+      playlists: {
+        ...mock,
+        lookupPlaylistItemSummary: async () => {
+          throw authError("Session expired", ErrorCode.TOKEN_EXPIRED);
+        },
+      },
+      readFile: () => {
+        throw new Error("ENOENT");
+      },
+      readStdin: () => "",
+      writeOutput: (data) => {
+        outputs.push(data);
+      },
+    });
+
+    const playlistId = "37i9dQZF1DXcBWIGoYBM5M";
+    const trackUri = "spotify:track:4cOdK2wGLETKBW3PvgPWqT";
+
+    await cmds.playlistAddCommand(args([playlistId, trackUri]));
+    expect(outputs[0]).toEqual({
+      status: "added",
+      snapshot_id: "snap_add_1",
+      uris: [trackUri],
+    });
+
+    await cmds.playlistReplaceCommand(args([playlistId, trackUri]));
+    expect(outputs[1]).toEqual({
+      status: "replaced",
+      snapshot_id: "snap_replace_1",
+      uris: [trackUri],
+    });
+
+    await cmds.playlistRemoveCommand(args([playlistId, trackUri]));
+    expect(outputs[2]).toEqual({
+      status: "removed",
+      snapshot_id: "snap_remove_1",
+      uris: [trackUri],
+    });
+  });
+});
+
+describe("playlist boolean flags with =false (D13, D35, D37, I7)", () => {
+  it("does not clear playlist when --clear=false is passed via parseArgs", async () => {
+    const { mock, cmds } = setup();
+
+    const parsed = parseArgs(["bun", "cli.ts", "playlist", "replace", "37i9dQZF1DXcBWIGoYBM5M", "--clear=false"]);
+    await expect(cmds.playlistReplaceCommand(parsed.args)).rejects.toThrow(/Usage: spotify playlist replace/);
+    expect(mock.queries()).toEqual([]);
+  });
+
+  it("replaces items instead of rejecting when --clear=false is passed with item inputs via parseArgs", async () => {
+    const { mock, outputs, cmds } = setup();
+
+    const parsed = parseArgs([
+      "bun",
+      "cli.ts",
+      "playlist",
+      "replace",
+      "37i9dQZF1DXcBWIGoYBM5M",
+      "--clear=false",
+      "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+    ]);
+    await cmds.playlistReplaceCommand(parsed.args);
+    expect(mock.queries()).toEqual(["PUT /playlists/37i9dQZF1DXcBWIGoYBM5M/items (1 uris)"]);
+    expect(outputs[0]).toMatchObject({ status: "replaced", uris: ["spotify:track:4cOdK2wGLETKBW3PvgPWqT"] });
+  });
+
+  it("leaves create boolean flags unset when --public=false, --private=false, or --collaborative=false are passed via parseArgs", async () => {
+    const { mock, cmds } = setup();
+
+    const parsed = parseArgs([
+      "bun",
+      "cli.ts",
+      "playlist",
+      "create",
+      "Road Trip",
+      "--public=false",
+      "--private=false",
+      "--collaborative=false",
+    ]);
+    await cmds.playlistCreateCommand(parsed.args);
+    expect(mock.lastQuery()).toBe('POST /me/playlists {"name":"Road Trip"}');
+  });
+
+  it("leaves update boolean flags unset when --public=false is passed alone via parseArgs", async () => {
+    const { mock, cmds } = setup();
+
+    const parsed = parseArgs(["bun", "cli.ts", "playlist", "update", "37i9dQZF1DXcBWIGoYBM5M", "--public=false"]);
+    await expect(cmds.playlistUpdateCommand(parsed.args)).rejects.toThrow(/At least one field must be provided/);
+    expect(mock.queries()).toEqual([]);
+  });
+
+  it("ignores --private=false, --collaborative=false, and --no-collaborative=false alongside --name on update", async () => {
+    const { mock, cmds } = setup();
+
+    const parsed = parseArgs([
+      "bun",
+      "cli.ts",
+      "playlist",
+      "update",
+      "37i9dQZF1DXcBWIGoYBM5M",
+      "--name",
+      "Renamed",
+      "--private=false",
+      "--collaborative=false",
+      "--no-collaborative=false",
+    ]);
+    await cmds.playlistUpdateCommand(parsed.args);
+    expect(mock.lastQuery()).toBe('PUT /playlists/37i9dQZF1DXcBWIGoYBM5M {"name":"Renamed"}');
+  });
+
+  it("rejects invalid boolean flag values passed directly to playlist handlers", async () => {
+    const { cmds } = setup();
+
+    await expect(cmds.playlistReplaceCommand(args(["37i9dQZF1DXcBWIGoYBM5M"], { clear: "maybe" }))).rejects.toThrow(
+      /Invalid value for --clear: maybe/,
+    );
+    await expect(cmds.playlistCreateCommand(args(["Road Trip"], { public: "maybe" }))).rejects.toThrow(
+      /Invalid value for --public: maybe/,
+    );
+    await expect(
+      cmds.playlistUpdateCommand(args(["37i9dQZF1DXcBWIGoYBM5M"], { "no-collaborative": "maybe" })),
+    ).rejects.toThrow(/Invalid value for --no-collaborative: maybe/);
+  });
+});
+
+describe("playlist error propagation (D9, D13, D16)", () => {
+  it("preserves ErrorCode.RATE_LIMITED from real-playlists adapter on HTTP 429 failures", async () => {
+    const fetch: FetchFn = async () => {
+      throw new SpotifyCliError("Rate limited", ExitCode.API, {
+        code: ErrorCode.RATE_LIMITED,
+        status: 429,
+      });
+    };
+    const cmds = createPlaylistCommands({
+      playlists: createRealSpotifyPlaylists(fetch),
+      writeOutput: () => {},
+    });
+
+    let caught: unknown;
+    try {
+      await cmds.playlistCommand(args(["37i9dQZF1DXcBWIGoYBM5M"]));
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(SpotifyCliError);
+    if (!(caught instanceof SpotifyCliError)) {
+      throw new Error("Expected SpotifyCliError");
+    }
+    expect(caught.exitCode).toBe(ExitCode.API);
+    expect(caught.details.code).toBe(ErrorCode.RATE_LIMITED);
   });
 });

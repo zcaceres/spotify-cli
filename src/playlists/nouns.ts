@@ -7,7 +7,13 @@ export const PLAYLIST_ADDITIONAL_TYPES = "track,episode";
 export const PLAYLIST_MAX_URIS_PER_REQUEST = 100;
 
 /** Allowed error codes returned by playlist verbs and ports. */
-export type PlaylistErrorCode = "INVALID_ARGUMENT" | "NOT_FOUND" | "FORBIDDEN" | "API_ERROR" | "NETWORK_ERROR";
+export type PlaylistErrorCode =
+  | "INVALID_ARGUMENT"
+  | "NOT_FOUND"
+  | "FORBIDDEN"
+  | "RATE_LIMITED"
+  | "API_ERROR"
+  | "NETWORK_ERROR";
 
 /** Structured error returned by playlist verbs and ports (D9, D13). */
 export type PlaylistError = {
@@ -43,7 +49,7 @@ export type PlaylistPagination = {
   readonly offset?: number;
 };
 
-/** Normalized playlist summary returned by `GET /me/playlists` (D1, D5, D6). */
+/** Normalized playlist summary returned by `GET /me/playlists` (D1, D5, D6, D39). */
 export type PlaylistSummary = {
   /** Spotify playlist ID. */
   readonly id: string;
@@ -73,7 +79,7 @@ export type Playlist = PlaylistSummary & {
   readonly searched?: readonly ResolvedMatch[];
 };
 
-/** Discriminated payload for a single slot inside a playlist (D2, D32, D33, I2). */
+/** Discriminated payload for a single slot inside a playlist (D2, D32, D33, D39, I2). */
 export type PlaylistItemEntry =
   | {
       /** Music track entry. */

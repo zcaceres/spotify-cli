@@ -676,21 +676,17 @@ export function formatPlaylistItems(data: unknown): string {
   if (normalized !== undefined) {
     return formatPlaylistItemsLines(normalized, "text").join("\n");
   }
-  if (typeof data !== "object" || data === null) return "No tracks";
+  if (typeof data !== "object" || data === null) return "No items in playlist";
   const d = data as Rec;
   const items = d.items as unknown[] | undefined;
-  if (!items || items.length === 0) return "No tracks";
+  if (!items || items.length === 0) return "No items in playlist";
   return numberedList(items, (item) => {
+    if (typeof item !== "object" || item === null) return "(unavailable)";
     const i = item as Rec;
-    const track = i.track ?? i.item ?? i;
+    const track = "track" in i || "item" in i ? (i.track ?? i.item) : i;
     if (track === null || track === undefined) return "(unavailable)";
     return rawQueueItemLine(track);
   });
-}
-
-/** Legacy alias for {@link formatPlaylistItems}. */
-export function formatPlaylistTracks(data: unknown): string {
-  return formatPlaylistItems(data);
 }
 
 /** Formats `spotify playlist add` via `src/playlists/format.ts` (D1, D12, I1). */
