@@ -19,6 +19,7 @@ Every external system is mocked in memory and starts from its fixtures; `reset` 
 |---|---|
 | `scenarios/playlists/01-playlist-inspect.txt` | `playlist`, `playlist-list`, and `playlist-items` across URI/legacy URI/share URL/bare ID/search-then-act, `additional_types=track,episode`, raw 1-based slots (track, episode, unavailable, local), empty lists, strict pagination bounds, malformed payload rejection, and JSON/`--text` parity [PL-1, PL-2, PL-3, PL-10] |
 | `scenarios/playlists/02-playlist-create-and-update.txt` | `playlist-create` and `playlist-update` across `--name`, `--description` (including `""`), `--public\|--private`, `--collaborative\|--no-collaborative`, explicit write-target rejection of queries, conflict validation, and JSON/`--text` parity [PL-4, PL-5, PL-9, PL-10] |
+| `scenarios/playlists/03-playlist-item-mutations.txt` | `playlist-add`, `playlist-replace`, and `playlist-remove` across `--uris-file`/stdin `-`, track & episode resolution, 100-URI chunking (`add` advancing `--position`, `replace` `PUT`+`POST` & `--clear`, `remove` `--match`/raw 1-based `--index` & `DELETE` chunks), best-effort enrichment, and fail-fast validation [PL-6, PL-7, PL-8, PL-9] |
 
 ```bash
 bun run harness run scenarios/playlists

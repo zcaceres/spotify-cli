@@ -1,7 +1,10 @@
-import type { ResolvedMatch } from "../shared/entity.ts";
+import type { ItemSummary, ResolvedMatch } from "../shared/entity.ts";
 
 /** Additional item types requested on playlist read endpoints so episodes are returned (D2, D33). */
 export const PLAYLIST_ADDITIONAL_TYPES = "track,episode";
+
+/** Maximum number of item URIs Spotify accepts per `/playlists/{id}/items` mutation request (D9, D35, D36, I5). */
+export const PLAYLIST_MAX_URIS_PER_REQUEST = 100;
 
 /** Allowed error codes returned by playlist verbs and ports. */
 export type PlaylistErrorCode = "INVALID_ARGUMENT" | "NOT_FOUND" | "FORBIDDEN" | "API_ERROR" | "NETWORK_ERROR";
@@ -221,3 +224,66 @@ export type UpdatePlaylistRequest = {
 
 /** Structured CLI output for `playlist update` (D1, D37, I1). */
 export type PlaylistUpdateResult = UpdatePlaylistRequest;
+
+/** Entity types permitted in playlist item mutations (D33). */
+export type PlaylistItemType = "track" | "episode";
+
+/** Validated playlist item input before search resolution (D7, D33, I3). */
+export type ValidatedPlaylistItemInput =
+  | {
+      /** Already resolved canonical track or episode URI. */
+      readonly kind: "uri";
+      /** Item entity type (`track` or `episode`). */
+      readonly type: PlaylistItemType;
+      /** Spotify item ID. */
+      readonly id: string;
+      /** Canonical Spotify URI. */
+      readonly uri: string;
+    }
+  | {
+      /** Natural-language search query to resolve via search-then-act. */
+      readonly kind: "query";
+      /** Target entity type (`track` or `episode`). */
+      readonly type: PlaylistItemType;
+      /** Trimmed search query text. */
+      readonly query: string;
+    };
+
+/** Resolved playlist item ready for mutation and optional enrichment (D12, D33, D36). */
+export type ResolvedPlaylistItem = {
+  /** Item entity type (`track` or `episode`). */
+  readonly type: PlaylistItemType;
+  /** Spotify item ID. */
+  readonly id: string;
+  /** Canonical Spotify URI. */
+  readonly uri: string;
+  /** Optional pre-resolved summary (populated during search-then-act). */
+  readonly summary?: ItemSummary;
+};
+
+/** Snapshot response returned by Spotify's playlist item mutation endpoints. */
+export type PlaylistSnapshotResponse = {
+  /** New playlist snapshot ID after the mutation. */
+  readonly snapshot_id: string;
+};
+
+/** Structured CLI output for `playlist add`, `playlist replace`, and `playlist remove` (D1, D12, D35, D36, I1, I8). */
+export type PlaylistMutationResult =
+  | {
+      /** Mutation outcome (`added`, `replaced`, or `removed`). */
+      readonly status: "added" | "replaced" | "removed";
+      /** Final Spotify playlist snapshot ID after all chunks complete. */
+      readonly snapshot_id: string;
+      /** Ordered list of mutated Spotify URIs. */
+      readonly uris: readonly string[];
+      /** Best-effort enriched item summaries when available. */
+      readonly items?: readonly ItemSummary[];
+      /** Search-then-act traces for any inputs resolved via catalog search. */
+      readonly searched?: readonly ResolvedMatch[];
+    }
+  | {
+      /** Playlist cleared outcome (`playlist replace --clear`). */
+      readonly status: "cleared";
+      /** Final Spotify playlist snapshot ID after clearing. */
+      readonly snapshot_id: string;
+    };

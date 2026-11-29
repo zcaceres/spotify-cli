@@ -27,7 +27,7 @@ Where this journey lives in the code. Each noun is a type in the context's `noun
 
 | Context | Nouns | Verbs | Queries | Harness commands |
 |---|---|---|---|---|
-| `src/playlists/` | `Playlist`, `PlaylistSummary`, `PlaylistItem`, `PlaylistItemEntry`, `PlaylistListPage`, `PlaylistItemsPage`, `PlaylistTarget`, `PlaylistPagination`, `PlaylistError`, `CreatePlaylistRequest`, `UpdatePlaylistRequest`, `PlaylistUpdateResult`, *(Slice 03)* `PlaylistMutationInput`, `PlaylistRemoveSelectors`, `PlaylistMutationResult` | `validatePlaylistTarget`, `validatePlaylistPagination`, `parsePlaylist`, `parsePlaylistList`, `parsePlaylistItems`, `validateCreatePlaylist`, `validateUpdatePlaylist`, *(Slice 03)* `parseBatchLines`, `validatePlaylistItemInputs`, `chunkPlaylistUris`, `selectItemsToRemove` | *(none)* | `playlist`, `playlist-list`, `playlist-items`, `playlist-create`, `playlist-update`, *(Slice 03)* `playlist-add`, `playlist-remove`, `playlist-replace` |
+| `src/playlists/` | `Playlist`, `PlaylistSummary`, `PlaylistItem`, `PlaylistItemEntry`, `PlaylistListPage`, `PlaylistItemsPage`, `PlaylistTarget`, `PlaylistPagination`, `PlaylistError`, `CreatePlaylistRequest`, `UpdatePlaylistRequest`, `PlaylistUpdateResult`, `PlaylistItemType`, `ValidatedPlaylistItemInput`, `ResolvedPlaylistItem`, `PlaylistSnapshotResponse`, `PlaylistMutationResult` | `validatePlaylistTarget`, `validatePlaylistPagination`, `parsePlaylist`, `parsePlaylistList`, `parsePlaylistItems`, `validateCreatePlaylist`, `validateUpdatePlaylist`, `parseBatchLines`, `validatePlaylistItemType`, `validateInsertPosition`, `validatePlaylistItemInputs`, `chunkPlaylistUris`, `parseRemoveIndices`, `selectItemsToRemove`, `dedupeResolvedPlaylistItems` | *(none)* | `playlist`, `playlist-list`, `playlist-items`, `playlist-create`, `playlist-update`, `playlist-add`, `playlist-remove`, `playlist-replace` |
 | `src/shared/` | `EntityType`, `EntityReference`, `ItemSummary`, `ResolvedMatch` | `parseEntityReference` | — | *(reused across target and item parsing)* |
 
 ## External systems
@@ -36,8 +36,8 @@ Every system outside ours is mocked in `src/integrations/<system>/`; world comma
 
 | System | What we need from it | World commands |
 |---|---|---|
-| `spotify-api` | Playlist endpoints (`GET /playlists/{id}`, `GET /me/playlists`, `GET/POST/PUT/DELETE /playlists/{id}/items`, `POST /me/playlists`, `PUT /playlists/{id}`), catalog search (`type=playlist|track|episode`) & item lookup, `additional_types=track,episode` query tracking, `404`/`403`/malformed payloads | `spotify playlist <default\|mixed\|empty\|malformed>`, `spotify playlists <default\|empty\|malformed>`, `spotify search-empty`, `spotify lookup-fail`, `spotify next-status <status>`, `spotify last-query`, `spotify calls` |
-| `filesystem` / `stdin` *(Slice 03)* | Reading `--uris-file <path>` (including missing/unreadable errors) and piped stdin `-` | *(Slice 03)* `fs write <path> <content>`, `fs remove <path>`, `stdin set <content>` |
+| `spotify-api` | Playlist endpoints (`GET /playlists/{id}`, `GET /me/playlists`, `GET/POST/PUT/DELETE /playlists/{id}/items`, `POST /me/playlists`, `PUT /playlists/{id}`), catalog search (`type=playlist|track|episode`) & item lookup, `additional_types=track,episode` query tracking, `404`/`403`/malformed payloads | `spotify playlist <default\|mixed\|empty\|malformed>`, `spotify playlists <default\|empty\|malformed>`, `spotify search-empty`, `spotify lookup-fail`, `spotify next-status <status>`, `spotify last-query`, `spotify queries`, `spotify clear-queries`, `spotify calls` |
+| `filesystem` / `stdin` | Reading `--uris-file <path>` (including missing/unreadable errors) and piped stdin `-` | `store write-file <path> <content...>`, `store write-bulk-uris <path> <count>`, `store remove-file <path>`, `terminal stdin <content...>` |
 
 ## Slices
 
@@ -50,11 +50,11 @@ turned up. Each has a [spec](specs/) and a scenario in `scenarios/playlists/`.
 
 1. **01: Playlist Inspect** *(tracer bullet)* — Inspect `playlist`, `playlist list`, and `playlist items` with `additional_types=track,episode`, read target resolution (URI, legacy user URI, share URL, bare ID, search-then-act), raw 1-based slots across tracks/episodes/local/unavailable entries, strict pagination validation, malformed payload edge errors, and JSON/`--text` parity. Covers PL-1, PL-2, PL-3, PL-10. ([spec](specs/01-playlist-inspect/spec.md), `scenarios/playlists/01-playlist-inspect.txt`)
 2. **02: Playlist Create & Update** — `playlist create` (`--description`, `--public|--private`, `--collaborative`) and `playlist update` (explicit playlist target, `--name`, `--description`, `--public|--private`, `--collaborative|--no-collaborative`, rejecting empty updates & `--public` + `--collaborative`). Covers PL-4, PL-5, PL-9 (create/update errors). ([spec](specs/02-playlist-create-and-update/spec.md), `scenarios/playlists/02-playlist-create-and-update.txt`)
+3. **03: Playlist Item Mutations (`add`, `remove`, `replace`)** — `--uris-file` & stdin `-`, track + episode resolution (`--type track|episode`), 100-URI chunking (`add` with advancing `--position`, `replace` via `PUT`+`POST` & `--clear`, `remove` with `--match` & raw 1-based `--index` + deduplicated `DELETE` chunks), and best-effort enrichment (`snapshot_id` + `items` + `searched`). Covers PL-6, PL-7, PL-8, PL-9. ([spec](specs/03-playlist-item-mutations/spec.md), `scenarios/playlists/03-playlist-item-mutations.txt`)
 
 ### Next
 
-1. **03: Playlist Item Mutations (`add`, `remove`, `replace`)** — `--uris-file` & stdin `-`, track + episode resolution (`--type track|episode`), 100-URI chunking (`add` with advancing `--position`, `replace` via `PUT`+`POST` & `--clear`, `remove` with `--match` & raw 1-based `--index` + deduplicated `DELETE` chunks), and best-effort enrichment (`snapshot_id` + `items` + `searched`). Covers PL-6, PL-7, PL-8, PL-9.
-2. **04: Production CLI Wiring** — Wire `src/integrations/spotify-api/real-playlists.ts`, `src/commands/playlists.ts`, `src/commands/index.ts` (rename `playlist tracks` → `playlist items`, add `playlist replace`, drop `playlist rename`), `src/formatters.ts`, `src/parse.ts` (unreadable `--uris-file` → `argsError`), tests, and `docs/commands.md`. Covers PL-1 through PL-10, D4, D6.
+1. **04: Production CLI Wiring** — Wire `src/integrations/spotify-api/real-playlists.ts`, `src/commands/playlists.ts`, `src/commands/index.ts` (rename `playlist tracks` → `playlist items`, add `playlist replace`, drop `playlist rename`), `src/formatters.ts`, `src/parse.ts` (unreadable `--uris-file` → `argsError`), tests, and `docs/commands.md`. Covers PL-1 through PL-10, D4, D6.
 
 ## Deferred
 
