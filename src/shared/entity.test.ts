@@ -56,6 +56,36 @@ describe("parseEntityReference (D7, D10, I3)", () => {
     });
   });
 
+  it("parses open.spotify.com share URLs with uppercase or mixed-case scheme and host while preserving ID case", () => {
+    expect(parseEntityReference("HTTPS://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT")).toEqual({
+      ok: true,
+      value: {
+        kind: "uri",
+        type: "track",
+        id: "4cOdK2wGLETKBW3PvgPWqT",
+        uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+      },
+    });
+    expect(parseEntityReference("https://OPEN.SPOTIFY.COM/track/4cOdK2wGLETKBW3PvgPWqT?si=abc")).toEqual({
+      ok: true,
+      value: {
+        kind: "uri",
+        type: "track",
+        id: "4cOdK2wGLETKBW3PvgPWqT",
+        uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+      },
+    });
+    expect(parseEntityReference("HtTpS://Open.Spotify.Com/intl-de/episode/512ojhOuo1ktJprKbVcKyQ/")).toEqual({
+      ok: true,
+      value: {
+        kind: "uri",
+        type: "episode",
+        id: "512ojhOuo1ktJprKbVcKyQ",
+        uri: "spotify:episode:512ojhOuo1ktJprKbVcKyQ",
+      },
+    });
+  });
+
   it("recognizes 22-character base-62 bare IDs and falls back to search query", () => {
     expect(parseEntityReference("4cOdK2wGLETKBW3PvgPWqT")).toEqual({
       ok: true,
@@ -84,6 +114,10 @@ describe("parseEntityReference (D7, D10, I3)", () => {
     expect(parseEntityReference("https://open.spotify.com/track/")).toEqual({
       ok: false,
       error: "Malformed Spotify URL: https://open.spotify.com/track/",
+    });
+    expect(parseEntityReference("https://open.spotify.com:8443/track/4cOdK2wGLETKBW3PvgPWqT")).toEqual({
+      ok: false,
+      error: "Malformed Spotify URL: https://open.spotify.com:8443/track/4cOdK2wGLETKBW3PvgPWqT",
     });
   });
 });

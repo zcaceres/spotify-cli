@@ -5,7 +5,7 @@ import {
   type CurrentlyPlaying,
   type CurrentlyPlayingType,
   type Device,
-  type EpisodeItem,
+  type Episode,
   type PlayableItem,
   type PlaybackContext,
   type PlaybackError,
@@ -25,7 +25,7 @@ import {
   type RepeatState,
   type SeekRequest,
   type ShuffleRequest,
-  type TrackItem,
+  type Track,
   type TransferRequest,
   type ValidatedPlayInput,
   type ValidatedQueueAddInput,
@@ -117,7 +117,7 @@ function parseStrictInt(raw: string): number | undefined {
   return parsed;
 }
 
-function normalizeTrack(raw: z.infer<typeof RawTrackSchema>): TrackItem {
+function normalizeTrack(raw: z.infer<typeof RawTrackSchema>): Track {
   return {
     type: "track",
     id: raw.id,
@@ -129,7 +129,7 @@ function normalizeTrack(raw: z.infer<typeof RawTrackSchema>): TrackItem {
   };
 }
 
-function normalizeEpisode(raw: z.infer<typeof RawEpisodeSchema>): EpisodeItem {
+function normalizeEpisode(raw: z.infer<typeof RawEpisodeSchema>): Episode {
   return {
     type: "episode",
     id: raw.id,
@@ -484,7 +484,7 @@ export function validateTransfer(
 
 /**
  * Classify a non-2xx Spotify playback HTTP error, mapping `NO_ACTIVE_DEVICE` (`404`) and `PREMIUM_REQUIRED` (`403`)
- * to dedicated error codes while preserving `NOT_FOUND`, `FORBIDDEN`, and `API_ERROR` (D9, D13, D29).
+ * to dedicated error codes while preserving `NOT_FOUND`, `FORBIDDEN`, and `API_ERROR` (D9, D13, D29, D31).
  *
  * @param status - HTTP status code returned by Spotify.
  * @param body - Raw parsed JSON error body (if any).

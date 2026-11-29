@@ -7,20 +7,20 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 
 The designs, flows, tickets and documents behind this journey, from its design session.
 
-- [REQUIREMENTS.md](../../../REQUIREMENTS.md): D1–D3, D5–D7, D9–D10, D12–D13, D24–D30, and I1–I3, I7–I8.
+- [REQUIREMENTS.md](../../../REQUIREMENTS.md): D1–D3, D5–D7, D9–D10, D12–D13, D24–D31, and I1–I3, I7–I8.
 - Legacy playback implementation: `src/commands/player.ts`, `src/api/player.ts`, `src/schemas/player.ts`, `src/identify.ts`, `src/resolve.ts`, `src/parse.ts`, `src/formatters.ts`, `src/commands/index.ts`, `fixtures/{now,devices,queue,recent}.json`.
 - [Spotify Web API Player Reference](https://developer.spotify.com/documentation/web-api/reference/get-information-about-the-users-current-playback): `/me/player`, `/me/player/currently-playing`, `/me/player/devices`, `/me/player/queue`, `/me/player/recently-played`, transport & transfer endpoints, `additional_types=track,episode`, and `NO_ACTIVE_DEVICE` / `PREMIUM_REQUIRED` error reasons.
 
 ## Shape
 
-A Human Listener or Agent / Script with an active Auth Session inspects active Playback State (`player state`, `now`),
-available Devices (`devices`), Queue (`queue`), and Play History (`recent`) — handling idle (`204`), paused, track,
-episode, and advertisement states cleanly with full JSON and `--text` parity. The actor controls transport (`pause`,
-`next`, `prev`, `seek`, `volume`, `shuffle`, `repeat`) and transfers playback between devices (`transfer`), starts or
-resumes playback (`play`) from URIs, share URLs, bare IDs, containers, or search queries, and queues tracks or episodes
-(`queue add`) with consistent best-effort enrichment. Invalid arguments and malformed/incompatible URIs fail fast
-client-side (`ExitCode.ARGS`), zero-match searches fail fast (`NOT_FOUND`), and Spotify `NO_ACTIVE_DEVICE` /
-`PREMIUM_REQUIRED` errors surface as dedicated typed error codes (`ExitCode.API`).
+A Human Listener or Agent / Script with an active Auth Session inspects active Playback State (`player state`),
+Currently Playing (`now`), available Devices (`devices`), Queue (`queue`), and Play History (`recent`) — handling idle
+(`204`), paused, track, episode, and advertisement states cleanly with full JSON and `--text` parity. The actor controls
+transport (`pause`, `next`, `prev`, `seek`, `volume`, `shuffle`, `repeat`) and transfers playback between devices
+(`transfer`), starts or resumes playback (`play`) from URIs, share URLs, bare IDs, containers, or search queries, and
+queues tracks or episodes (`queue add`) with consistent best-effort enrichment. Invalid arguments and
+malformed/incompatible URIs fail fast client-side (`ExitCode.ARGS`), zero-match searches fail fast (`NOT_FOUND`), and
+Spotify `NO_ACTIVE_DEVICE` / `PREMIUM_REQUIRED` errors surface as dedicated typed error codes (`ExitCode.API`).
 
 ## Contexts, verbs and queries
 
@@ -29,7 +29,7 @@ Where this journey lives in the code. Each noun is a type in the context's `noun
 
 | Context | Nouns | Verbs | Queries | Harness commands |
 |---|---|---|---|---|
-| `src/playback/` | `Device`, `PlayableItem`, `PlaybackContext`, `PlaybackState`, `CurrentlyPlaying`, `Queue`, `PlayHistoryEntry`, `PlayHistory`, `RecentQuery`, `PlaybackError`, `SeekRequest`, `VolumeRequest`, `ShuffleRequest`, `RepeatRequest`, `TransferRequest`, `TransportResult`, `PlayRequest`, `PlayResult`, `QueueAddRequest`, `QueueAddResult` | `validateRecentQuery`, `parsePlaybackState`, `parseCurrentlyPlaying`, `parseDevices`, `parseQueue`, `parsePlayHistory`, `validateSeek`, `validateVolume`, `validateShuffle`, `validateRepeat`, `validateTransfer`, `classifyPlaybackError`, `validatePlayInput`, `buildPlayRequest`, `validateQueueAddInput` | *(none)* | `player-state`, `now`, `devices`, `queue`, `recent`, `pause`, `next`, `prev`, `seek`, `volume`, `shuffle`, `repeat`, `transfer`, `play`, `queue-add` |
+| `src/playback/` | `Device`, `Track`, `Episode`, `PlayableItem`, `PlaybackContext`, `PlaybackState`, `CurrentlyPlaying`, `Queue`, `PlayHistoryEntry`, `PlayHistory`, `RecentQuery`, `PlaybackError`, `SeekRequest`, `VolumeRequest`, `ShuffleRequest`, `RepeatRequest`, `TransferRequest`, `TransportResult`, `PlayRequest`, `PlayResult`, `QueueAddRequest`, `QueueAddResult` | `validateRecentQuery`, `parsePlaybackState`, `parseCurrentlyPlaying`, `parseDevices`, `parseQueue`, `parsePlayHistory`, `validateSeek`, `validateVolume`, `validateShuffle`, `validateRepeat`, `validateTransfer`, `classifyPlaybackError`, `validatePlayInput`, `buildPlayRequest`, `validateQueueAddInput` | *(none)* | `player-state`, `now`, `devices`, `queue`, `recent`, `pause`, `next`, `prev`, `seek`, `volume`, `shuffle`, `repeat`, `transfer`, `play`, `queue-add` |
 | `src/shared/` | `EntityType`, `EntityReference`, `ItemSummary`, `ResolvedMatch` | `parseEntityReference` | — | *(exercised via `play`, `queue-add`)* |
 
 ## External systems
@@ -38,7 +38,7 @@ Every system outside ours is mocked in `src/integrations/<system>/`; world comma
 
 | System | What we need from it | World commands |
 |---|---|---|
-| `spotify-api` | Player inspect endpoints (`GET /me/player`, `/me/player/currently-playing`, `/me/player/devices`, `/me/player/queue`, `/me/player/recently-played`), transport/transfer/play/queue-add endpoints, search & metadata lookup, `additional_types` query tracking, `204` idle, `NO_ACTIVE_DEVICE`, `PREMIUM_REQUIRED`, malformed payloads | `spotify playback <track\|paused\|episode\|ad\|idle\|malformed>`, `spotify devices <default\|empty>`, `spotify queue <default\|episode\|empty>`, `spotify recent <default\|empty>`, `spotify last-query`, *(Slice 02+)* `spotify next-reason <status> <reason>`, *(Slice 03)* `spotify search-empty` |
+| `spotify-api` | Player inspect endpoints (`GET /me/player`, `/me/player/currently-playing`, `/me/player/devices`, `/me/player/queue`, `/me/player/recently-played`), transport/transfer/play/queue-add endpoints, search & metadata lookup, `additional_types` query tracking, `204` idle, `NO_ACTIVE_DEVICE`, `PREMIUM_REQUIRED`, malformed payloads | `spotify playback <track\|paused\|episode\|ad\|idle\|malformed>`, `spotify devices <default\|empty>`, `spotify queue <default\|episode\|empty>`, `spotify recent <default\|empty>`, `spotify last-query`, `spotify calls`, `spotify next-reason <status> <reason> [message...]`, `spotify search-empty`, `spotify lookup-fail` |
 
 ## Slices
 

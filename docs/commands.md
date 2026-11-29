@@ -255,13 +255,13 @@ $ spotify devices
 Transfer playback to a different device.
 
 ```sh
-$ spotify transfer <device_id> [--play]
+$ spotify transfer <device_id> [--play[=true|false]]
 ```
 
 | Option | Type | Description |
 |---|---|---|
 | `<device_id>` | `string` | Target device ID |
-| `--play` | `boolean` | Start playback on the new device |
+| `--play[=true\|false]` | `boolean` | Start playback on the new device (`--play` or `--play=true`), keep paused (`--play=false`), or omit to leave playback state unchanged |
 
 ### recent <Badge type="info" text="PLAYER" />
 
@@ -708,7 +708,7 @@ All commands use the same exit codes.
 Errors are written to stderr as JSON (or plaintext with `--text`):
 
 ```json
-{ "error": "No active device found", "details": { "code": "NO_ACTIVE_DEVICE", "status": 404, "path": "/me/player/seek" } }
+{ "error": "No active device found", "details": { "code": "NO_ACTIVE_DEVICE" } }
 ```
 
 ```sh

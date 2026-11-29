@@ -106,4 +106,55 @@ describe("createRealSpotifyPlayback", () => {
       options: { method: "POST", params: { uri: "spotify:episode:ep1", device_id: "d1" } },
     });
   });
+
+  it("parses SimplifiedEpisodeObject without show from /search while preserving show.name on /episodes/{id}", async () => {
+    const { fetch } = createFakeFetch((path) => {
+      if (path === "/search") {
+        return {
+          episodes: {
+            items: [
+              {
+                id: "512ojhOuo1ktJprKbVcKyQ",
+                name: "How Sound Works",
+                uri: "spotify:episode:512ojhOuo1ktJprKbVcKyQ",
+                type: "episode",
+                duration_ms: 1800000,
+              },
+            ],
+          },
+        };
+      }
+      if (path === "/episodes/512ojhOuo1ktJprKbVcKyQ") {
+        return {
+          id: "512ojhOuo1ktJprKbVcKyQ",
+          name: "How Sound Works",
+          show: { name: "Science Podcast" },
+        };
+      }
+      return undefined;
+    });
+    const playback = createRealSpotifyPlayback(fetch);
+
+    const searched = await playback.searchTopItem("How Sound Works", "episode");
+    const lookedUp = await playback.lookupItemSummary("episode", "512ojhOuo1ktJprKbVcKyQ");
+
+    expect(searched).toEqual({
+      ok: true,
+      value: {
+        type: "episode",
+        id: "512ojhOuo1ktJprKbVcKyQ",
+        name: "How Sound Works",
+        show: "unknown",
+      },
+    });
+    expect(lookedUp).toEqual({
+      ok: true,
+      value: {
+        type: "episode",
+        id: "512ojhOuo1ktJprKbVcKyQ",
+        name: "How Sound Works",
+        show: "Science Podcast",
+      },
+    });
+  });
 });
