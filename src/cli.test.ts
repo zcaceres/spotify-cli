@@ -122,10 +122,15 @@ describe("subcommand resolution", () => {
     expect(result.args.positional).toEqual([]);
   });
 
-  test("resolves playlist tracks subcommand", () => {
-    const result = parseArgs(argv("playlist", "tracks", "abc123"));
-    expect(result.command).toBe("playlist tracks");
-    expect(result.args.positional).toEqual(["abc123"]);
+  test("resolves playlist items and playlist replace subcommands (D3, D4, D6, D35)", () => {
+    const itemsRes = parseArgs(argv("playlist", "items", "abc123"));
+    expect(itemsRes.command).toBe("playlist items");
+    expect(itemsRes.args.positional).toEqual(["abc123"]);
+
+    const replaceRes = parseArgs(argv("playlist", "replace", "--clear", "abc123"));
+    expect(replaceRes.command).toBe("playlist replace");
+    expect(replaceRes.args.flags.clear).toBe("");
+    expect(replaceRes.args.positional).toEqual(["abc123"]);
   });
 
   test("resolves playlist add subcommand", () => {
@@ -158,8 +163,8 @@ describe("subcommand resolution", () => {
 
 describe("subcommand flags and positional args", () => {
   test("subcommand with flags parses correctly", () => {
-    const result = parseArgs(argv("playlist", "tracks", "abc123", "--limit", "50", "--offset", "10"));
-    expect(result.command).toBe("playlist tracks");
+    const result = parseArgs(argv("playlist", "items", "abc123", "--limit", "50", "--offset", "10"));
+    expect(result.command).toBe("playlist items");
     expect(result.args.positional).toEqual(["abc123"]);
     expect(result.args.flags.limit).toBe("50");
     expect(result.args.flags.offset).toBe("10");

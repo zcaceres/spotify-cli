@@ -12,8 +12,8 @@ import type {
 } from "./nouns.ts";
 
 function formatVisibility(isPublic: boolean | null, collaborative: boolean): string {
-  const vis = isPublic === true ? "public" : isPublic === false ? "private" : "unknown";
-  return collaborative ? `${vis}, collaborative` : vis;
+  const visibility = isPublic === true ? "public" : isPublic === false ? "private" : "unknown";
+  return collaborative ? `${visibility}, collaborative` : visibility;
 }
 
 function formatSummaryMatch(summary: ItemSummary): string {
@@ -41,9 +41,9 @@ function formatSearchedLines(searched: readonly ResolvedMatch[] | undefined): st
 }
 
 function formatPlaylistSummaryRow(index: number, item: PlaylistSummary): string {
-  const vis = formatVisibility(item.public, item.collaborative);
-  const desc = item.description !== "" ? ` — ${item.description}` : "";
-  return `${index}. ${item.name} by ${item.owner} (${item.total} items, ${vis}) [id=${item.id}, snapshot=${item.snapshot_id}]${desc}`;
+  const visibility = formatVisibility(item.public, item.collaborative);
+  const descriptionSuffix = item.description !== "" ? ` — ${item.description}` : "";
+  return `${index}. ${item.name} by ${item.owner} (${item.total} items, ${visibility}) [id=${item.id}, snapshot=${item.snapshot_id}]${descriptionSuffix}`;
 }
 
 function formatPlaylistItemRow(item: PlaylistItem): string {

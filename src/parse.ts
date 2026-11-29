@@ -134,7 +134,13 @@ export function loadVariadicInputs(
 
   const filePath = flags[fileFlag];
   if (filePath !== undefined && filePath !== "") {
-    out.push(...parseLines(readFileSync(filePath, "utf8")));
+    let content: string;
+    try {
+      content = readFileSync(filePath, "utf8");
+    } catch {
+      throw argsError(`Cannot read --${fileFlag}: ${filePath}`, ErrorCode.INVALID_ARGUMENT);
+    }
+    out.push(...parseLines(content));
   }
 
   return out;

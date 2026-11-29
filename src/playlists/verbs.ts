@@ -571,21 +571,21 @@ export function selectItemsToRemove(
     if (trimmed === "") {
       return err(invalidArgument("--match cannot be empty"));
     }
-    const lower = trimmed.toLowerCase();
+    const searchQuery = trimmed.toLowerCase();
     const matches: ResolvedPlaylistItem[] = [];
     for (const slot of allItems) {
       const entry = slot.entry;
       switch (entry.kind) {
         case "track": {
-          const hay = `${entry.name} ${entry.artists.join(", ")}`.toLowerCase();
-          if (hay.includes(lower)) {
+          const searchableText = `${entry.name} ${entry.artists.join(", ")}`.toLowerCase();
+          if (searchableText.includes(searchQuery)) {
             matches.push({ type: "track", id: entry.id, uri: entry.uri });
           }
           break;
         }
         case "episode": {
-          const hay = `${entry.name} ${entry.show}`.toLowerCase();
-          if (hay.includes(lower)) {
+          const searchableText = `${entry.name} ${entry.show}`.toLowerCase();
+          if (searchableText.includes(searchQuery)) {
             matches.push({ type: "episode", id: entry.id, uri: entry.uri });
           }
           break;
