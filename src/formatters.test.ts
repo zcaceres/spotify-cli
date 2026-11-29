@@ -22,7 +22,9 @@ import {
   formatPlaylist,
   formatPlaylistAdd,
   formatPlaylistCreate,
+  formatPlaylistItems,
   formatPlaylistRemove,
+  formatPlaylistReplace,
   formatPlaylists,
   formatPlaylistTracks,
   formatPrev,
@@ -594,6 +596,39 @@ describe("formatPlaylistRemove", () => {
 describe("formatPlaylistCreate", () => {
   test("formats created playlist", () => {
     expect(formatPlaylistCreate(fixtures.playlistCreated)).toBe("Created playlist: Test Playlist");
+  });
+
+  test("formats normalized playlist, playlist items, and playlist replace/clear with full parity (D1, D32, D35)", () => {
+    expect(
+      formatPlaylistItems({
+        items: [
+          {
+            position: 1,
+            added_at: "2026-03-14T18:03:21Z",
+            added_by: "alice",
+            is_local: false,
+            entry: {
+              kind: "episode",
+              id: "e1",
+              uri: "spotify:episode:e1",
+              name: "Ep 1",
+              show: "Show",
+              duration_ms: 1000,
+            },
+          },
+          { position: 2, added_at: null, added_by: null, is_local: false, entry: { kind: "unavailable" } },
+        ],
+        total: 2,
+        limit: 100,
+        offset: 0,
+      }),
+    ).toBe(
+      "1. [episode] Ep 1 - Show [added_at=2026-03-14T18:03:21Z]\n2. (unavailable)\nShowing 1-2 of 2 items (offset=0, limit=100)",
+    );
+
+    expect(formatPlaylistReplace({ status: "cleared", snapshot_id: "snap_9" })).toBe(
+      "Cleared playlist (snapshot=snap_9)",
+    );
   });
 });
 

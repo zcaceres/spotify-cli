@@ -60,10 +60,10 @@ import {
   playlistAddCommand,
   playlistCommand,
   playlistCreateCommand,
+  playlistItemsCommand,
   playlistRemoveCommand,
-  playlistRenameCommand,
+  playlistReplaceCommand,
   playlistsCommand,
-  playlistTracksCommand,
   playlistUpdateCommand,
 } from "./playlists.js";
 import { searchCommand } from "./search.js";
@@ -499,7 +499,7 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: playlistCommand,
       description: "Get playlist details",
-      usage: "spotify playlist <id>",
+      usage: "spotify playlist <id|uri|url|query>",
       textFormat: fmt.formatPlaylist,
     },
   ],
@@ -508,34 +508,46 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: playlistsCommand,
       description: "List your playlists",
-      usage: "spotify playlist list [--limit N] [--offset N]",
+      usage: "spotify playlist list [--limit <1-50>] [--offset <n>]",
       textFormat: fmt.formatPlaylists,
     },
   ],
   [
-    "playlist tracks",
+    "playlist items",
     {
-      handler: playlistTracksCommand,
-      description: "List playlist tracks",
-      usage: "spotify playlist tracks <id> [--limit N] [--offset N]",
-      textFormat: fmt.formatPlaylistTracks,
+      handler: playlistItemsCommand,
+      description: "List playlist items (tracks, episodes, local, unavailable)",
+      usage: "spotify playlist items <id|uri|url|query> [--limit <1-100>] [--offset <n>]",
+      textFormat: fmt.formatPlaylistItems,
     },
   ],
   [
     "playlist add",
     {
       handler: playlistAddCommand,
-      description: "Add tracks to playlist",
-      usage: "spotify playlist add <playlist_id> [<uri>...] [--uris-file <path>] [-] [--position N]",
+      description: "Add tracks or episodes to a playlist",
+      usage:
+        "spotify playlist add <id|uri|url> [<uri>...] [--uris-file <path>] [-] [--type track|episode] [--position <n>]",
       textFormat: fmt.formatPlaylistAdd,
+    },
+  ],
+  [
+    "playlist replace",
+    {
+      handler: playlistReplaceCommand,
+      description: "Replace all items in a playlist (or clear with --clear)",
+      usage:
+        "spotify playlist replace <id|uri|url> ([<uri>...] [--uris-file <path>] [-] [--type track|episode] | --clear)",
+      textFormat: fmt.formatPlaylistReplace,
     },
   ],
   [
     "playlist remove",
     {
       handler: playlistRemoveCommand,
-      description: "Remove tracks from playlist",
-      usage: "spotify playlist remove <playlist_id> [<uri>...] [--uris-file <path>] [-] [--match name] [--index N]",
+      description: "Remove tracks or episodes from a playlist",
+      usage:
+        "spotify playlist remove <id|uri|url> [<uri>...] [--uris-file <path>] [-] [--type track|episode] [--match <text>] [--index <n>]",
       textFormat: fmt.formatPlaylistRemove,
     },
   ],
@@ -544,17 +556,8 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: playlistCreateCommand,
       description: "Create a new playlist",
-      usage: "spotify playlist create <name> [--description ...] [--public]",
+      usage: "spotify playlist create <name> [--description <text>] [--public|--private] [--collaborative]",
       textFormat: fmt.formatPlaylistCreate,
-    },
-  ],
-  [
-    "playlist rename",
-    {
-      handler: playlistRenameCommand,
-      description: "Rename a playlist",
-      usage: "spotify playlist rename <id> <new_name>",
-      textFormat: fmt.formatPlaylistRename,
     },
   ],
   [
@@ -563,7 +566,7 @@ export const commands = new Map<string, CommandDef>([
       handler: playlistUpdateCommand,
       description: "Update playlist details (name, description, public, collaborative)",
       usage:
-        "spotify playlist update <id> [--name <text>] [--description <text>] [--public|--private] [--collaborative|--no-collaborative]",
+        "spotify playlist update <id|uri|url> [--name <text>] [--description <text>] [--public|--private] [--collaborative|--no-collaborative]",
       textFormat: fmt.formatPlaylistUpdate,
     },
   ],

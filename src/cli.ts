@@ -7,7 +7,16 @@ import { formatCommandHelp, formatHelp, formatVersion } from "./formatters.js";
 import { handleError, output, setOutputMode, setTextFormatter } from "./output.js";
 
 /** Registered boolean CLI flags that never consume a following positional argument (D13, I7). */
-const BOOLEAN_FLAGS = new Set(["help", "no-browser", "play", "public", "private", "collaborative", "no-collaborative"]);
+const BOOLEAN_FLAGS = new Set([
+  "help",
+  "no-browser",
+  "play",
+  "public",
+  "private",
+  "collaborative",
+  "no-collaborative",
+  "clear",
+]);
 
 /** Collect subcommands for a given parent command prefix. */
 function getSubcommands(parent: string): Record<string, string> {

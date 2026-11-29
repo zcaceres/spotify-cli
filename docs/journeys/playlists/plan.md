@@ -51,10 +51,11 @@ turned up. Each has a [spec](specs/) and a scenario in `scenarios/playlists/`.
 1. **01: Playlist Inspect** *(tracer bullet)* — Inspect `playlist`, `playlist list`, and `playlist items` with `additional_types=track,episode`, read target resolution (URI, legacy user URI, share URL, bare ID, search-then-act), raw 1-based slots across tracks/episodes/local/unavailable entries, strict pagination validation, malformed payload edge errors, and JSON/`--text` parity. Covers PL-1, PL-2, PL-3, PL-10. ([spec](specs/01-playlist-inspect/spec.md), `scenarios/playlists/01-playlist-inspect.txt`)
 2. **02: Playlist Create & Update** — `playlist create` (`--description`, `--public|--private`, `--collaborative`) and `playlist update` (explicit playlist target, `--name`, `--description`, `--public|--private`, `--collaborative|--no-collaborative`, rejecting empty updates & `--public` + `--collaborative`). Covers PL-4, PL-5, PL-9 (create/update errors). ([spec](specs/02-playlist-create-and-update/spec.md), `scenarios/playlists/02-playlist-create-and-update.txt`)
 3. **03: Playlist Item Mutations (`add`, `remove`, `replace`)** — `--uris-file` & stdin `-`, track + episode resolution (`--type track|episode`), 100-URI chunking (`add` with advancing `--position`, `replace` via `PUT`+`POST` & `--clear`, `remove` with `--match` & raw 1-based `--index` + deduplicated `DELETE` chunks), and best-effort enrichment (`snapshot_id` + `items` + `searched`). Covers PL-6, PL-7, PL-8, PL-9. ([spec](specs/03-playlist-item-mutations/spec.md), `scenarios/playlists/03-playlist-item-mutations.txt`)
+4. **04: Production CLI Wiring** — Wire `src/integrations/spotify-api/real-playlists.ts`, `src/commands/playlists.ts`, `src/commands/index.ts` (rename `playlist tracks` → `playlist items`, add `playlist replace`, drop `playlist rename`), `src/formatters.ts`, `src/parse.ts` (unreadable `--uris-file` → `argsError`), tests, and `docs/commands.md`. Covers PL-1 through PL-10, D4, D6. ([spec](specs/04-cli-wiring/spec.md))
 
 ### Next
 
-1. **04: Production CLI Wiring** — Wire `src/integrations/spotify-api/real-playlists.ts`, `src/commands/playlists.ts`, `src/commands/index.ts` (rename `playlist tracks` → `playlist items`, add `playlist replace`, drop `playlist rename`), `src/formatters.ts`, `src/parse.ts` (unreadable `--uris-file` → `argsError`), tests, and `docs/commands.md`. Covers PL-1 through PL-10, D4, D6.
+*(All planned Playlists slices are complete.)*
 
 ## Deferred
 

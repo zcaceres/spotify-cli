@@ -1,67 +1,7 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { _setStdinReader } from "../parse.js";
-import { fixtures } from "../test/fixtures/index.js";
+import { describe, expect, it } from "bun:test";
+import { createSpotifyApiMock } from "../integrations/spotify-api/mock.ts";
 import type { ParsedArgs } from "./index.js";
-
-// Mock the API module before importing the commands
-const mockGetPlaylist = mock(() => Promise.resolve(fixtures.playlists.items[0]));
-const mockGetCurrentUserPlaylists = mock(() => Promise.resolve(fixtures.playlists));
-const mockGetPlaylistTracks = mock(() =>
-  Promise.resolve({
-    items: [] as Array<{ item: { name: string; uri: string; artists: Array<{ name: string }> } | null }>,
-    total: 0,
-  }),
-);
-const mockAddTracksToPlaylist = mock(() => Promise.resolve(fixtures.snapshotId));
-const mockRemoveTracksFromPlaylist = mock((_id: string, _uris: string[]) => Promise.resolve(fixtures.snapshotId));
-const mockCreatePlaylist = mock(() => Promise.resolve(fixtures.playlistCreated));
-const mockRenamePlaylist = mock((_id: string, _name: string) => Promise.resolve(undefined));
-const mockUpdatePlaylistDetails = mock(
-  (_id: string, _options: { name?: string; description?: string; public?: boolean; collaborative?: boolean }) =>
-    Promise.resolve(undefined),
-);
-
-mock.module("../api/playlists.js", () => ({
-  getPlaylist: mockGetPlaylist,
-  getCurrentUserPlaylists: mockGetCurrentUserPlaylists,
-  getPlaylistTracks: mockGetPlaylistTracks,
-  addTracksToPlaylist: mockAddTracksToPlaylist,
-  removeTracksFromPlaylist: mockRemoveTracksFromPlaylist,
-  createPlaylist: mockCreatePlaylist,
-  renamePlaylist: mockRenamePlaylist,
-  updatePlaylistDetails: mockUpdatePlaylistDetails,
-}));
-
-const mockResolveInputs = mock((inputs: string[], _type: string) => Promise.resolve({ ids: inputs, searched: [] }));
-const mockResolveItems = mock((_type: string, ids: string[]) =>
-  Promise.resolve(ids.map((id: string) => ({ type: "track", id, name: "Test", artist: "Artist", album: "Album" }))),
-);
-
-mock.module("../resolve.js", () => ({
-  resolveInputs: mockResolveInputs,
-  tryResolveItems: mockResolveItems,
-}));
-
-let captured: unknown;
-mock.module("../output.js", () => ({
-  output: (data: unknown) => {
-    captured = data;
-  },
-}));
-
-const {
-  playlistCommand,
-  playlistsCommand,
-  playlistTracksCommand,
-  playlistAddCommand,
-  playlistRemoveCommand,
-  playlistCreateCommand,
-  playlistRenameCommand,
-  playlistUpdateCommand,
-} = await import("./playlists.js");
+import { createPlaylistCommands } from "./playlists.ts";
 
 function args(
   positional: string[] = [],
@@ -71,496 +11,167 @@ function args(
   return { positional, flags, multiFlags };
 }
 
-function makeFakePlaylistResponse(tracks: Array<{ name: string; uri: string; artists: string[] }>) {
-  return {
-    items: tracks.map((t) => ({
-      item: {
-        name: t.name,
-        uri: t.uri,
-        artists: t.artists.map((a) => ({ name: a })),
-      },
-    })),
-    total: tracks.length,
-  };
+function setup(files: Record<string, string> = {}, stdinText = "") {
+  const mock = createSpotifyApiMock();
+  const outputs: unknown[] = [];
+  const cmds = createPlaylistCommands({
+    playlists: mock,
+    readFile: (path) => {
+      const content = files[path];
+      if (content === undefined) throw new Error(`ENOENT: ${path}`);
+      return content;
+    },
+    readStdin: () => stdinText,
+    writeOutput: (data) => {
+      outputs.push(data);
+    },
+  });
+  return { mock, outputs, cmds };
 }
 
-const PLAYLIST_ID = "playlist123";
-const SAMPLE_TRACKS = [
-  { name: "Danger Zone", uri: "spotify:track:aaa", artists: ["Kenny Loggins"] },
-  { name: "Thunderstruck", uri: "spotify:track:bbb", artists: ["AC/DC"] },
-  { name: "Hotel California", uri: "spotify:track:ccc", artists: ["Eagles"] },
-  { name: "Enter Sandman", uri: "spotify:track:ddd", artists: ["Metallica"] },
-  { name: "Paint It Black", uri: "spotify:track:eee", artists: ["The Rolling Stones"] },
-];
+describe("playlist inspect commands (PL-1, PL-2, PL-3, PL-10, D32-D34, D38)", () => {
+  it("fetches playlist by URI, share URL, bare ID, and search query with additional_types=track,episode", async () => {
+    const { mock, outputs, cmds } = setup();
 
-// --- playlist command ---
+    await cmds.playlistCommand(args(["spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"]));
+    expect(mock.lastQuery()).toBe("GET /playlists/37i9dQZF1DXcBWIGoYBM5M?additional_types=track,episode");
+    expect(outputs[0]).toMatchObject({ id: "37i9dQZF1DXcBWIGoYBM5M", name: "Today's Top Hits", total: 2 });
 
-describe("playlist command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockGetPlaylist.mockClear();
-  });
+    await cmds.playlistCommand(args(["Today's Top Hits"]));
+    expect(outputs[1]).toMatchObject({
+      id: "37i9dQZF1DXcBWIGoYBM5M",
+      searched: [{ query: "Today's Top Hits" }],
+    });
 
-  test("outputs playlist data", async () => {
-    await playlistCommand(args(["abc123"]));
-    expect(mockGetPlaylist).toHaveBeenCalledWith("abc123");
-    expect(captured).toEqual(fixtures.playlists.items[0]);
-  });
-
-  test("throws without id", async () => {
-    await expect(playlistCommand(args())).rejects.toThrow(/Usage/);
-  });
-});
-
-// --- playlists command ---
-
-describe("playlists command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockGetCurrentUserPlaylists.mockClear();
-  });
-
-  test("lists playlists with defaults", async () => {
-    await playlistsCommand(args());
-    expect(mockGetCurrentUserPlaylists).toHaveBeenCalledWith({ limit: undefined, offset: undefined });
-    expect(captured).toEqual(fixtures.playlists);
-  });
-
-  test("passes limit and offset", async () => {
-    await playlistsCommand(args([], { limit: "5", offset: "10" }));
-    expect(mockGetCurrentUserPlaylists).toHaveBeenCalledWith({ limit: 5, offset: 10 });
-  });
-});
-
-// --- playlist tracks command ---
-
-describe("playlist tracks command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockGetPlaylistTracks.mockClear();
-  });
-
-  test("lists tracks with pagination", async () => {
-    mockGetPlaylistTracks.mockResolvedValue(structuredClone(fixtures.playlistTracks) as never);
-    await playlistTracksCommand(args(["abc123"], { limit: "50", offset: "0" }));
-    expect(mockGetPlaylistTracks).toHaveBeenCalledWith("abc123", { limit: 50, offset: 0 });
-  });
-
-  test("works with no flags", async () => {
-    mockGetPlaylistTracks.mockResolvedValue(structuredClone(fixtures.playlistTracks) as never);
-    await playlistTracksCommand(args(["abc123"]));
-    expect(mockGetPlaylistTracks).toHaveBeenCalledWith("abc123", { limit: undefined, offset: undefined });
-  });
-
-  test("throws without id", async () => {
-    await expect(playlistTracksCommand(args())).rejects.toThrow(/Usage/);
-  });
-});
-
-// --- playlist add command ---
-
-describe("playlist add command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockAddTracksToPlaylist.mockClear();
-  });
-
-  test("adds tracks to playlist", async () => {
-    await playlistAddCommand(args(["abc123", "spotify:track:aaa", "spotify:track:bbb"]));
-    expect(mockAddTracksToPlaylist).toHaveBeenCalledWith(
-      "abc123",
-      ["spotify:track:aaa", "spotify:track:bbb"],
-      undefined,
+    await expect(cmds.playlistCommand(args(["spotify:track:4cOdK2wGLETKBW3PvgPWqT"]))).rejects.toThrow(
+      /Expected a playlist URI, got track/,
     );
-  });
-
-  test("adds tracks with position", async () => {
-    await playlistAddCommand(args(["abc123", "spotify:track:aaa"], { position: "3" }));
-    expect(mockAddTracksToPlaylist).toHaveBeenCalledWith("abc123", ["spotify:track:aaa"], 3);
-  });
-
-  test("auto-converts bare IDs to track URIs", async () => {
-    await playlistAddCommand(args(["abc123", "trackid1", "trackid2"]));
-    expect(mockAddTracksToPlaylist).toHaveBeenCalledWith(
-      "abc123",
-      ["spotify:track:trackid1", "spotify:track:trackid2"],
-      undefined,
+    await expect(cmds.playlistCommand(args(["rename", "37i9dQZF1DXcBWIGoYBM5M", "New Name"]))).rejects.toThrow(
+      /Unexpected argument: 37i9dQZF1DXcBWIGoYBM5M/,
     );
-  });
-
-  test("throws without playlist id", async () => {
-    await expect(playlistAddCommand(args())).rejects.toThrow(/Usage/);
-  });
-
-  test("throws without uris", async () => {
-    await expect(playlistAddCommand(args(["abc123"]))).rejects.toThrow(/Usage/);
-  });
-
-  describe("variadic input sources", () => {
-    let workDir: string;
-
-    beforeAll(() => {
-      workDir = mkdtempSync(join(tmpdir(), "spotify-cli-test-"));
-    });
-
-    afterAll(() => {
-      rmSync(workDir, { recursive: true, force: true });
-    });
-
-    test("reads URIs from --uris-file", async () => {
-      const filePath = join(workDir, "uris-add.txt");
-      writeFileSync(
-        filePath,
-        "# leading comment\nspotify:track:aaa\n\nspotify:track:bbb\n  spotify:track:ccc  \n# trailing\n",
-        "utf8",
-      );
-      await playlistAddCommand(args(["abc123"], { "uris-file": filePath }));
-      expect(mockAddTracksToPlaylist).toHaveBeenCalledWith(
-        "abc123",
-        ["spotify:track:aaa", "spotify:track:bbb", "spotify:track:ccc"],
-        undefined,
-      );
-    });
-
-    test("concatenates positional + --uris-file in order", async () => {
-      const filePath = join(workDir, "uris-add-2.txt");
-      writeFileSync(filePath, "spotify:track:bbb\nspotify:track:ccc\n", "utf8");
-      await playlistAddCommand(args(["abc123", "spotify:track:aaa"], { "uris-file": filePath }));
-      expect(mockAddTracksToPlaylist).toHaveBeenCalledWith(
-        "abc123",
-        ["spotify:track:aaa", "spotify:track:bbb", "spotify:track:ccc"],
-        undefined,
-      );
-    });
-
-    test("reads URIs from stdin when `-` is passed positionally", async () => {
-      const original = (): string => "";
-      _setStdinReader(() => "spotify:track:aaa\nspotify:track:bbb\n");
-      try {
-        await playlistAddCommand(args(["abc123", "-"]));
-        expect(mockAddTracksToPlaylist).toHaveBeenCalledWith(
-          "abc123",
-          ["spotify:track:aaa", "spotify:track:bbb"],
-          undefined,
-        );
-      } finally {
-        _setStdinReader(original);
-      }
-    });
-
-    test("throws when --uris-file is empty and no positional URIs given", async () => {
-      const filePath = join(workDir, "empty.txt");
-      writeFileSync(filePath, "# only comments\n\n", "utf8");
-      await expect(playlistAddCommand(args(["abc123"], { "uris-file": filePath }))).rejects.toThrow(/Usage/);
-    });
-  });
-});
-
-// --- playlist create command ---
-
-describe("playlist create command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockCreatePlaylist.mockClear();
-  });
-
-  test("creates playlist with name only", async () => {
-    await playlistCreateCommand(args(["My Playlist"]));
-    expect(mockCreatePlaylist).toHaveBeenCalledWith({ name: "My Playlist" });
-    expect(captured).toEqual(fixtures.playlistCreated);
-  });
-
-  test("creates playlist with description", async () => {
-    await playlistCreateCommand(args(["My Playlist"], { description: "A great playlist" }));
-    expect(mockCreatePlaylist).toHaveBeenCalledWith({
-      name: "My Playlist",
-      description: "A great playlist",
-    });
-  });
-
-  test("creates playlist with --public flag", async () => {
-    await playlistCreateCommand(args(["My Playlist"], { public: "" }));
-    expect(mockCreatePlaylist).toHaveBeenCalledWith({
-      name: "My Playlist",
-      public: true,
-    });
-  });
-
-  test("creates playlist with all options", async () => {
-    await playlistCreateCommand(args(["My Playlist"], { description: "desc", public: "" }));
-    expect(mockCreatePlaylist).toHaveBeenCalledWith({
-      name: "My Playlist",
-      description: "desc",
-      public: true,
-    });
-  });
-
-  test("ignores empty description string", async () => {
-    await playlistCreateCommand(args(["My Playlist"], { description: "" }));
-    expect(mockCreatePlaylist).toHaveBeenCalledWith({ name: "My Playlist" });
-  });
-
-  test("throws without name", async () => {
-    await expect(playlistCreateCommand(args())).rejects.toThrow(/Usage/);
-  });
-});
-
-// --- playlist rename command ---
-
-describe("playlist rename command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockRenamePlaylist.mockClear();
-  });
-
-  test("renames playlist with id and new name", async () => {
-    await playlistRenameCommand(args(["abc123", "New Name"]));
-    expect(mockRenamePlaylist).toHaveBeenCalledWith("abc123", "New Name");
-    expect(captured).toEqual({ id: "abc123", name: "New Name" });
-  });
-
-  test("extracts id from playlist URI", async () => {
-    await playlistRenameCommand(args(["spotify:playlist:abc123", "New Name"]));
-    expect(mockRenamePlaylist).toHaveBeenCalledWith("abc123", "New Name");
-    expect(captured).toEqual({ id: "abc123", name: "New Name" });
-  });
-
-  test("throws without id", async () => {
-    await expect(playlistRenameCommand(args())).rejects.toThrow(/Usage/);
-  });
-
-  test("throws without new name", async () => {
-    await expect(playlistRenameCommand(args(["abc123"]))).rejects.toThrow(/Usage/);
-  });
-});
-
-// --- playlist update command ---
-
-describe("playlist update command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockUpdatePlaylistDetails.mockClear();
-  });
-
-  test("updates name only", async () => {
-    await playlistUpdateCommand(args(["abc123"], { name: "New Name" }));
-    expect(mockUpdatePlaylistDetails).toHaveBeenCalledWith("abc123", { name: "New Name" });
-    expect(captured).toEqual({ id: "abc123", name: "New Name" });
-  });
-
-  test("updates description only (allows clearing with empty string)", async () => {
-    await playlistUpdateCommand(args(["abc123"], { description: "" }));
-    expect(mockUpdatePlaylistDetails).toHaveBeenCalledWith("abc123", { description: "" });
-  });
-
-  test("--public sets public=true", async () => {
-    await playlistUpdateCommand(args(["abc123"], { public: "" }));
-    expect(mockUpdatePlaylistDetails).toHaveBeenCalledWith("abc123", { public: true });
-  });
-
-  test("--private sets public=false", async () => {
-    await playlistUpdateCommand(args(["abc123"], { private: "" }));
-    expect(mockUpdatePlaylistDetails).toHaveBeenCalledWith("abc123", { public: false });
-  });
-
-  test("--collaborative sets collaborative=true", async () => {
-    await playlistUpdateCommand(args(["abc123"], { collaborative: "" }));
-    expect(mockUpdatePlaylistDetails).toHaveBeenCalledWith("abc123", { collaborative: true });
-  });
-
-  test("--no-collaborative sets collaborative=false", async () => {
-    await playlistUpdateCommand(args(["abc123"], { "no-collaborative": "" }));
-    expect(mockUpdatePlaylistDetails).toHaveBeenCalledWith("abc123", { collaborative: false });
-  });
-
-  test("updates multiple fields together", async () => {
-    await playlistUpdateCommand(args(["abc123"], { name: "New", description: "Desc", private: "", collaborative: "" }));
-    expect(mockUpdatePlaylistDetails).toHaveBeenCalledWith("abc123", {
-      name: "New",
-      description: "Desc",
-      public: false,
-      collaborative: true,
-    });
-    expect(captured).toEqual({
-      id: "abc123",
-      name: "New",
-      description: "Desc",
-      public: false,
-      collaborative: true,
-    });
-  });
-
-  test("extracts id from playlist URI", async () => {
-    await playlistUpdateCommand(args(["spotify:playlist:abc123"], { name: "New" }));
-    expect(mockUpdatePlaylistDetails).toHaveBeenCalledWith("abc123", { name: "New" });
-  });
-
-  test("throws without id", async () => {
-    await expect(playlistUpdateCommand(args())).rejects.toThrow(/Usage/);
-  });
-
-  test("throws when no field flags provided", async () => {
-    await expect(playlistUpdateCommand(args(["abc123"]))).rejects.toThrow(/At least one field/);
-  });
-
-  test("throws when both --public and --private given", async () => {
-    await expect(playlistUpdateCommand(args(["abc123"], { public: "", private: "" }))).rejects.toThrow(
-      /both --public and --private/,
+    await expect(cmds.playlistsCommand(args(["extra"]))).rejects.toThrow(/Unexpected argument: extra/);
+    await expect(cmds.playlistItemsCommand(args(["37i9dQZF1DXcBWIGoYBM5M", "extra"]))).rejects.toThrow(
+      /Unexpected argument: extra/,
     );
-  });
-
-  test("throws when both --collaborative and --no-collaborative given", async () => {
+    await expect(cmds.playlistCreateCommand(args(["Road Trip", "extra"]))).rejects.toThrow(
+      /Unexpected argument: extra/,
+    );
     await expect(
-      playlistUpdateCommand(args(["abc123"], { collaborative: "", "no-collaborative": "" })),
-    ).rejects.toThrow(/both --collaborative and --no-collaborative/);
+      cmds.playlistUpdateCommand(args(["37i9dQZF1DXcBWIGoYBM5M", "extra"], { private: "" })),
+    ).rejects.toThrow(/Unexpected argument: extra/);
+  });
+
+  it("lists user playlists and playlist items across tracks, episodes, unavailable, and local slots", async () => {
+    const { mock, outputs, cmds } = setup();
+
+    await cmds.playlistsCommand(args([], { limit: "20", offset: "0" }));
+    expect(outputs[0]).toMatchObject({ total: 2, limit: 20, offset: 0 });
+    await expect(cmds.playlistsCommand(args([], { limit: "51" }))).rejects.toThrow(/between 1 and 50/);
+
+    mock.setPlaylistMode("mixed");
+    await cmds.playlistItemsCommand(args(["37i9dQZF1DXcBWIGoYBM5M"], { limit: "2", offset: "2" }));
+    expect(mock.lastQuery()).toBe(
+      "GET /playlists/37i9dQZF1DXcBWIGoYBM5M/items?additional_types=track,episode&limit=2&offset=2",
+    );
+    expect(outputs[1]).toMatchObject({
+      total: 4,
+      offset: 2,
+      items: [
+        { position: 3, entry: { kind: "unavailable" } },
+        { position: 4, entry: { kind: "local" } },
+      ],
+    });
   });
 });
 
-// --- playlist remove command ---
+describe("playlist create & update commands (PL-4, PL-5, D4, D34, D37)", () => {
+  it("creates and updates playlists while rejecting invalid targets and conflicting flags", async () => {
+    const { mock, outputs, cmds } = setup();
 
-describe("playlist remove", () => {
-  beforeEach(() => {
-    mockGetPlaylistTracks.mockReset();
-    mockRemoveTracksFromPlaylist.mockReset();
-    mockRemoveTracksFromPlaylist.mockResolvedValue({ snapshot_id: "abc123" } as never);
-    captured = undefined;
-  });
+    await cmds.playlistCreateCommand(args(["Road Trip"], { description: "Classics", collaborative: "" }));
+    expect(mock.lastQuery()).toBe(
+      'POST /me/playlists {"name":"Road Trip","description":"Classics","public":false,"collaborative":true}',
+    );
+    expect(outputs[0]).toMatchObject({ name: "Road Trip", public: false, collaborative: true });
 
-  test("removes by direct URIs without fetching playlist", async () => {
-    await playlistRemoveCommand(args([PLAYLIST_ID, "spotify:track:aaa", "spotify:track:bbb"]));
-    expect(mockGetPlaylistTracks).not.toHaveBeenCalled();
-    expect(mockRemoveTracksFromPlaylist).toHaveBeenCalledWith(
-      PLAYLIST_ID,
-      expect.arrayContaining(["spotify:track:aaa", "spotify:track:bbb"]),
+    await expect(cmds.playlistCreateCommand(args(["Bad"], { public: "", collaborative: "" }))).rejects.toThrow(
+      /collaborative playlists to be private/,
+    );
+
+    await cmds.playlistUpdateCommand(
+      args(["https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"], { name: "Renamed", description: "" }),
+    );
+    expect(mock.lastQuery()).toBe('PUT /playlists/37i9dQZF1DXcBWIGoYBM5M {"name":"Renamed","description":""}');
+    expect(outputs[1]).toEqual({ id: "37i9dQZF1DXcBWIGoYBM5M", name: "Renamed", description: "" });
+
+    await expect(cmds.playlistUpdateCommand(args(["Today's Top Hits"], { name: "Oops" }))).rejects.toThrow(
+      /Playlist mutations require a playlist URI, URL, or 22-character ID/,
     );
   });
+});
 
-  test("auto-converts bare IDs to track URIs for removal", async () => {
-    await playlistRemoveCommand(args([PLAYLIST_ID, "aaa", "bbb"]));
-    expect(mockRemoveTracksFromPlaylist).toHaveBeenCalledWith(
-      PLAYLIST_ID,
-      expect.arrayContaining(["spotify:track:aaa", "spotify:track:bbb"]),
+describe("playlist add, replace, and remove commands (PL-6..PL-9, D32-D36, D38, I5)", () => {
+  it("adds >100 items from --uris-file advancing --position per 100-URI chunk, and rejects missing files", async () => {
+    const bulk = Array.from({ length: 105 }, (_, i) => `spotify:track:bulk${String(i + 1).padStart(18, "0")}`).join(
+      "\n",
     );
+    const { mock, outputs, cmds } = setup({ "bulk.txt": bulk });
+
+    await cmds.playlistAddCommand(args(["37i9dQZF1DXcBWIGoYBM5M"], { "uris-file": "bulk.txt", position: "5" }));
+    expect(mock.queries()).toEqual([
+      "POST /playlists/37i9dQZF1DXcBWIGoYBM5M/items (100 uris, position=5)",
+      "POST /playlists/37i9dQZF1DXcBWIGoYBM5M/items (5 uris, position=105)",
+    ]);
+    expect(outputs[0]).toMatchObject({ status: "added", snapshot_id: "snap_add_2" });
+
+    await expect(
+      cmds.playlistAddCommand(args(["37i9dQZF1DXcBWIGoYBM5M"], { "uris-file": "nope.txt" })),
+    ).rejects.toThrow(/Cannot read --uris-file: nope.txt/);
   });
 
-  test("removes by --match (single)", async () => {
-    mockGetPlaylistTracks.mockResolvedValue(makeFakePlaylistResponse(SAMPLE_TRACKS));
-    await playlistRemoveCommand(args([PLAYLIST_ID], { match: "Hotel California" }, {}));
-    expect(mockGetPlaylistTracks).toHaveBeenCalledWith(PLAYLIST_ID, { limit: 50, offset: 0 });
-    expect(mockRemoveTracksFromPlaylist).toHaveBeenCalledWith(PLAYLIST_ID, ["spotify:track:ccc"]);
-  });
-
-  test("removes by --match (multiple via multiFlags)", async () => {
-    mockGetPlaylistTracks.mockResolvedValue(makeFakePlaylistResponse(SAMPLE_TRACKS));
-    await playlistRemoveCommand(args([PLAYLIST_ID], { match: "Sandman" }, { match: ["Hotel California", "Sandman"] }));
-    const removedUris = (mockRemoveTracksFromPlaylist.mock.calls[0]?.[1] ?? []) as string[];
-    expect(removedUris).toContain("spotify:track:ccc");
-    expect(removedUris).toContain("spotify:track:ddd");
-    expect(removedUris).toHaveLength(2);
-  });
-
-  test("--match is case-insensitive", async () => {
-    mockGetPlaylistTracks.mockResolvedValue(makeFakePlaylistResponse(SAMPLE_TRACKS));
-    await playlistRemoveCommand(args([PLAYLIST_ID], { match: "danger zone" }, {}));
-    expect(mockRemoveTracksFromPlaylist).toHaveBeenCalledWith(PLAYLIST_ID, ["spotify:track:aaa"]);
-  });
-
-  test("--match searches artist names too", async () => {
-    mockGetPlaylistTracks.mockResolvedValue(makeFakePlaylistResponse(SAMPLE_TRACKS));
-    await playlistRemoveCommand(args([PLAYLIST_ID], { match: "Eagles" }, {}));
-    expect(mockRemoveTracksFromPlaylist).toHaveBeenCalledWith(PLAYLIST_ID, ["spotify:track:ccc"]);
-  });
-
-  test("removes by --index (1-based)", async () => {
-    mockGetPlaylistTracks.mockResolvedValue(makeFakePlaylistResponse(SAMPLE_TRACKS));
-    await playlistRemoveCommand(args([PLAYLIST_ID], { index: "3" }, {}));
-    expect(mockRemoveTracksFromPlaylist).toHaveBeenCalledWith(PLAYLIST_ID, ["spotify:track:ccc"]);
-  });
-
-  test("removes by --index with comma-separated values", async () => {
-    mockGetPlaylistTracks.mockResolvedValue(makeFakePlaylistResponse(SAMPLE_TRACKS));
-    await playlistRemoveCommand(args([PLAYLIST_ID], { index: "1,3,5" }, {}));
-    const removedUris = (mockRemoveTracksFromPlaylist.mock.calls[0]?.[1] ?? []) as string[];
-    expect(removedUris).toContain("spotify:track:aaa");
-    expect(removedUris).toContain("spotify:track:ccc");
-    expect(removedUris).toContain("spotify:track:eee");
-    expect(removedUris).toHaveLength(3);
-  });
-
-  test("combines direct URIs with --match and --index", async () => {
-    mockGetPlaylistTracks.mockResolvedValue(makeFakePlaylistResponse(SAMPLE_TRACKS));
-    await playlistRemoveCommand(args([PLAYLIST_ID, "spotify:track:aaa"], { match: "Sandman", index: "3" }, {}));
-    const removedUris = (mockRemoveTracksFromPlaylist.mock.calls[0]?.[1] ?? []) as string[];
-    expect(removedUris).toContain("spotify:track:aaa");
-    expect(removedUris).toContain("spotify:track:ccc");
-    expect(removedUris).toContain("spotify:track:ddd");
-    expect(removedUris).toHaveLength(3);
-  });
-
-  test("deduplicates URIs when match and direct URI overlap", async () => {
-    mockGetPlaylistTracks.mockResolvedValue(makeFakePlaylistResponse(SAMPLE_TRACKS));
-    await playlistRemoveCommand(args([PLAYLIST_ID, "spotify:track:ccc"], { match: "Hotel California" }, {}));
-    const removedUris = (mockRemoveTracksFromPlaylist.mock.calls[0]?.[1] ?? []) as string[];
-    expect(removedUris).toHaveLength(1);
-    expect(removedUris).toContain("spotify:track:ccc");
-  });
-
-  test("throws when no URIs, --match, or --index provided", async () => {
-    await expect(playlistRemoveCommand(args([PLAYLIST_ID]))).rejects.toThrow();
-  });
-
-  test("throws when no playlist ID provided", async () => {
-    await expect(playlistRemoveCommand(args([]))).rejects.toThrow();
-  });
-
-  test("throws when --match finds nothing", async () => {
-    mockGetPlaylistTracks.mockResolvedValue(makeFakePlaylistResponse(SAMPLE_TRACKS));
-    await expect(playlistRemoveCommand(args([PLAYLIST_ID], { match: "Nonexistent Song" }, {}))).rejects.toThrow(
-      /No tracks matching/,
+  it("replaces >100 items via PUT + POST chunks and clears via --clear", async () => {
+    const bulk = Array.from({ length: 105 }, (_, i) => `spotify:track:bulk${String(i + 1).padStart(18, "0")}`).join(
+      "\n",
     );
+    const { mock, outputs, cmds } = setup({ "bulk.txt": bulk });
+
+    await cmds.playlistReplaceCommand(args(["37i9dQZF1DXcBWIGoYBM5M"], { "uris-file": "bulk.txt" }));
+    expect(mock.queries()).toEqual([
+      "PUT /playlists/37i9dQZF1DXcBWIGoYBM5M/items (100 uris)",
+      "POST /playlists/37i9dQZF1DXcBWIGoYBM5M/items (5 uris)",
+    ]);
+    expect(outputs[0]).toMatchObject({ status: "replaced", snapshot_id: "snap_add_1" });
+
+    await cmds.playlistReplaceCommand(args(["37i9dQZF1DXcBWIGoYBM5M"], { clear: "" }));
+    expect(outputs[1]).toEqual({ status: "cleared", snapshot_id: "snap_replace_2" });
+
+    await expect(
+      cmds.playlistReplaceCommand(
+        args(["37i9dQZF1DXcBWIGoYBM5M", "spotify:track:4cOdK2wGLETKBW3PvgPWqT"], { clear: "" }),
+      ),
+    ).rejects.toThrow(/Cannot combine --clear with item inputs/);
   });
 
-  test("throws when --index is out of range", async () => {
-    mockGetPlaylistTracks.mockResolvedValue(makeFakePlaylistResponse(SAMPLE_TRACKS));
-    await expect(playlistRemoveCommand(args([PLAYLIST_ID], { index: "99" }, {}))).rejects.toThrow(/Invalid index/);
-  });
+  it("removes by stdin -, --match (track/episode), and raw 1-based --index while rejecting unavailable/local/empty --match", async () => {
+    const { mock, outputs, cmds } = setup({}, "# from stdin\nspotify:track:4cOdK2wGLETKBW3PvgPWqT\n");
+    mock.setPlaylistMode("mixed");
 
-  test("throws when --index is 0 (not 1-based)", async () => {
-    mockGetPlaylistTracks.mockResolvedValue(makeFakePlaylistResponse(SAMPLE_TRACKS));
-    await expect(playlistRemoveCommand(args([PLAYLIST_ID], { index: "0" }, {}))).rejects.toThrow(/Invalid index/);
-  });
-
-  describe("variadic input sources", () => {
-    let workDir: string;
-
-    beforeAll(() => {
-      workDir = mkdtempSync(join(tmpdir(), "spotify-cli-test-"));
+    await cmds.playlistRemoveCommand(
+      args(["37i9dQZF1DXcBWIGoYBM5M", "-"], { match: "systems", index: "1" }, { match: ["systems"], index: ["1"] }),
+    );
+    expect(outputs[0]).toMatchObject({
+      status: "removed",
+      uris: ["spotify:track:4cOdK2wGLETKBW3PvgPWqT", "spotify:episode:512ojhOuo1ktJprKbVcKyQ"],
     });
 
-    afterAll(() => {
-      rmSync(workDir, { recursive: true, force: true });
-    });
-
-    test("reads URIs from --uris-file", async () => {
-      const filePath = join(workDir, "uris-remove.txt");
-      writeFileSync(filePath, "spotify:track:aaa\nspotify:track:bbb\n", "utf8");
-      await playlistRemoveCommand(args([PLAYLIST_ID], { "uris-file": filePath }));
-      expect(mockGetPlaylistTracks).not.toHaveBeenCalled();
-      expect(mockRemoveTracksFromPlaylist).toHaveBeenCalledWith(
-        PLAYLIST_ID,
-        expect.arrayContaining(["spotify:track:aaa", "spotify:track:bbb"]),
-      );
-    });
-
-    test("reads URIs from stdin when `-` is passed positionally", async () => {
-      const original = (): string => "";
-      _setStdinReader(() => "spotify:track:aaa\n");
-      try {
-        await playlistRemoveCommand(args([PLAYLIST_ID, "-"]));
-        expect(mockRemoveTracksFromPlaylist).toHaveBeenCalledWith(PLAYLIST_ID, ["spotify:track:aaa"]);
-      } finally {
-        _setStdinReader(original);
-      }
-    });
+    await expect(cmds.playlistRemoveCommand(args(["37i9dQZF1DXcBWIGoYBM5M"], { index: "3" }))).rejects.toThrow(
+      /item is unavailable/,
+    );
+    await expect(cmds.playlistRemoveCommand(args(["37i9dQZF1DXcBWIGoYBM5M"], { index: "4" }))).rejects.toThrow(
+      /local tracks cannot be removed/,
+    );
+    await expect(cmds.playlistRemoveCommand(args(["37i9dQZF1DXcBWIGoYBM5M"], { match: "" }))).rejects.toThrow(
+      /--match cannot be empty/,
+    );
   });
 });

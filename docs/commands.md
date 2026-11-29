@@ -482,75 +482,94 @@ $ spotify album remove <id|query...>
 
 ## Playlists <Badge type="tip" text="8 commands" />
 
-Create, edit, and browse playlists. Add or remove tracks by URI, name, or position.
+Create, edit, and browse playlists. Add, replace, or remove tracks and episodes by URI, URL, ID, search query, name match, or 1-based slot index.
 
 ### playlist <Badge type="info" text="PLAYLISTS" />
 
-Get playlist details and metadata. Accepts a Spotify ID or full URI.
+Get playlist details and metadata. Accepts a Spotify playlist URI, legacy `spotify:user:<user>:playlist:<id>` URI, share URL, bare ID, or search query.
 
 ```sh
-$ spotify playlist <id|uri>
+$ spotify playlist <id|uri|url|query>
 ```
 
 ### playlist list <Badge type="info" text="PLAYLISTS" />
 
-List your playlists.
+List your playlists (`--limit` 1–50, `--offset` >= 0).
 
 ```sh
-$ spotify playlist list [--limit <n>] [--offset <n>]
+$ spotify playlist list [--limit <1-50>] [--offset <n>]
 ```
 
-### playlist tracks <Badge type="info" text="PLAYLISTS" />
+### playlist items <Badge type="info" text="PLAYLISTS" />
 
-List tracks in a playlist. Accepts a Spotify ID or full URI.
+List items in a playlist (tracks, podcast episodes, local tracks, and unavailable slots with raw 1-based slot positions; `--limit` 1–100, `--offset` >= 0). Accepts a playlist URI, share URL, bare ID, or search query.
 
 ```sh
-$ spotify playlist tracks <id|uri> [--limit <n>] [--offset <n>]
+$ spotify playlist items <id|uri|url|query> [--limit <1-100>] [--offset <n>]
 ```
 
 ### playlist add <Badge type="info" text="PLAYLISTS" />
 
-Add tracks by ID, URI, or search query, optionally at a set position. Read more inputs from `--uris-file` or stdin with `-`; inputs from all sources are combined.
+Add tracks or episodes by URI, share URL, ID, or search query, optionally at a set position (automatically chunked at 100 URIs per request, advancing `--position` per chunk). Read more inputs from `--uris-file` or stdin with `-`; inputs from all sources are combined. Requires an explicit playlist URI, share URL, or bare ID.
 
 ```sh
-$ spotify playlist add <playlist_id> [<uri|id|query>...] [--uris-file <path>] [-] [--position <n>]
+$ spotify playlist add <id|uri|url> [<uri|id|query>...] [--uris-file <path>] [-] [--type track|episode] [--position <n>]
 ```
 
 | Option | Type | Description |
 |---|---|---|
-| `<playlist_id>` | `string` | Target playlist ID |
-| `[<uri\|id\|query>...]` | `string` | One or more track URIs, IDs, or search queries |
-| `--uris-file` | `path` | File of URIs/IDs/queries, one per line. Blank lines and `#` comments are ignored. |
-| `-` | sentinel | Read URIs/IDs/queries from stdin (one per line). |
-| `--position` | `integer` | Zero-based insert position |
+| `<id\|uri\|url>` | `string` | Target playlist ID, URI, or share URL |
+| `[<uri\|id\|query>...]` | `string` | One or more track or episode URIs, URLs, IDs, or search queries |
+| `--uris-file` | `path` | File of URIs/URLs/IDs/queries, one per line. Blank lines and `#` comments are ignored. |
+| `-` | sentinel | Read URIs/URLs/IDs/queries from stdin (one per line). |
+| `--type` | `string` | Default type for bare IDs and queries: `track` (default) or `episode` |
+| `--position` | `integer` | Zero-based insert position (`>= 0`) |
 
 ```sh
 # From a file
 $ spotify playlist add 37i9dQZF1DXcBWIGoYBM5M --uris-file uris.txt
 
 # From stdin
-$ printf 'spotify:track:aaa\nspotify:track:bbb\n' | spotify playlist add 37i9dQZF1DXcBWIGoYBM5M -
+$ printf 'spotify:track:aaa\nspotify:episode:bbb\n' | spotify playlist add 37i9dQZF1DXcBWIGoYBM5M -
 
 # Mix positional + file
 $ spotify playlist add 37i9dQZF1DXcBWIGoYBM5M spotify:track:aaa --uris-file more.txt
 ```
 
-### playlist remove <Badge type="info" text="PLAYLISTS" />
+### playlist replace <Badge type="info" text="PLAYLISTS" />
 
-Remove tracks by URI, name, or position. Read URIs from `--uris-file` or stdin with `-`.
+Replace all items in a playlist with the given tracks/episodes in order (automatically chunked as `PUT` for the first 100 URIs followed by sequential `POST` chunks), or pass `--clear` to empty the playlist. Requires an explicit playlist URI, share URL, or bare ID.
 
 ```sh
-$ spotify playlist remove <playlist_id> [<uri|id|query>...] [--uris-file <path>] [-] [--match <name>] [--index <n>]
+$ spotify playlist replace <id|uri|url> ([<uri|id|query>...] [--uris-file <path>] [-] [--type track|episode] | --clear)
 ```
 
 | Option | Type | Description |
 |---|---|---|
-| `<playlist_id>` | `string` | Target playlist ID |
-| `[<uri\|id\|query>...]` | `string` | Track URIs, IDs, or search queries to remove |
-| `--uris-file` | `path` | File of URIs/IDs/queries, one per line. Blank lines and `#` comments are ignored. |
-| `-` | sentinel | Read URIs/IDs/queries from stdin (one per line). |
-| `--match` | `string` | Remove tracks matching name or artist name (repeatable) |
-| `--index` | `string` | Remove tracks at 1-based positions (comma-separated, repeatable) |
+| `<id\|uri\|url>` | `string` | Target playlist ID, URI, or share URL |
+| `[<uri\|id\|query>...]` | `string` | Ordered track or episode URIs, URLs, IDs, or queries |
+| `--uris-file` | `path` | File of URIs/URLs/IDs/queries, one per line |
+| `-` | sentinel | Read URIs/URLs/IDs/queries from stdin |
+| `--type` | `string` | Default type for bare IDs and queries: `track` (default) or `episode` |
+| `--clear` | `boolean` | Empty the playlist (mutually exclusive with item inputs) |
+
+### playlist remove <Badge type="info" text="PLAYLISTS" />
+
+Remove tracks or episodes by URI/URL/ID/query, `--match` substring (track name, artist, episode name, or show), or raw 1-based `--index` slot position (automatically chunked at 100 URIs per request). Read more inputs from `--uris-file` or stdin with `-`. Requires an explicit playlist URI, share URL, or bare ID.
+
+```sh
+$ spotify playlist remove <id|uri|url> [<uri|id|query>...] [--uris-file <path>] [-] [--type track|episode] [--match <text>] [--index <n>]
+```
+
+| Option | Type | Description |
+|---|---|---|
+| `<id\|uri\|url>` | `string` | Target playlist ID, URI, or share URL |
+| `[<uri\|id\|query>...]` | `string` | Track or episode URIs, URLs, IDs, or queries to remove |
+| `--uris-file` | `path` | File of URIs/URLs/IDs/queries, one per line. Blank lines and `#` comments are ignored. |
+| `-` | sentinel | Read URIs/URLs/IDs/queries from stdin (one per line). |
+| `--type` | `string` | Default type for bare IDs and queries: `track` (default) or `episode` |
+| `--match` | `string` | Remove items matching title, artist, or show name (repeatable; non-empty) |
+| `--index` | `string` | Remove items at raw 1-based slot positions (comma-separated, repeatable) |
 
 At least one of `uri`, `--uris-file`, `-`, `--match`, or `--index` is required.
 
@@ -558,7 +577,7 @@ At least one of `uri`, `--uris-file`, `-`, `--match`, or `--index` is required.
 # Remove by name match
 $ spotify playlist remove 37i9dQZF1DXcBWIGoYBM5M --match "Bohemian"
 
-# Remove by index
+# Remove by raw 1-based slot index
 $ spotify playlist remove 37i9dQZF1DXcBWIGoYBM5M --index 1,3,5
 
 # Remove URIs listed in a file
@@ -570,43 +589,31 @@ $ spotify playlist remove 37i9dQZF1DXcBWIGoYBM5M --uris-file remove-list.txt
 Create a new playlist.
 
 ```sh
-$ spotify playlist create <name> [--description <text>] [--public]
+$ spotify playlist create <name> [--description <text>] [--public|--private] [--collaborative]
 ```
 
 | Option | Type | Description |
 |---|---|---|
 | `<name>` | `string` | Playlist name |
 | `--description` | `string` | Playlist description |
-| `--public` | `boolean` | Make the playlist public |
-
-### playlist rename <Badge type="info" text="PLAYLISTS" />
-
-Rename an existing playlist. Accepts a Spotify ID or full URI.
-
-```sh
-$ spotify playlist rename <id|uri> <new_name>
-```
-
-| Option | Type | Description |
-|---|---|---|
-| `<id\|uri>` | `string` | Playlist ID or URI |
-| `<new_name>` | `string` | New playlist name (quote if it contains spaces) |
+| `--public` / `--private` | `boolean` | Make the playlist public or private (mutually exclusive) |
+| `--collaborative` | `boolean` | Make the playlist collaborative (automatically sets private; incompatible with `--public`) |
 
 ### playlist update <Badge type="info" text="PLAYLISTS" />
 
-Update a playlist by ID or URI. Provide at least one field flag.
+Update a playlist by explicit ID, URI, or share URL. Provide at least one field flag.
 
 ```sh
-$ spotify playlist update <id|uri> [--name <text>] [--description <text>] [--public|--private] [--collaborative|--no-collaborative]
+$ spotify playlist update <id|uri|url> [--name <text>] [--description <text>] [--public|--private] [--collaborative|--no-collaborative]
 ```
 
 | Option | Type | Description |
 |---|---|---|
-| `<id\|uri>` | `string` | Playlist ID or URI |
-| `--name` | `string` | New playlist name |
+| `<id\|uri\|url>` | `string` | Playlist ID, URI, or share URL |
+| `--name` | `string` | New playlist name (non-empty) |
 | `--description` | `string` | New description (pass `""` to clear) |
 | `--public` / `--private` | `boolean` | Make the playlist public or private (mutually exclusive) |
-| `--collaborative` / `--no-collaborative` | `boolean` | Toggle collaborative mode (mutually exclusive). Spotify requires the playlist to be private for collaborative to be enabled. |
+| `--collaborative` / `--no-collaborative` | `boolean` | Toggle collaborative mode (mutually exclusive; `--public` + `--collaborative` is rejected) |
 
 ```sh
 # Make a playlist private
