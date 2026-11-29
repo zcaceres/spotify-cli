@@ -22,7 +22,14 @@ import type {
 } from "../../playback/ports.ts";
 import { classifyPlaybackError } from "../../playback/verbs.ts";
 import { PLAYLIST_ADDITIONAL_TYPES, type PlaylistError, type PlaylistPagination } from "../../playlists/nouns.ts";
-import type { GetPlaylist, ListPlaylistItems, ListUserPlaylists, SearchTopPlaylist } from "../../playlists/ports.ts";
+import type {
+  CreatePlaylist,
+  GetPlaylist,
+  ListPlaylistItems,
+  ListUserPlaylists,
+  SearchTopPlaylist,
+  UpdatePlaylist,
+} from "../../playlists/ports.ts";
 import type { ItemSummary } from "../../shared/entity.ts";
 import { err, ok, type Result } from "../../shared/types.ts";
 
@@ -187,6 +194,10 @@ export type SpotifyApiMock = {
   readonly listPlaylistItems: ListPlaylistItems;
   /** Execute mocked `GET /search?type=playlist`. */
   readonly searchTopPlaylist: SearchTopPlaylist;
+  /** Execute mocked `POST /me/playlists`. */
+  readonly createPlaylist: CreatePlaylist;
+  /** Execute mocked `PUT /playlists/{id}`. */
+  readonly updatePlaylist: UpdatePlaylist;
   /** Queue an HTTP status code (with optional `Retry-After` header value) for the next request. */
   readonly queueStatus: (status: number, retryAfter?: string) => void;
   /** Queue a Spotify playback error with status, optional reason, and optional message. */
@@ -633,6 +644,43 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     return ok(playlist.type === "playlist" ? playlist : undefined);
   };
 
+  const createPlaylist: CreatePlaylist = async (req) => {
+    calls += 1;
+    const body: Record<string, unknown> = { name: req.name };
+    if (req.description !== undefined) body.description = req.description;
+    if (req.public !== undefined) body.public = req.public;
+    if (req.collaborative !== undefined) body.collaborative = req.collaborative;
+    recordedLastQuery = `POST /me/playlists ${JSON.stringify(body)}`;
+    const queuedErr = nextPlaylistHttpError("/me/playlists");
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (playlistMode === "malformed") return ok({ broken: true });
+    return ok({
+      id: "pl_created_1",
+      uri: "spotify:playlist:pl_created_1",
+      name: req.name,
+      description: req.description ?? "",
+      owner: { id: "alice", display_name: "Alice" },
+      public: req.public ?? true,
+      collaborative: req.collaborative ?? false,
+      followers: { total: 0 },
+      items: { total: 0 },
+      snapshot_id: "snap_created_1",
+    });
+  };
+
+  const updatePlaylist: UpdatePlaylist = async (req) => {
+    calls += 1;
+    const path = `/playlists/${req.id}`;
+    const body: Record<string, unknown> = {};
+    if (req.name !== undefined) body.name = req.name;
+    if (req.description !== undefined) body.description = req.description;
+    if (req.public !== undefined) body.public = req.public;
+    if (req.collaborative !== undefined) body.collaborative = req.collaborative;
+    recordedLastQuery = `PUT ${path} ${JSON.stringify(body)}`;
+    const queuedErr = nextPlaylistHttpError(path);
+    return queuedErr !== undefined ? err(queuedErr) : ok(undefined);
+  };
+
   return {
     request,
     getPlaybackState,
@@ -656,6 +704,8 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     listUserPlaylists,
     listPlaylistItems,
     searchTopPlaylist,
+    createPlaylist,
+    updatePlaylist,
     queueStatus: (status, retryAfter) => {
       queue.push(retryAfter === undefined ? { kind: "status", status } : { kind: "status", status, retryAfter });
     },
