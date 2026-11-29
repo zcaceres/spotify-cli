@@ -5,17 +5,22 @@ import {
   formatPlaybackError,
   formatPlaybackState,
   formatPlayHistory,
+  formatPlayResult,
   formatQueue,
+  formatQueueAddResult,
   formatTransportResult,
 } from "./format.ts";
 import type { CurrentlyPlaying, Device, PlaybackState, PlayHistory, Queue } from "./nouns.ts";
 import {
+  buildPlayRequest,
   classifyPlaybackError,
   parseCurrentlyPlaying,
   parseDevices,
   parsePlaybackState,
   parsePlayHistory,
   parseQueue,
+  validatePlayInput,
+  validateQueueAddInput,
   validateRecentQuery,
   validateRepeat,
   validateSeek,
@@ -534,5 +539,153 @@ describe("formatTransportResult (PB-8, PB-9, D1, I1)", () => {
     expect(
       JSON.parse(formatTransportResult({ status: "transferred", device_id: "dev_phone", play: true }, "json")[0] ?? ""),
     ).toEqual({ status: "transferred", device_id: "dev_phone", play: true });
+  });
+});
+
+describe("validatePlayInput & buildPlayRequest (PB-5, PB-6, PB-7, D25, D30)", () => {
+  it("validates bare resume and rejects --offset or --type on resume", () => {
+    expect(validatePlayInput({ deviceId: "dev_1", position: "15000" })).toEqual({
+      ok: true,
+      value: { kind: "resume", deviceId: "dev_1", positionMs: 15000 },
+    });
+    expect(validatePlayInput({ offset: "2" })).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "--offset requires a target URI or --context" },
+    });
+    expect(validatePlayInput({ type: "album" })).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "--type requires a target to play" },
+    });
+  });
+
+  it("rejects combining target with --context, malformed URIs, invalid --type, and negative ints", () => {
+    expect(
+      validatePlayInput({
+        uriOrTarget: "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+        context: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy",
+      }),
+    ).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "Cannot specify both a target URI and --context" },
+    });
+    expect(validatePlayInput({ uriOrTarget: "test", type: "podcast" })).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: "Invalid --type: podcast. Must be one of: track, album, artist, playlist, show, episode",
+      },
+    });
+    expect(validatePlayInput({ uriOrTarget: "spotify:audiobook:12345" })).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "Cannot play audiobook URI directly" },
+    });
+    expect(validatePlayInput({ context: "spotify:track:4cOdK2wGLETKBW3PvgPWqT" })).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: "--context requires an album, playlist, artist, or show URI",
+      },
+    });
+    expect(validatePlayInput({ context: "Global Warming" })).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: "--context with a bare ID or query requires --type album, playlist, artist, or show",
+      },
+    });
+  });
+
+  it("routes track/episode to uris and album/playlist/artist/show to contextUri", () => {
+    const trackValid = validatePlayInput({ uriOrTarget: "spotify:track:4cOdK2wGLETKBW3PvgPWqT" });
+    expect(trackValid.ok).toBe(true);
+    if (!trackValid.ok || trackValid.value.kind !== "target") return;
+    expect(buildPlayRequest(trackValid.value, { uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT", type: "track" })).toEqual({
+      uris: ["spotify:track:4cOdK2wGLETKBW3PvgPWqT"],
+    });
+
+    const albumValid = validatePlayInput({ uriOrTarget: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy", offset: "1" });
+    expect(albumValid.ok).toBe(true);
+    if (!albumValid.ok || albumValid.value.kind !== "target") return;
+    expect(buildPlayRequest(albumValid.value, { uri: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy", type: "album" })).toEqual({
+      contextUri: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy",
+      offset: { position: 1 },
+    });
+  });
+});
+
+describe("validateQueueAddInput (PB-11, D26, I3)", () => {
+  it("accepts tracks and episodes and rejects containers/invalid types", () => {
+    expect(validateQueueAddInput({ input: "spotify:episode:512ojhOuo1ktJprKbVcKyQ" }).ok).toBe(true);
+    expect(validateQueueAddInput({ input: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy" })).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: "queue add only supports track and episode URIs, got album",
+      },
+    });
+    expect(validateQueueAddInput({ input: "song", type: "album" })).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: "Invalid --type for queue add: album. Must be track or episode",
+      },
+    });
+  });
+});
+
+describe("formatPlayResult & formatQueueAddResult (PB-5, PB-6, PB-11, D27, I1)", () => {
+  it("formats play and queue-add with items, searched, and fallback", () => {
+    expect(formatPlayResult({ status: "playing" }, "text")).toEqual(["Playing"]);
+    expect(
+      formatPlayResult(
+        {
+          status: "playing",
+          uri: "spotify:show:4rOoJ6Egrf8K2IrywzwOMk",
+          items: [{ type: "show", id: "4rOoJ6Egrf8K2IrywzwOMk", name: "Systems Podcast", publisher: "Systems Media" }],
+          searched: [
+            {
+              query: "Systems Podcast",
+              match: {
+                type: "show",
+                id: "4rOoJ6Egrf8K2IrywzwOMk",
+                name: "Systems Podcast",
+                publisher: "Systems Media",
+              },
+            },
+          ],
+        },
+        "text",
+      ),
+    ).toEqual([
+      "Playing: Systems Podcast - Systems Media (spotify:show:4rOoJ6Egrf8K2IrywzwOMk)",
+      'Searched: "Systems Podcast" -> Systems Podcast - Systems Media',
+    ]);
+    expect(
+      formatQueueAddResult(
+        {
+          status: "added_to_queue",
+          uri: "spotify:episode:512ojhOuo1ktJprKbVcKyQ",
+          items: [
+            {
+              type: "episode",
+              id: "512ojhOuo1ktJprKbVcKyQ",
+              name: "Episode 1: Distributed Systems",
+              show: "Systems Podcast",
+            },
+          ],
+        },
+        "text",
+      ),
+    ).toEqual([
+      "Added to queue: [episode] Episode 1: Distributed Systems - Systems Podcast (spotify:episode:512ojhOuo1ktJprKbVcKyQ)",
+    ]);
+    expect(formatQueueAddResult({ status: "added_to_queue", uri: "spotify:track:123" }, "text")).toEqual([
+      "Added to queue: spotify:track:123",
+    ]);
   });
 });

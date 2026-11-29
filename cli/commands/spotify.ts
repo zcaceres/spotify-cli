@@ -20,7 +20,7 @@ function isOneOf<T extends string>(value: string | undefined, allowed: readonly 
 export const spotify: Command = {
   kind: "world",
   usage:
-    "spotify next-status <status> [retry-after] | spotify next-reason <status> <reason> [message...] | spotify next-timeout | spotify next-network-error | spotify calls | spotify playback <track|paused|episode|ad|idle|malformed> | spotify devices <default|empty> | spotify queue <default|episode|empty> | spotify recent <default|empty> | spotify last-query",
+    "spotify next-status <status> [retry-after] | spotify next-reason <status> <reason> [message...] | spotify next-timeout | spotify next-network-error | spotify search-empty | spotify lookup-fail | spotify calls | spotify playback <track|paused|episode|ad|idle|malformed> | spotify devices <default|empty> | spotify queue <default|episode|empty> | spotify recent <default|empty> | spotify last-query",
   summary: "script Spotify Web API responses, playback fixtures, and inspect queries/call count",
   run: async ([sub, arg1, arg2, ...rest], world) => {
     switch (sub) {
@@ -55,6 +55,12 @@ export const spotify: Command = {
       case "next-network-error":
         world.spotifyApi.queueNetworkError();
         return ok(["queued spotify network_error"]);
+      case "search-empty":
+        world.spotifyApi.queueSearchEmpty();
+        return ok(["next search will return 0 matches"]);
+      case "lookup-fail":
+        world.spotifyApi.queueLookupFail();
+        return ok(["next metadata lookup will fail"]);
       case "calls":
         return ok([`api_calls=${world.spotifyApi.callCount()}`]);
       case "playback": {

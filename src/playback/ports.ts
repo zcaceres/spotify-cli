@@ -1,6 +1,10 @@
+import type { ItemSummary } from "../shared/entity.ts";
 import type { Result } from "../shared/types.ts";
 import type {
   PlaybackError,
+  PlayRequest,
+  PlayTargetType,
+  QueueAddRequest,
   RecentQuery,
   RepeatRequest,
   SeekRequest,
@@ -53,3 +57,21 @@ export type SetRepeat = (request: RepeatRequest) => Promise<Result<void, Playbac
 
 /** Port to transfer playback to another device via `PUT /me/player`. */
 export type TransferPlayback = (request: TransferRequest) => Promise<Result<void, PlaybackError>>;
+
+/** Port to start or resume playback via `PUT /me/player/play`. */
+export type StartPlayback = (request: PlayRequest) => Promise<Result<void, PlaybackError>>;
+
+/** Port to append a track or episode URI to the playback queue via `POST /me/player/queue`. */
+export type AddToQueue = (request: QueueAddRequest) => Promise<Result<void, PlaybackError>>;
+
+/** Port to resolve the top Spotify catalog search match for search-then-act (D7, D10, D25). */
+export type SearchTopItem = (
+  query: string,
+  type: PlayTargetType,
+) => Promise<Result<ItemSummary | undefined, PlaybackError>>;
+
+/** Port to fetch a normalized {@link ItemSummary} for best-effort enrichment (D12, D27, I8). */
+export type LookupItemSummary = (
+  type: PlayTargetType,
+  id: string,
+) => Promise<Result<ItemSummary | undefined, PlaybackError>>;

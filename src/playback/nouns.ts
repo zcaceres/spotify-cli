@@ -1,3 +1,5 @@
+import type { EntityReference, ItemSummary, ResolvedMatch } from "../shared/entity.ts";
+
 /** Query parameter value requesting both tracks and podcast episodes on playback endpoints (D26). */
 export const PLAYBACK_ADDITIONAL_TYPES = "track,episode";
 
@@ -227,3 +229,118 @@ export type TransportResult =
   | { readonly status: "shuffle_set"; readonly shuffle: boolean; readonly device_id?: string }
   | { readonly status: "repeat_set"; readonly repeat: RepeatState; readonly device_id?: string }
   | { readonly status: "transferred"; readonly device_id: string; readonly play?: boolean };
+
+/** Supported catalog types for `play` resolution and `--type` (D25). */
+export type PlayTargetType = "track" | "album" | "artist" | "playlist" | "show" | "episode";
+
+/** Supported catalog types for `queue add` (D26). */
+export type QueueTargetType = "track" | "episode";
+
+/** Raw unvalidated input flags/arguments for `play` (D25, D30). */
+export type PlayInput = {
+  /** Positional target or `--uri` value. */
+  readonly uriOrTarget?: string;
+  /** Explicit `--context` target value. */
+  readonly context?: string;
+  /** Optional `--type` override (`track`, `album`, `artist`, `playlist`, `show`, `episode`). */
+  readonly type?: string;
+  /** Optional target Spotify Connect device ID. */
+  readonly deviceId?: string;
+  /** Raw `--offset` flag value. */
+  readonly offset?: string;
+  /** Raw `--position` flag value (ms). */
+  readonly position?: string;
+};
+
+/** Validated `play` input before external catalog search or metadata lookup (D25, D30). */
+export type ValidatedPlayInput =
+  | {
+      /** Resume active playback without a new target. */
+      readonly kind: "resume";
+      /** Optional target device ID. */
+      readonly deviceId?: string;
+      /** Optional seek position in milliseconds. */
+      readonly positionMs?: number;
+    }
+  | {
+      /** Play a specific URI, bare ID, or search query target. */
+      readonly kind: "target";
+      /** Parsed entity reference. */
+      readonly ref: EntityReference;
+      /** Target catalog type used when resolving a bare ID or search query. */
+      readonly searchType: PlayTargetType;
+      /** Whether `--context` was explicitly passed. */
+      readonly explicitContext: boolean;
+      /** Optional target device ID. */
+      readonly deviceId?: string;
+      /** Optional 0-based track offset inside a container context. */
+      readonly offset?: number;
+      /** Optional starting position in milliseconds. */
+      readonly positionMs?: number;
+    };
+
+/** Outbound request payload for `PUT /me/player/play` (D25). */
+export type PlayRequest = {
+  /** Optional target device ID query param. */
+  readonly deviceId?: string;
+  /** Container URI (`album`, `playlist`, `artist`, `show`). */
+  readonly contextUri?: string;
+  /** Playable item URIs (`track`, `episode`). */
+  readonly uris?: readonly string[];
+  /** Optional 0-based offset within `contextUri`. */
+  readonly offset?: { readonly position: number };
+  /** Optional starting position in milliseconds. */
+  readonly positionMs?: number;
+};
+
+/** Structured output contract for `play` with optional enrichment and search attribution (D27, I8). */
+export type PlayResult = {
+  /** Fixed status indicator. */
+  readonly status: "playing";
+  /** Canonical Spotify URI that was started, when a target was supplied. */
+  readonly uri?: string;
+  /** Best-effort enriched item summary list. */
+  readonly items?: readonly ItemSummary[];
+  /** Search attribution when search-then-act resolved a query. */
+  readonly searched?: readonly ResolvedMatch[];
+};
+
+/** Raw unvalidated input for `queue add` (D26). */
+export type QueueAddInput = {
+  /** Positional target URI, share URL, bare ID, or search query. */
+  readonly input?: string;
+  /** Optional `--type` override (`track` or `episode`). */
+  readonly type?: string;
+  /** Optional target device ID. */
+  readonly deviceId?: string;
+};
+
+/** Validated `queue add` input before search or enrichment (D26). */
+export type ValidatedQueueAddInput = {
+  /** Parsed entity reference. */
+  readonly ref: EntityReference;
+  /** Target catalog type (`track` or `episode`). */
+  readonly searchType: QueueTargetType;
+  /** Optional target device ID. */
+  readonly deviceId?: string;
+};
+
+/** Outbound request payload for `POST /me/player/queue` (D26). */
+export type QueueAddRequest = {
+  /** Canonical Spotify track or episode URI. */
+  readonly uri: string;
+  /** Optional target device ID. */
+  readonly deviceId?: string;
+};
+
+/** Structured output contract for `queue add` with consistent best-effort enrichment (D27, I8). */
+export type QueueAddResult = {
+  /** Fixed status indicator. */
+  readonly status: "added_to_queue";
+  /** Canonical Spotify URI appended to the queue. */
+  readonly uri: string;
+  /** Best-effort enriched item summary list. */
+  readonly items?: readonly ItemSummary[];
+  /** Search attribution when search-then-act resolved a query. */
+  readonly searched?: readonly ResolvedMatch[];
+};

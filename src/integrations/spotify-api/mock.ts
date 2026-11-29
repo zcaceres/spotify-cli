@@ -1,22 +1,27 @@
 import { HTTP_TIMEOUT_MS, type HttpError, type RawHttpResponse } from "../../http/nouns.ts";
 import type { SendHttpRequest } from "../../http/ports.ts";
-import { PLAYBACK_ADDITIONAL_TYPES, type RecentQuery } from "../../playback/nouns.ts";
+import { PLAYBACK_ADDITIONAL_TYPES, type PlayTargetType, type RecentQuery } from "../../playback/nouns.ts";
 import type {
+  AddToQueue,
   GetCurrentlyPlaying,
   GetDevices,
   GetPlaybackState,
   GetQueue,
   GetRecentlyPlayed,
+  LookupItemSummary,
   PausePlayback,
+  SearchTopItem,
   SeekToPosition,
   SetRepeat,
   SetShuffle,
   SetVolume,
   SkipToNext,
   SkipToPrevious,
+  StartPlayback,
   TransferPlayback,
 } from "../../playback/ports.ts";
 import { classifyPlaybackError } from "../../playback/verbs.ts";
+import type { ItemSummary } from "../../shared/entity.ts";
 import { err, ok, type Result } from "../../shared/types.ts";
 
 type QueuedOutcome =
@@ -89,6 +94,45 @@ const FIXTURE_DEVICE_PHONE = {
   volume_percent: null,
 } as const;
 
+const FIXTURE_CATALOG: Readonly<Record<PlayTargetType, ItemSummary>> = {
+  track: {
+    type: "track",
+    id: "4cOdK2wGLETKBW3PvgPWqT",
+    name: "Never Gonna Give You Up",
+    artist: "Rick Astley",
+    album: "Whenever You Need Somebody",
+  },
+  episode: {
+    type: "episode",
+    id: "512ojhOuo1ktJprKbVcKyQ",
+    name: "Episode 1: Distributed Systems",
+    show: "Systems Podcast",
+  },
+  album: {
+    type: "album",
+    id: "4aawyAB9vmqN3uQ7FjRGTy",
+    name: "Global Warming",
+    artist: "Pitbull",
+  },
+  playlist: {
+    type: "playlist",
+    id: "37i9dQZF1DXcBWIGoYBM5M",
+    name: "Today's Top Hits",
+    owner: "Spotify",
+  },
+  show: {
+    type: "show",
+    id: "4rOoJ6Egrf8K2IrywzwOMk",
+    name: "Systems Podcast",
+    publisher: "Systems Media",
+  },
+  artist: {
+    type: "artist",
+    id: "0gxyHStUsqpMadRV0Di1Qt",
+    name: "Rick Astley",
+  },
+};
+
 /** In-memory mock of the Spotify Web API supporting HTTP resilience tests and playback fixtures. */
 export type SpotifyApiMock = {
   /** Execute an authenticated request against the mocked Spotify Web API. */
@@ -119,10 +163,22 @@ export type SpotifyApiMock = {
   readonly setRepeat: SetRepeat;
   /** Execute mocked `PUT /me/player` transfer. */
   readonly transferPlayback: TransferPlayback;
+  /** Execute mocked `PUT /me/player/play`. */
+  readonly startPlayback: StartPlayback;
+  /** Execute mocked `POST /me/player/queue`. */
+  readonly addToQueue: AddToQueue;
+  /** Execute mocked catalog search for search-then-act. */
+  readonly searchTopItem: SearchTopItem;
+  /** Execute mocked metadata lookup for best-effort enrichment. */
+  readonly lookupItemSummary: LookupItemSummary;
   /** Queue an HTTP status code (with optional `Retry-After` header value) for the next request. */
   readonly queueStatus: (status: number, retryAfter?: string) => void;
   /** Queue a Spotify playback error with status, optional reason, and optional message. */
   readonly queuePlaybackReason: (status: number, reason?: string, message?: string) => void;
+  /** Make the next catalog search return 0 matches. */
+  readonly queueSearchEmpty: () => void;
+  /** Make the next metadata enrichment lookup fail. */
+  readonly queueLookupFail: () => void;
   /** Queue a 15-second request timeout for the next request. */
   readonly queueTimeout: () => void;
   /** Queue a transport network error for the next request. */
@@ -186,6 +242,8 @@ export function createSpotifyApiMock(): SpotifyApiMock {
   let queueMode: QueueFixtureMode = "default";
   let recentMode: RecentFixtureMode = "default";
   let recordedLastQuery = "none";
+  let nextSearchEmpty = false;
+  let nextLookupFail = false;
 
   const nextPlaybackError = (path: string) => {
     const queued = playbackErrors.shift();
@@ -376,6 +434,46 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     return queuedErr !== undefined ? err(queuedErr) : ok(undefined);
   };
 
+  const startPlayback: StartPlayback = async (request) => {
+    calls += 1;
+    const body: Record<string, unknown> = {};
+    if (request.contextUri !== undefined) body.context_uri = request.contextUri;
+    if (request.uris !== undefined) body.uris = request.uris;
+    if (request.offset !== undefined) body.offset = request.offset;
+    if (request.positionMs !== undefined) body.position_ms = request.positionMs;
+    const base = `PUT ${withDeviceQuery("/me/player/play", request.deviceId)}`;
+    recordedLastQuery = Object.keys(body).length > 0 ? `${base} ${JSON.stringify(body)}` : base;
+    const queuedErr = nextPlaybackError("/me/player/play");
+    return queuedErr !== undefined ? err(queuedErr) : ok(undefined);
+  };
+
+  const addToQueue: AddToQueue = async (request) => {
+    calls += 1;
+    const base = `/me/player/queue?uri=${encodeURIComponent(request.uri)}`;
+    recordedLastQuery = `POST ${withDeviceQuery(base, request.deviceId)}`;
+    const queuedErr = nextPlaybackError("/me/player/queue");
+    return queuedErr !== undefined ? err(queuedErr) : ok(undefined);
+  };
+
+  const searchTopItem: SearchTopItem = async (_query, type) => {
+    calls += 1;
+    if (nextSearchEmpty) {
+      nextSearchEmpty = false;
+      return ok(undefined);
+    }
+    return ok(FIXTURE_CATALOG[type]);
+  };
+
+  const lookupItemSummary: LookupItemSummary = async (type, id) => {
+    calls += 1;
+    if (nextLookupFail) {
+      nextLookupFail = false;
+      return err({ exitCode: 3, code: "API_ERROR", message: "Metadata lookup failed" });
+    }
+    const candidate = FIXTURE_CATALOG[type];
+    return ok(candidate.id === id ? candidate : undefined);
+  };
+
   return {
     request,
     getPlaybackState,
@@ -391,6 +489,10 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     setShuffle,
     setRepeat,
     transferPlayback,
+    startPlayback,
+    addToQueue,
+    searchTopItem,
+    lookupItemSummary,
     queueStatus: (status, retryAfter) => {
       queue.push(retryAfter === undefined ? { kind: "status", status } : { kind: "status", status, retryAfter });
     },
@@ -400,6 +502,12 @@ export function createSpotifyApiMock(): SpotifyApiMock {
         ...(reason !== undefined ? { reason } : {}),
         ...(message !== undefined ? { message } : {}),
       });
+    },
+    queueSearchEmpty: () => {
+      nextSearchEmpty = true;
+    },
+    queueLookupFail: () => {
+      nextLookupFail = true;
     },
     queueTimeout: () => {
       queue.push({ kind: "timeout" });

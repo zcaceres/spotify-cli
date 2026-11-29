@@ -1,3 +1,4 @@
+import type { ItemSummary, ResolvedMatch } from "../shared/entity.ts";
 import type { OutputMode } from "../shared/types.ts";
 import type {
   CurrentlyPlaying,
@@ -7,7 +8,9 @@ import type {
   PlaybackError,
   PlaybackState,
   PlayHistory,
+  PlayResult,
   Queue,
+  QueueAddResult,
   TransportResult,
 } from "./nouns.ts";
 
@@ -245,6 +248,70 @@ export function formatTransportResult(result: TransportResult, mode: OutputMode)
     default:
       return result satisfies never;
   }
+}
+
+function formatItemSummary(summary: ItemSummary): string {
+  switch (summary.type) {
+    case "track":
+      return `${summary.name} - ${summary.artist} (${summary.album})`;
+    case "episode":
+      return `[episode] ${summary.name} - ${summary.show}`;
+    case "album":
+      return `${summary.name} - ${summary.artist}`;
+    case "artist":
+      return summary.name;
+    case "playlist":
+      return `${summary.name} - ${summary.owner}`;
+    case "show":
+      return `${summary.name} - ${summary.publisher}`;
+    default:
+      return summary satisfies never;
+  }
+}
+
+function formatSearchedLines(searched: readonly ResolvedMatch[] | undefined): readonly string[] {
+  if (!searched || searched.length === 0) return [];
+  return searched.map((entry) => `Searched: "${entry.query}" -> ${formatItemSummary(entry.match)}`);
+}
+
+/**
+ * Format a {@link PlayResult} in JSON or `--text` mode with full field parity (D1, D27, I1, I8).
+ *
+ * @param result - Structured `play` result.
+ * @param mode - Target output mode.
+ * @returns Non-empty output lines.
+ */
+export function formatPlayResult(result: PlayResult, mode: OutputMode): readonly string[] {
+  if (mode === "json") {
+    return [JSON.stringify(result)];
+  }
+  const first = result.items?.[0];
+  const header =
+    first !== undefined && result.uri !== undefined
+      ? `Playing: ${formatItemSummary(first)} (${result.uri})`
+      : result.uri !== undefined
+        ? `Playing: ${result.uri}`
+        : "Playing";
+  return [header, ...formatSearchedLines(result.searched)];
+}
+
+/**
+ * Format a {@link QueueAddResult} in JSON or `--text` mode with full field parity (D1, D27, I1, I8).
+ *
+ * @param result - Structured `queue add` result.
+ * @param mode - Target output mode.
+ * @returns Non-empty output lines.
+ */
+export function formatQueueAddResult(result: QueueAddResult, mode: OutputMode): readonly string[] {
+  if (mode === "json") {
+    return [JSON.stringify(result)];
+  }
+  const first = result.items?.[0];
+  const header =
+    first !== undefined
+      ? `Added to queue: ${formatItemSummary(first)} (${result.uri})`
+      : `Added to queue: ${result.uri}`;
+  return [header, ...formatSearchedLines(result.searched)];
 }
 
 /**
