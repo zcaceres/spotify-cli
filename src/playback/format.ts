@@ -8,6 +8,7 @@ import type {
   PlaybackState,
   PlayHistory,
   Queue,
+  TransportResult,
 } from "./nouns.ts";
 
 function formatItemDetails(item: PlayableItem): string {
@@ -206,6 +207,43 @@ export function formatPlayHistory(history: PlayHistory, mode: OutputMode): reado
     }
     default:
       return mode satisfies never;
+  }
+}
+
+/**
+ * Format a {@link TransportResult} in JSON or `--text` mode with full field parity (D1, D24, I1).
+ *
+ * @param result - Structured transport or transfer result.
+ * @param mode - Target output mode.
+ * @returns Non-empty output lines.
+ */
+export function formatTransportResult(result: TransportResult, mode: OutputMode): readonly string[] {
+  if (mode === "json") {
+    return [JSON.stringify(result)];
+  }
+  const deviceSuffix = (deviceId: string | undefined): string =>
+    deviceId !== undefined ? ` (device=${deviceId})` : "";
+  switch (result.status) {
+    case "paused":
+      return [`Paused${deviceSuffix(result.device_id)}`];
+    case "skipped_next":
+      return [`Skipped to next${deviceSuffix(result.device_id)}`];
+    case "skipped_previous":
+      return [`Skipped to previous${deviceSuffix(result.device_id)}`];
+    case "seeked":
+      return [`Seeked to ${result.position_ms}ms${deviceSuffix(result.device_id)}`];
+    case "volume_set":
+      return [`Volume set to ${result.volume}${deviceSuffix(result.device_id)}`];
+    case "shuffle_set":
+      return [`Shuffle ${result.shuffle ? "on" : "off"}${deviceSuffix(result.device_id)}`];
+    case "repeat_set":
+      return [`Repeat ${result.repeat}${deviceSuffix(result.device_id)}`];
+    case "transferred": {
+      const playSuffix = result.play !== undefined ? ` (play=${result.play})` : "";
+      return [`Transferred playback to ${result.device_id}${playSuffix}`];
+    }
+    default:
+      return result satisfies never;
   }
 }
 

@@ -158,10 +158,16 @@ export type RecentQuery = {
   readonly before?: number;
 };
 
-/** Structured error codes emitted by the `src/playback/` domain core. */
-export type PlaybackErrorCode = "INVALID_ARGUMENT" | "API_ERROR";
+/** Structured error codes emitted by the `src/playback/` domain core (D13, D29). */
+export type PlaybackErrorCode =
+  | "INVALID_ARGUMENT"
+  | "API_ERROR"
+  | "NO_ACTIVE_DEVICE"
+  | "PREMIUM_REQUIRED"
+  | "NOT_FOUND"
+  | "FORBIDDEN";
 
-/** Structured failure returned by playback domain verbs (D13, D30). */
+/** Structured failure returned by playback domain verbs (D13, D29, D30). */
 export type PlaybackError = {
   /** CLI exit code (`1` args, `3` API). */
   readonly exitCode: 1 | 3;
@@ -170,3 +176,54 @@ export type PlaybackError = {
   /** Human-readable error explanation. */
   readonly message: string;
 };
+
+/** Validated request payload for `seek` (D30). */
+export type SeekRequest = {
+  /** Non-negative seek position in milliseconds. */
+  readonly positionMs: number;
+  /** Optional target Spotify Connect device ID. */
+  readonly deviceId?: string;
+};
+
+/** Validated request payload for `volume` (D30). */
+export type VolumeRequest = {
+  /** Volume percentage (`0`–`100`). */
+  readonly volumePercent: number;
+  /** Optional target Spotify Connect device ID. */
+  readonly deviceId?: string;
+};
+
+/** Validated request payload for `shuffle`. */
+export type ShuffleRequest = {
+  /** Whether shuffle should be enabled (`true`) or disabled (`false`). */
+  readonly state: boolean;
+  /** Optional target Spotify Connect device ID. */
+  readonly deviceId?: string;
+};
+
+/** Validated request payload for `repeat`. */
+export type RepeatRequest = {
+  /** Target repeat mode (`off`, `track`, or `context`). */
+  readonly state: RepeatState;
+  /** Optional target Spotify Connect device ID. */
+  readonly deviceId?: string;
+};
+
+/** Validated request payload for `transfer` (D30). */
+export type TransferRequest = {
+  /** Target Spotify Connect device ID. */
+  readonly deviceId: string;
+  /** Optional play state (`true` starts playback on the target device, `false` preserves paused state). */
+  readonly play?: boolean;
+};
+
+/** Output contract for transport and device-transfer commands (D1, D24, I1). */
+export type TransportResult =
+  | { readonly status: "paused"; readonly device_id?: string }
+  | { readonly status: "skipped_next"; readonly device_id?: string }
+  | { readonly status: "skipped_previous"; readonly device_id?: string }
+  | { readonly status: "seeked"; readonly position_ms: number; readonly device_id?: string }
+  | { readonly status: "volume_set"; readonly volume: number; readonly device_id?: string }
+  | { readonly status: "shuffle_set"; readonly shuffle: boolean; readonly device_id?: string }
+  | { readonly status: "repeat_set"; readonly repeat: RepeatState; readonly device_id?: string }
+  | { readonly status: "transferred"; readonly device_id: string; readonly play?: boolean };

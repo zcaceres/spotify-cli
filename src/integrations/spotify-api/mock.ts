@@ -7,13 +7,28 @@ import type {
   GetPlaybackState,
   GetQueue,
   GetRecentlyPlayed,
+  PausePlayback,
+  SeekToPosition,
+  SetRepeat,
+  SetShuffle,
+  SetVolume,
+  SkipToNext,
+  SkipToPrevious,
+  TransferPlayback,
 } from "../../playback/ports.ts";
+import { classifyPlaybackError } from "../../playback/verbs.ts";
 import { err, ok, type Result } from "../../shared/types.ts";
 
 type QueuedOutcome =
   | { readonly kind: "status"; readonly status: number; readonly retryAfter?: string }
   | { readonly kind: "timeout" }
   | { readonly kind: "network" };
+
+type QueuedPlaybackError = {
+  readonly status: number;
+  readonly reason?: string;
+  readonly message?: string;
+};
 
 /** Scriptable playback fixture state for {@link SpotifyApiMock}. */
 export type PlaybackFixtureMode = "track" | "paused" | "episode" | "ad" | "idle" | "malformed";
@@ -88,8 +103,26 @@ export type SpotifyApiMock = {
   readonly getQueue: GetQueue;
   /** Fetch mocked `GET /me/player/recently-played` payload. */
   readonly getRecentlyPlayed: GetRecentlyPlayed;
+  /** Execute mocked `PUT /me/player/pause`. */
+  readonly pausePlayback: PausePlayback;
+  /** Execute mocked `POST /me/player/next`. */
+  readonly skipToNext: SkipToNext;
+  /** Execute mocked `POST /me/player/previous`. */
+  readonly skipToPrevious: SkipToPrevious;
+  /** Execute mocked `PUT /me/player/seek`. */
+  readonly seekToPosition: SeekToPosition;
+  /** Execute mocked `PUT /me/player/volume`. */
+  readonly setVolume: SetVolume;
+  /** Execute mocked `PUT /me/player/shuffle`. */
+  readonly setShuffle: SetShuffle;
+  /** Execute mocked `PUT /me/player/repeat`. */
+  readonly setRepeat: SetRepeat;
+  /** Execute mocked `PUT /me/player` transfer. */
+  readonly transferPlayback: TransferPlayback;
   /** Queue an HTTP status code (with optional `Retry-After` header value) for the next request. */
   readonly queueStatus: (status: number, retryAfter?: string) => void;
+  /** Queue a Spotify playback error with status, optional reason, and optional message. */
+  readonly queuePlaybackReason: (status: number, reason?: string, message?: string) => void;
   /** Queue a 15-second request timeout for the next request. */
   readonly queueTimeout: () => void;
   /** Queue a transport network error for the next request. */
@@ -146,12 +179,32 @@ function buildRecentQueryString(query: RecentQuery): string {
  */
 export function createSpotifyApiMock(): SpotifyApiMock {
   const queue: QueuedOutcome[] = [];
+  const playbackErrors: QueuedPlaybackError[] = [];
   let calls = 0;
   let playbackMode: PlaybackFixtureMode = "track";
   let devicesMode: DevicesFixtureMode = "default";
   let queueMode: QueueFixtureMode = "default";
   let recentMode: RecentFixtureMode = "default";
   let recordedLastQuery = "none";
+
+  const nextPlaybackError = (path: string) => {
+    const queued = playbackErrors.shift();
+    if (queued === undefined) return undefined;
+    const body = {
+      error: {
+        status: queued.status,
+        ...(queued.reason !== undefined ? { reason: queued.reason } : {}),
+        ...(queued.message !== undefined ? { message: queued.message } : {}),
+      },
+    };
+    return classifyPlaybackError(queued.status, body, path);
+  };
+
+  const withDeviceQuery = (base: string, deviceId?: string): string => {
+    if (deviceId === undefined) return base;
+    const sep = base.includes("?") ? "&" : "?";
+    return `${base}${sep}device_id=${encodeURIComponent(deviceId)}`;
+  };
 
   const request: SendHttpRequest = async (accessToken, path): Promise<Result<RawHttpResponse, HttpError>> => {
     if (!accessToken || !path.startsWith("/")) {
@@ -207,18 +260,24 @@ export function createSpotifyApiMock(): SpotifyApiMock {
   const getPlaybackState: GetPlaybackState = async () => {
     calls += 1;
     recordedLastQuery = `GET /me/player?additional_types=${PLAYBACK_ADDITIONAL_TYPES}`;
+    const queuedErr = nextPlaybackError("/me/player");
+    if (queuedErr !== undefined) return err(queuedErr);
     return ok(buildPlaybackPayload(playbackMode, true));
   };
 
   const getCurrentlyPlaying: GetCurrentlyPlaying = async () => {
     calls += 1;
     recordedLastQuery = `GET /me/player/currently-playing?additional_types=${PLAYBACK_ADDITIONAL_TYPES}`;
+    const queuedErr = nextPlaybackError("/me/player/currently-playing");
+    if (queuedErr !== undefined) return err(queuedErr);
     return ok(buildPlaybackPayload(playbackMode, false));
   };
 
   const getDevices: GetDevices = async () => {
     calls += 1;
     recordedLastQuery = "GET /me/player/devices";
+    const queuedErr = nextPlaybackError("/me/player/devices");
+    if (queuedErr !== undefined) return err(queuedErr);
     return ok({
       devices: devicesMode === "empty" ? [] : [FIXTURE_DEVICE_MAC, FIXTURE_DEVICE_PHONE],
     });
@@ -227,6 +286,8 @@ export function createSpotifyApiMock(): SpotifyApiMock {
   const getQueue: GetQueue = async () => {
     calls += 1;
     recordedLastQuery = "GET /me/player/queue";
+    const queuedErr = nextPlaybackError("/me/player/queue");
+    if (queuedErr !== undefined) return err(queuedErr);
     if (queueMode === "empty") {
       return ok({ currently_playing: null, queue: [] });
     }
@@ -245,12 +306,74 @@ export function createSpotifyApiMock(): SpotifyApiMock {
   const getRecentlyPlayed: GetRecentlyPlayed = async (query) => {
     calls += 1;
     recordedLastQuery = `GET /me/player/recently-played${buildRecentQueryString(query)}`;
+    const queuedErr = nextPlaybackError("/me/player/recently-played");
+    if (queuedErr !== undefined) return err(queuedErr);
     if (recentMode === "empty") {
       return ok({ items: [] });
     }
     return ok({
       items: [{ played_at: "2026-01-05T08:45:00.000Z", track: FIXTURE_TRACK_1 }],
     });
+  };
+
+  const pausePlayback: PausePlayback = async (deviceId) => {
+    calls += 1;
+    recordedLastQuery = `PUT ${withDeviceQuery("/me/player/pause", deviceId)}`;
+    const queuedErr = nextPlaybackError("/me/player/pause");
+    return queuedErr !== undefined ? err(queuedErr) : ok(undefined);
+  };
+
+  const skipToNext: SkipToNext = async (deviceId) => {
+    calls += 1;
+    recordedLastQuery = `POST ${withDeviceQuery("/me/player/next", deviceId)}`;
+    const queuedErr = nextPlaybackError("/me/player/next");
+    return queuedErr !== undefined ? err(queuedErr) : ok(undefined);
+  };
+
+  const skipToPrevious: SkipToPrevious = async (deviceId) => {
+    calls += 1;
+    recordedLastQuery = `POST ${withDeviceQuery("/me/player/previous", deviceId)}`;
+    const queuedErr = nextPlaybackError("/me/player/previous");
+    return queuedErr !== undefined ? err(queuedErr) : ok(undefined);
+  };
+
+  const seekToPosition: SeekToPosition = async (request) => {
+    calls += 1;
+    recordedLastQuery = `PUT ${withDeviceQuery(`/me/player/seek?position_ms=${request.positionMs}`, request.deviceId)}`;
+    const queuedErr = nextPlaybackError("/me/player/seek");
+    return queuedErr !== undefined ? err(queuedErr) : ok(undefined);
+  };
+
+  const setVolume: SetVolume = async (request) => {
+    calls += 1;
+    recordedLastQuery = `PUT ${withDeviceQuery(`/me/player/volume?volume_percent=${request.volumePercent}`, request.deviceId)}`;
+    const queuedErr = nextPlaybackError("/me/player/volume");
+    return queuedErr !== undefined ? err(queuedErr) : ok(undefined);
+  };
+
+  const setShuffle: SetShuffle = async (request) => {
+    calls += 1;
+    recordedLastQuery = `PUT ${withDeviceQuery(`/me/player/shuffle?state=${request.state}`, request.deviceId)}`;
+    const queuedErr = nextPlaybackError("/me/player/shuffle");
+    return queuedErr !== undefined ? err(queuedErr) : ok(undefined);
+  };
+
+  const setRepeat: SetRepeat = async (request) => {
+    calls += 1;
+    recordedLastQuery = `PUT ${withDeviceQuery(`/me/player/repeat?state=${request.state}`, request.deviceId)}`;
+    const queuedErr = nextPlaybackError("/me/player/repeat");
+    return queuedErr !== undefined ? err(queuedErr) : ok(undefined);
+  };
+
+  const transferPlayback: TransferPlayback = async (request) => {
+    calls += 1;
+    const payload =
+      request.play === undefined
+        ? { device_ids: [request.deviceId] }
+        : { device_ids: [request.deviceId], play: request.play };
+    recordedLastQuery = `PUT /me/player ${JSON.stringify(payload)}`;
+    const queuedErr = nextPlaybackError("/me/player");
+    return queuedErr !== undefined ? err(queuedErr) : ok(undefined);
   };
 
   return {
@@ -260,8 +383,23 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     getDevices,
     getQueue,
     getRecentlyPlayed,
+    pausePlayback,
+    skipToNext,
+    skipToPrevious,
+    seekToPosition,
+    setVolume,
+    setShuffle,
+    setRepeat,
+    transferPlayback,
     queueStatus: (status, retryAfter) => {
       queue.push(retryAfter === undefined ? { kind: "status", status } : { kind: "status", status, retryAfter });
+    },
+    queuePlaybackReason: (status, reason, message) => {
+      playbackErrors.push({
+        status,
+        ...(reason !== undefined ? { reason } : {}),
+        ...(message !== undefined ? { message } : {}),
+      });
     },
     queueTimeout: () => {
       queue.push({ kind: "timeout" });

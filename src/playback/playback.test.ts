@@ -6,15 +6,22 @@ import {
   formatPlaybackState,
   formatPlayHistory,
   formatQueue,
+  formatTransportResult,
 } from "./format.ts";
 import type { CurrentlyPlaying, Device, PlaybackState, PlayHistory, Queue } from "./nouns.ts";
 import {
+  classifyPlaybackError,
   parseCurrentlyPlaying,
   parseDevices,
   parsePlaybackState,
   parsePlayHistory,
   parseQueue,
   validateRecentQuery,
+  validateRepeat,
+  validateSeek,
+  validateShuffle,
+  validateTransfer,
+  validateVolume,
 } from "./verbs.ts";
 
 const rawTrack = {
@@ -366,5 +373,166 @@ describe("formatters JSON/--text parity (D1, D28, I1)", () => {
     expect(formatPlaybackError({ exitCode: 1, code: "INVALID_ARGUMENT", message: "bad" })).toBe(
       "[1/INVALID_ARGUMENT] bad",
     );
+  });
+});
+
+describe("transport & transfer validation (PB-8, PB-9, PB-10, D13, D30, I7)", () => {
+  it("validates seek position strictly", () => {
+    expect(validateSeek("0")).toEqual({ ok: true, value: { positionMs: 0 } });
+    expect(validateSeek("30000", "dev_1")).toEqual({
+      ok: true,
+      value: { positionMs: 30000, deviceId: "dev_1" },
+    });
+    expect(validateSeek(undefined)).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "Usage: spotify seek <ms>" },
+    });
+    for (const bad of ["-1", "3.14", "100ms"]) {
+      expect(validateSeek(bad)).toEqual({
+        ok: false,
+        error: {
+          exitCode: 1,
+          code: "INVALID_ARGUMENT",
+          message: "Seek position must be a non-negative integer",
+        },
+      });
+    }
+  });
+
+  it("validates volume 0..100 strictly", () => {
+    expect(validateVolume("0")).toEqual({ ok: true, value: { volumePercent: 0 } });
+    expect(validateVolume("100", "dev_1")).toEqual({
+      ok: true,
+      value: { volumePercent: 100, deviceId: "dev_1" },
+    });
+    expect(validateVolume(undefined)).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "Usage: spotify volume <0-100>" },
+    });
+    for (const bad of ["-1", "101", "50.5", "50%"]) {
+      expect(validateVolume(bad)).toEqual({
+        ok: false,
+        error: {
+          exitCode: 1,
+          code: "INVALID_ARGUMENT",
+          message: "Volume must be an integer between 0 and 100",
+        },
+      });
+    }
+  });
+
+  it("validates shuffle and repeat enums", () => {
+    expect(validateShuffle("on")).toEqual({ ok: true, value: { state: true } });
+    expect(validateShuffle("off", "dev_1")).toEqual({ ok: true, value: { state: false, deviceId: "dev_1" } });
+    expect(validateShuffle("maybe")).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "Usage: spotify shuffle <on|off>" },
+    });
+
+    expect(validateRepeat("off")).toEqual({ ok: true, value: { state: "off" } });
+    expect(validateRepeat("track")).toEqual({ ok: true, value: { state: "track" } });
+    expect(validateRepeat("context", "dev_1")).toEqual({
+      ok: true,
+      value: { state: "context", deviceId: "dev_1" },
+    });
+    expect(validateRepeat("all")).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "Usage: spotify repeat <off|track|context>" },
+    });
+  });
+
+  it("validates transfer device_id and --play=true|false", () => {
+    expect(validateTransfer("dev_phone")).toEqual({ ok: true, value: { deviceId: "dev_phone" } });
+    expect(validateTransfer("dev_phone", "")).toEqual({
+      ok: true,
+      value: { deviceId: "dev_phone", play: true },
+    });
+    expect(validateTransfer("dev_phone", "true")).toEqual({
+      ok: true,
+      value: { deviceId: "dev_phone", play: true },
+    });
+    expect(validateTransfer("dev_phone", "false")).toEqual({
+      ok: true,
+      value: { deviceId: "dev_phone", play: false },
+    });
+    expect(validateTransfer(undefined)).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "Usage: spotify transfer <device_id>" },
+    });
+    expect(validateTransfer("dev_phone", "bogus")).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "Invalid value for --play: bogus" },
+    });
+  });
+});
+
+describe("classifyPlaybackError (PB-12, D29)", () => {
+  it("maps NO_ACTIVE_DEVICE (404) and PREMIUM_REQUIRED (403) to dedicated ErrorCodes", () => {
+    expect(
+      classifyPlaybackError(
+        404,
+        {
+          error: { status: 404, message: "Player command failed: No active device found", reason: "NO_ACTIVE_DEVICE" },
+        },
+        "/me/player/pause",
+      ),
+    ).toEqual({
+      exitCode: 3,
+      code: "NO_ACTIVE_DEVICE",
+      message: "Player command failed: No active device found",
+    });
+
+    expect(
+      classifyPlaybackError(
+        403,
+        { error: { status: 403, message: "Player command failed: Premium required", reason: "PREMIUM_REQUIRED" } },
+        "/me/player/volume",
+      ),
+    ).toEqual({
+      exitCode: 3,
+      code: "PREMIUM_REQUIRED",
+      message: "Player command failed: Premium required",
+    });
+  });
+
+  it("preserves NOT_FOUND, FORBIDDEN, and API_ERROR for other statuses/reasons", () => {
+    expect(classifyPlaybackError(404, { error: { message: "Resource not found" } }, "/me/player")).toEqual({
+      exitCode: 3,
+      code: "NOT_FOUND",
+      message: "Resource not found",
+    });
+    expect(
+      classifyPlaybackError(
+        403,
+        { error: { message: "Device is restricted", reason: "RESTRICTED" } },
+        "/me/player/next",
+      ),
+    ).toEqual({
+      exitCode: 3,
+      code: "FORBIDDEN",
+      message: "Device is restricted",
+    });
+    expect(classifyPlaybackError(500, null, "/me/player/pause")).toEqual({
+      exitCode: 3,
+      code: "API_ERROR",
+      message: "Spotify API error 500: /me/player/pause",
+    });
+  });
+});
+
+describe("formatTransportResult (PB-8, PB-9, D1, I1)", () => {
+  it("formats transport and transfer results with full JSON/--text parity", () => {
+    expect(formatTransportResult({ status: "paused", device_id: "dev_macbook" }, "text")).toEqual([
+      "Paused (device=dev_macbook)",
+    ]);
+    expect(formatTransportResult({ status: "seeked", position_ms: 0, device_id: "dev_macbook" }, "text")).toEqual([
+      "Seeked to 0ms (device=dev_macbook)",
+    ]);
+    expect(formatTransportResult({ status: "transferred", device_id: "dev_phone", play: false }, "text")).toEqual([
+      "Transferred playback to dev_phone (play=false)",
+    ]);
+    expect(
+      JSON.parse(formatTransportResult({ status: "transferred", device_id: "dev_phone", play: true }, "json")[0] ?? ""),
+    ).toEqual({ status: "transferred", device_id: "dev_phone", play: true });
   });
 });
