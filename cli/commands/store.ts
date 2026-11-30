@@ -5,8 +5,8 @@ import type { Command } from "../command.ts";
 export const store: Command = {
   kind: "world",
   usage:
-    "store inspect | store writes | store corrupt-tokens | store env-client-id <id|clear> | store write-file <path> <content...> | store write-bulk-uris <path> <count> | store remove-file <path>",
-  summary: "inspect or mutate the mock local store, batch files, and SPOTIFY_CLIENT_ID env",
+    "store inspect | store writes | store corrupt-tokens | store env-client-id <id|clear> | store write-file <path> <content...> | store write-bulk-uris <path> <count> | store remove-file <path> | store inspect-cache | store corrupt-cache | store cache-write-fail | store cache-delete-fail | store seed-cache-lru <count>",
+  summary: "inspect or mutate the mock local store, cache.json, batch files, and SPOTIFY_CLIENT_ID env",
   run: async ([sub, value, ...rest], world) => {
     switch (sub) {
       case "inspect":
@@ -42,6 +42,23 @@ export const store: Command = {
         if (value === undefined) return err(`usage: ${store.usage}`);
         world.store.removeTextFile(value);
         return ok([`removed file ${value}`]);
+      }
+      case "inspect-cache":
+        return ok([world.store.inspectCache()]);
+      case "corrupt-cache":
+        world.store.corruptCache();
+        return ok(["corrupted cache.json"]);
+      case "cache-write-fail":
+        world.store.failNextCacheWrite();
+        return ok(["next cache write will fail"]);
+      case "cache-delete-fail":
+        world.store.failNextCacheDelete();
+        return ok(["next cache delete will fail"]);
+      case "seed-cache-lru": {
+        const count = Number(value);
+        if (!Number.isInteger(count) || count < 1) return err(`usage: ${store.usage}`);
+        world.store.seedCacheLru(count, world.clock.now().getTime());
+        return ok([`seeded ${count} cache entries`]);
       }
       default:
         return err(`usage: ${store.usage}`);

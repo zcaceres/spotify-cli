@@ -1,6 +1,7 @@
 import type { Command } from "../command.ts";
 import { apiRequest, authLogin, authLogout, authStatusCmd } from "./auth.ts";
 import { browser } from "./browser.ts";
+import { cacheClearCmd, cacheGetCmd, cachePutCmd, cacheStatusCmd } from "./cache.ts";
 import {
   albumCmd,
   albumRemoveCmd,
@@ -95,6 +96,10 @@ export const commands: Readonly<Record<string, Command>> = {
   "auth-status": authStatusCmd,
   "auth-logout": authLogout,
   browser,
+  "cache-clear": cacheClearCmd,
+  "cache-get": cacheGetCmd,
+  "cache-put": cachePutCmd,
+  "cache-status": cacheStatusCmd,
   clock,
   devices: devicesCmd,
   episode: episodeCmd,
