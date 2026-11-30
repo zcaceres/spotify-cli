@@ -1,0 +1,341 @@
+import type { ResolvedMatch } from "../shared/entity.ts";
+
+/** Maximum number of items Spotify accepts per `GET /search`, saved list, or catalog page (D44). */
+export const CATALOG_MAX_PAGE_LIMIT = 50;
+
+/** Maximum number of URIs Spotify accepts per `/me/library` mutation request (D43, I5). */
+export const LIBRARY_MAX_URIS_PER_REQUEST = 40;
+
+/** Catalog entity types supported by single-item lookups and `/me/library` operations (D2, D40, D41). */
+export type CatalogEntityType = "track" | "album" | "artist" | "show" | "episode" | "audiobook";
+
+/** All entity types accepted by `spotify search --type` (D40, D44). */
+export type SearchType = CatalogEntityType | "playlist";
+
+/** Valid `--include-groups` values on `artist albums` (D44). */
+export type ArtistAlbumGroup = "album" | "single" | "appears_on" | "compilation";
+
+/** Allowed error codes returned by catalog & library verbs and ports (D3, D9, D13, D16). */
+export type CatalogErrorCode =
+  | "INVALID_ARGUMENT"
+  | "NOT_FOUND"
+  | "FORBIDDEN"
+  | "RATE_LIMITED"
+  | "DEPRECATED"
+  | "API_ERROR"
+  | "NETWORK_ERROR";
+
+/** Structured error returned by catalog & library verbs and ports (D9, D13). */
+export type CatalogError = {
+  /** CLI exit code (`1` args, `3` API, `4` network). */
+  readonly exitCode: 1 | 3 | 4;
+  /** Stable machine-readable error code. */
+  readonly code: CatalogErrorCode;
+  /** Human-readable error message. */
+  readonly message: string;
+};
+
+/** Validated catalog target reference ready for direct lookup or search-then-act (D7, D42). */
+export type CatalogTarget =
+  | { readonly kind: "id"; readonly id: string }
+  | { readonly kind: "query"; readonly query: string };
+
+/** Raw pagination inputs from CLI flags prior to strict validation (D13, D44). */
+export type RawCatalogPagination = {
+  /** Optional `--limit` flag value. */
+  readonly limit?: string;
+  /** Optional `--offset` flag value. */
+  readonly offset?: string;
+};
+
+/** Validated pagination options for catalog reads (D44). */
+export type CatalogPagination = {
+  /** Validated page size. */
+  readonly limit?: number;
+  /** Validated 0-based page offset. */
+  readonly offset?: number;
+};
+
+/** Raw inputs for `spotify search` prior to validation. */
+export type RawSearchInput = {
+  /** Search query text. */
+  readonly query?: string;
+  /** Optional comma-separated `--type` flag value. */
+  readonly type?: string;
+  /** Optional `--limit` flag value. */
+  readonly limit?: string;
+  /** Optional `--offset` flag value. */
+  readonly offset?: string;
+};
+
+/** Validated search parameters ready for `GET /search` (D40, D44). */
+export type SearchInput = {
+  /** Non-empty trimmed search query. */
+  readonly query: string;
+  /** Deduplicated valid search types (defaults to `["track"]`). */
+  readonly types: readonly SearchType[];
+  /** Optional validated page size (`1..50`). */
+  readonly limit?: number;
+  /** Optional validated offset (`>= 0`). */
+  readonly offset?: number;
+};
+
+/** Raw inputs for `spotify track find` prior to validation. */
+export type RawTrackFindInput = {
+  /** Required `--title` flag value. */
+  readonly title?: string;
+  /** Required `--artist` flag value. */
+  readonly artist?: string;
+};
+
+/** Validated `track find` input with escaped Spotify filter query (D44). */
+export type TrackFindInput = {
+  /** Trimmed track title. */
+  readonly title: string;
+  /** Trimmed artist name. */
+  readonly artist: string;
+  /** Escaped Spotify `track:"..." artist:"..."` search query. */
+  readonly query: string;
+};
+
+/** Generic paginated list returned by catalog endpoints (D5, I1). */
+export type CatalogPage<T> = {
+  /** Items on the current page. */
+  readonly items: readonly T[];
+  /** Total items reported by Spotify. */
+  readonly total: number;
+  /** Page size reported by Spotify. */
+  readonly limit: number;
+  /** Offset reported by Spotify. */
+  readonly offset: number;
+  /** Search-then-act trace when parent entity was resolved by query (D10, D42, I8). */
+  readonly searched?: readonly ResolvedMatch[];
+};
+
+/** Normalized Track returned by `GET /tracks/{id}` or `track find` (D2, D5, D42, D44). */
+export type CatalogTrack = {
+  /** Spotify track ID. */
+  readonly id: string;
+  /** Canonical Spotify track URI. */
+  readonly uri: string;
+  /** Track title. */
+  readonly name: string;
+  /** Ordered artist names. */
+  readonly artists: readonly string[];
+  /** Album title. */
+  readonly album: string;
+  /** Track duration in milliseconds. */
+  readonly duration_ms: number;
+  /** Whether the track is marked explicit. */
+  readonly explicit: boolean;
+  /** 1-based track number within the disc, when provided. */
+  readonly track_number?: number;
+  /** 1-based disc number, when provided. */
+  readonly disc_number?: number;
+  /** Search-then-act trace when resolved from a query (D10, D42, I8). */
+  readonly searched?: readonly ResolvedMatch[];
+};
+
+/** Normalized Album returned by `GET /albums/{id}` (D2, D5, D42). */
+export type CatalogAlbum = {
+  /** Spotify album ID. */
+  readonly id: string;
+  /** Canonical Spotify album URI. */
+  readonly uri: string;
+  /** Album title. */
+  readonly name: string;
+  /** Ordered artist names. */
+  readonly artists: readonly string[];
+  /** Album type (`album`, `single`, `compilation`). */
+  readonly album_type: string;
+  /** Release date string (`YYYY`, `YYYY-MM`, or `YYYY-MM-DD`). */
+  readonly release_date: string;
+  /** Total tracks on the album. */
+  readonly total_tracks: number;
+  /** Record label, when provided. */
+  readonly label?: string;
+  /** Search-then-act trace when resolved from a query (D10, D42, I8). */
+  readonly searched?: readonly ResolvedMatch[];
+};
+
+/** Simplified track row returned by `GET /albums/{id}/tracks` (D2, D5). */
+export type CatalogAlbumTrack = {
+  /** Spotify track ID. */
+  readonly id: string;
+  /** Canonical Spotify track URI. */
+  readonly uri: string;
+  /** Track title. */
+  readonly name: string;
+  /** Ordered artist names. */
+  readonly artists: readonly string[];
+  /** Track duration in milliseconds. */
+  readonly duration_ms: number;
+  /** 1-based track number within the disc. */
+  readonly track_number: number;
+  /** 1-based disc number. */
+  readonly disc_number: number;
+  /** Whether the track is marked explicit. */
+  readonly explicit: boolean;
+};
+
+/** Normalized Artist returned by `GET /artists/{id}` (D2, D5, D41, D42). */
+export type CatalogArtist = {
+  /** Spotify artist ID. */
+  readonly id: string;
+  /** Canonical Spotify artist URI. */
+  readonly uri: string;
+  /** Artist display name. */
+  readonly name: string;
+  /** Genre tags associated with the artist. */
+  readonly genres: readonly string[];
+  /** Total follower count. */
+  readonly followers: number;
+  /** Spotify popularity score (`0..100`), when provided. */
+  readonly popularity?: number;
+  /** Search-then-act trace when resolved from a query (D10, D42, I8). */
+  readonly searched?: readonly ResolvedMatch[];
+};
+
+/** Simplified album row returned by `GET /artists/{id}/albums` (D2, D5, D41). */
+export type CatalogArtistAlbum = {
+  /** Spotify album ID. */
+  readonly id: string;
+  /** Canonical Spotify album URI. */
+  readonly uri: string;
+  /** Album title. */
+  readonly name: string;
+  /** Ordered artist names. */
+  readonly artists: readonly string[];
+  /** Album type (`album`, `single`, `compilation`). */
+  readonly album_type: string;
+  /** Release date string. */
+  readonly release_date: string;
+  /** Total tracks on the album. */
+  readonly total_tracks: number;
+};
+
+/** Track match inside {@link SearchResults} (D45). */
+export type SearchTrack = {
+  /** Spotify track ID. */
+  readonly id: string;
+  /** Canonical Spotify track URI. */
+  readonly uri: string;
+  /** Track title. */
+  readonly name: string;
+  /** Ordered artist names. */
+  readonly artists: readonly string[];
+  /** Album title. */
+  readonly album: string;
+  /** Duration in milliseconds. */
+  readonly duration_ms: number;
+};
+
+/** Album match inside {@link SearchResults} (D45). */
+export type SearchAlbum = {
+  /** Spotify album ID. */
+  readonly id: string;
+  /** Canonical Spotify album URI. */
+  readonly uri: string;
+  /** Album title. */
+  readonly name: string;
+  /** Ordered artist names. */
+  readonly artists: readonly string[];
+  /** Release date string. */
+  readonly release_date: string;
+  /** Total tracks on the album. */
+  readonly total_tracks: number;
+};
+
+/** Artist match inside {@link SearchResults} (D45). */
+export type SearchArtist = {
+  /** Spotify artist ID. */
+  readonly id: string;
+  /** Canonical Spotify artist URI. */
+  readonly uri: string;
+  /** Artist display name. */
+  readonly name: string;
+  /** Genre tags. */
+  readonly genres: readonly string[];
+  /** Total follower count. */
+  readonly followers: number;
+};
+
+/** Playlist match inside {@link SearchResults} (D45). */
+export type SearchPlaylist = {
+  /** Spotify playlist ID. */
+  readonly id: string;
+  /** Canonical Spotify playlist URI. */
+  readonly uri: string;
+  /** Playlist title. */
+  readonly name: string;
+  /** Owner display name or user ID. */
+  readonly owner: string;
+  /** Total items in the playlist. */
+  readonly total: number;
+};
+
+/** Show match inside {@link SearchResults} (D45). */
+export type SearchShow = {
+  /** Spotify show ID. */
+  readonly id: string;
+  /** Canonical Spotify show URI. */
+  readonly uri: string;
+  /** Show title. */
+  readonly name: string;
+  /** Show publisher. */
+  readonly publisher: string;
+  /** Total episodes in the show. */
+  readonly total_episodes: number;
+};
+
+/** Episode match inside {@link SearchResults} (D45). */
+export type SearchEpisode = {
+  /** Spotify episode ID. */
+  readonly id: string;
+  /** Canonical Spotify episode URI. */
+  readonly uri: string;
+  /** Episode title. */
+  readonly name: string;
+  /** Parent show name (or `"unknown"` when omitted in search). */
+  readonly show: string;
+  /** Episode duration in milliseconds. */
+  readonly duration_ms: number;
+  /** Episode release date string. */
+  readonly release_date: string;
+};
+
+/** Audiobook match inside {@link SearchResults} (D40, D45). */
+export type SearchAudiobook = {
+  /** Spotify audiobook ID. */
+  readonly id: string;
+  /** Canonical Spotify audiobook URI. */
+  readonly uri: string;
+  /** Audiobook title. */
+  readonly name: string;
+  /** Ordered author names. */
+  readonly authors: readonly string[];
+  /** Total chapters in the audiobook. */
+  readonly total_chapters: number;
+};
+
+/** Typed multi-bucket results returned by `spotify search` with Spotify `null` slots removed (D5, D44, D45, I2). */
+export type SearchResults = {
+  /** Original trimmed search query. */
+  readonly query: string;
+  /** Ordered search types requested. */
+  readonly types: readonly SearchType[];
+  /** Track matches when `"track"` was requested. */
+  readonly tracks?: CatalogPage<SearchTrack>;
+  /** Album matches when `"album"` was requested. */
+  readonly albums?: CatalogPage<SearchAlbum>;
+  /** Artist matches when `"artist"` was requested. */
+  readonly artists?: CatalogPage<SearchArtist>;
+  /** Playlist matches when `"playlist"` was requested. */
+  readonly playlists?: CatalogPage<SearchPlaylist>;
+  /** Show matches when `"show"` was requested. */
+  readonly shows?: CatalogPage<SearchShow>;
+  /** Episode matches when `"episode"` was requested. */
+  readonly episodes?: CatalogPage<SearchEpisode>;
+  /** Audiobook matches when `"audiobook"` was requested. */
+  readonly audiobooks?: CatalogPage<SearchAudiobook>;
+};
