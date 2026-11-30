@@ -4,13 +4,19 @@ import {
   formatAlbumRemove,
   formatAlbumSave,
   formatAlbumTracks,
+  formatArtist,
+  formatArtistAlbums,
+  formatAudiobook,
+  formatAudiobookChapters,
   formatAudioFeatures,
   formatAuthStatus,
   formatCommandHelp,
   formatDevices,
+  formatEpisode,
   formatFollow,
   formatFollowing,
   formatHelp,
+  formatLibraryMutation,
   formatLogin,
   formatLogout,
   formatMe,
@@ -33,9 +39,14 @@ import {
   formatRecommendations,
   formatRepeat,
   formatSavedAlbums,
+  formatSavedAudiobooks,
+  formatSavedEpisodes,
+  formatSavedShows,
   formatSavedTracks,
   formatSearch,
   formatSeek,
+  formatShow,
+  formatShowEpisodes,
   formatShuffle,
   formatTop,
   formatTrack,
@@ -782,5 +793,285 @@ describe("formatCommandHelp", () => {
     expect(result).toContain("Usage: spotify playlist <subcommand>");
     expect(result).toContain("create - Create a playlist");
     expect(result).toContain("list - List playlists");
+  });
+});
+
+// ── Normalized Catalog & Library Formatters (CL-1..CL-12, D1, D40-D45, I1) ──
+
+describe("normalized Catalog & Library formatters", () => {
+  test("formats normalized SearchResults including audiobooks", () => {
+    const out = formatSearch({
+      query: "dune",
+      types: ["track", "audiobook"],
+      tracks: {
+        items: [
+          {
+            id: "t1",
+            uri: "spotify:track:t1",
+            name: "Thunderstruck",
+            artists: ["AC/DC"],
+            album: "The Razors Edge",
+            duration_ms: 292000,
+          },
+        ],
+        total: 1,
+        limit: 10,
+        offset: 0,
+      },
+      audiobooks: {
+        items: [
+          {
+            id: "ab1",
+            uri: "spotify:audiobook:ab1",
+            name: "Dune",
+            authors: ["Frank Herbert"],
+            total_chapters: 48,
+          },
+        ],
+        total: 1,
+        limit: 10,
+        offset: 0,
+      },
+    });
+    expect(out).toContain("Tracks (1 of 1):");
+    expect(out).toContain("1. Thunderstruck - AC/DC (The Razors Edge, 4:52) [id=t1]");
+    expect(out).toContain("Audiobooks (1 of 1):");
+    expect(out).toContain("1. Dune - Frank Herbert (48 chapters) [id=ab1]");
+  });
+
+  test("formats normalized Track, Album, Artist, Show, Episode, Audiobook, and Chapters", () => {
+    expect(
+      formatTrack({
+        id: "t1",
+        uri: "spotify:track:t1",
+        name: "Thunderstruck",
+        artists: ["AC/DC"],
+        album: "The Razors Edge",
+        duration_ms: 292000,
+        explicit: false,
+        track_number: 1,
+        disc_number: 1,
+      }),
+    ).toContain("Duration: 4:52 | Explicit: no | Track: 1 | Disc: 1");
+
+    expect(
+      formatAlbum({
+        id: "al1",
+        uri: "spotify:album:al1",
+        name: "The Razors Edge",
+        artists: ["AC/DC"],
+        album_type: "album",
+        release_date: "1990-09-24",
+        total_tracks: 12,
+        label: "ATCO",
+      }),
+    ).toContain("Label: ATCO");
+
+    expect(
+      formatArtist({
+        id: "ar1",
+        uri: "spotify:artist:ar1",
+        name: "AC/DC",
+        genres: ["hard rock"],
+        followers: 31000000,
+        popularity: 84,
+      }),
+    ).toContain("Followers: 31000000 | Popularity: 84");
+
+    expect(
+      formatArtistAlbums({
+        items: [
+          {
+            id: "al1",
+            uri: "spotify:album:al1",
+            name: "The Razors Edge",
+            artists: ["AC/DC"],
+            album_type: "album",
+            release_date: "1990-09-24",
+            total_tracks: 12,
+          },
+        ],
+        total: 1,
+        limit: 20,
+        offset: 0,
+      }),
+    ).toContain("Artist albums (1-1 of 1):");
+
+    expect(
+      formatShow({
+        id: "sh1",
+        uri: "spotify:show:sh1",
+        name: "Science Show",
+        publisher: "Science Radio",
+        description: "Weekly science stories",
+        total_episodes: 42,
+        explicit: false,
+      }),
+    ).toContain("Episodes: 42 | Explicit: no");
+
+    expect(
+      formatShowEpisodes({
+        items: [
+          {
+            id: "ep1",
+            uri: "spotify:episode:ep1",
+            name: "How Sound Works",
+            description: "Waves",
+            duration_ms: 1800000,
+            release_date: "2026-01-10",
+            explicit: false,
+          },
+        ],
+        total: 1,
+        limit: 20,
+        offset: 0,
+      }),
+    ).toContain("Show episodes (1-1 of 1):");
+
+    expect(
+      formatEpisode({
+        id: "ep1",
+        uri: "spotify:episode:ep1",
+        name: "How Sound Works",
+        show: "Science Show",
+        description: "Waves",
+        duration_ms: 1800000,
+        release_date: "2026-01-10",
+        explicit: false,
+      }),
+    ).toContain("How Sound Works - Science Show");
+
+    expect(
+      formatAudiobook({
+        id: "ab1",
+        uri: "spotify:audiobook:ab1",
+        name: "Dune",
+        authors: ["Frank Herbert"],
+        narrators: ["Scott Brick"],
+        publisher: "Macmillan Audio",
+        description: "Desert planet saga",
+        total_chapters: 48,
+        explicit: false,
+      }),
+    ).toContain("Narrators: Scott Brick | Publisher: Macmillan Audio");
+
+    expect(
+      formatAudiobookChapters({
+        items: [
+          {
+            id: "ch1",
+            uri: "spotify:chapter:ch1",
+            name: "Chapter 1",
+            chapter_number: 1,
+            description: "Opening",
+            duration_ms: 900000,
+            release_date: "2007-01-01",
+            explicit: false,
+          },
+        ],
+        total: 1,
+        limit: 20,
+        offset: 0,
+      }),
+    ).toContain("Audiobook chapters (1-1 of 1):");
+  });
+
+  test("formats normalized saved lists, library mutations, user profile, top items, audio features, and recommendations", () => {
+    expect(formatSavedShows({ items: [], total: 0, limit: 20, offset: 0 })).toBe("No saved shows");
+    expect(formatSavedEpisodes({ items: [], total: 0, limit: 20, offset: 0 })).toBe("No saved episodes");
+    expect(formatSavedAudiobooks({ items: [], total: 0, limit: 20, offset: 0 })).toBe("No saved audiobooks");
+
+    expect(
+      formatLibraryMutation({
+        status: "saved",
+        uris: ["spotify:audiobook:ab1"],
+        ids: ["ab1"],
+        items: [{ type: "audiobook", id: "ab1", name: "Dune", authors: "Frank Herbert" }],
+      }),
+    ).toBe("Saved to library (1 items):\n1. Dune - Frank Herbert");
+
+    expect(
+      formatTrackSave({
+        status: "saved",
+        uris: ["spotify:track:t1"],
+        ids: ["t1"],
+        items: [{ type: "track", id: "t1", name: "Thunderstruck", artist: "AC/DC", album: "The Razors Edge" }],
+      }),
+    ).toBe("Saved to library (1 items):\n1. Thunderstruck - AC/DC (The Razors Edge)");
+
+    expect(
+      formatFollow({
+        status: "followed",
+        uris: ["spotify:artist:ar1"],
+        ids: ["ar1"],
+        items: [{ type: "artist", id: "ar1", name: "AC/DC" }],
+      }),
+    ).toBe("Followed (1 artists):\n1. AC/DC");
+
+    expect(
+      formatMe({
+        id: "u1",
+        uri: "spotify:user:u1",
+        display_name: "Alice",
+        country: "US",
+        product: "premium",
+        followers: 42,
+      }),
+    ).toBe("Alice (id=u1)\nProduct: premium | Country: US | Followers: 42\nURI: spotify:user:u1");
+
+    expect(
+      formatTop({
+        type: "artists",
+        items: [{ id: "ar1", uri: "spotify:artist:ar1", name: "AC/DC", genres: ["rock"], followers: 100 }],
+        total: 1,
+        limit: 20,
+        offset: 0,
+      }),
+    ).toContain("Top artists (1-1 of 1):");
+
+    expect(
+      formatFollowing({
+        items: [{ id: "ar1", uri: "spotify:artist:ar1", name: "AC/DC", genres: ["rock"], followers: 100 }],
+        total: 2,
+        limit: 1,
+        after: "ar1",
+      }),
+    ).toContain("Followed artists (1 of 2, next_after=ar1):");
+
+    expect(
+      formatAudioFeatures({
+        id: "t1",
+        uri: "spotify:track:t1",
+        danceability: 0.74,
+        energy: 0.88,
+        valence: 0.62,
+        tempo: 133.5,
+        loudness: -5.2,
+        key: 4,
+        mode: 1,
+        acousticness: 0.02,
+        instrumentalness: 0.01,
+        liveness: 0.14,
+        speechiness: 0.04,
+        duration_ms: 292000,
+        time_signature: 4,
+      }),
+    ).toContain("Tempo: 133.5 BPM");
+
+    expect(
+      formatRecommendations({
+        tracks: [
+          {
+            id: "t1",
+            uri: "spotify:track:t1",
+            name: "Thunderstruck",
+            artists: ["AC/DC"],
+            album: "The Razors Edge",
+            duration_ms: 292000,
+            explicit: false,
+          },
+        ],
+      }),
+    ).toContain("Recommendations (1 tracks):");
   });
 });

@@ -236,7 +236,7 @@ export const trackFindCmd: Command = {
     const searched = await world.spotifyApi.searchCatalog({
       query: validated.value.query,
       types: ["track"],
-      limit: 1,
+      limit: 10,
     });
     if (!searched.ok) return err(formatCatalogError(searched.error));
 

@@ -28,7 +28,7 @@ bun run harness run scenarios/catalog-library
 
 ## By hand
 
-### 1. Real Spotify Web API catalog & library smoke checks (after Slice 05 CLI wiring)
+### 1. Real Spotify Web API catalog & library smoke checks
 
 1. Run `spotify search "daft punk" --type track,album,artist --limit 5` and `--text` against an authenticated account.
    - Verify results are normalized cleanly with no `null` crashes and matching JSON/`--text` fields. [CL-1]
