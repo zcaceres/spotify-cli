@@ -83,7 +83,7 @@ Unfollowed (1 artists):
 > spotify lookup-fail
 next metadata lookup will fail
 
-> track-save spotify:track:4cOdK2wGLETKBW3PvgPWqT --text
+> track-save spotify:track:4cOdK2wGLETKBW3PvgPWqT --no-cache --text
 Saved to library (1 items):
 1. spotify:track:4cOdK2wGLETKBW3PvgPWqT
 

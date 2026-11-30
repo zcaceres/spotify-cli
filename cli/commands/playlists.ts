@@ -34,6 +34,7 @@ import {
 } from "../../src/playlists/verbs.ts";
 import type { ItemSummary, ResolvedMatch } from "../../src/shared/entity.ts";
 import { err, type OutputMode, ok, type Result } from "../../src/shared/types.ts";
+import { createHarnessCacheSession, rememberSummaries } from "../cache-session.ts";
 import type { Command } from "../command.ts";
 import type { World } from "../world.ts";
 
@@ -151,6 +152,10 @@ export const playlistCmd: Command = {
     const parsed = parsePlaylist(fetched.value, resolved.value.searched);
     if (!parsed.ok) return err(formatPlaylistError(parsed.error));
 
+    await rememberSummaries(world, [
+      { type: "playlist", id: parsed.value.id, name: parsed.value.name, owner: parsed.value.owner },
+    ]);
+
     return ok(formatPlaylist(parsed.value, parsedArgs.value.mode));
   },
 };
@@ -202,6 +207,13 @@ export const playlistItemsCmd: Command = {
 
     const parsed = parsePlaylistItems(fetched.value, resolved.value.searched);
     if (!parsed.ok) return err(formatPlaylistError(parsed.error));
+
+    if (resolved.value.searched !== undefined) {
+      await rememberSummaries(
+        world,
+        resolved.value.searched.map((entry) => entry.match),
+      );
+    }
 
     return ok(formatPlaylistItems(parsed.value, parsedArgs.value.mode));
   },
@@ -378,6 +390,10 @@ export const playlistCreateCmd: Command = {
     const parsed = parsePlaylist(created.value);
     if (!parsed.ok) return err(formatPlaylistError(parsed.error));
 
+    await rememberSummaries(world, [
+      { type: "playlist", id: parsed.value.id, name: parsed.value.name, owner: parsed.value.owner },
+    ]);
+
     return ok(formatPlaylistCreated(parsed.value, parsedArgs.value.mode));
   },
 };
@@ -397,6 +413,12 @@ export const playlistUpdateCmd: Command = {
 
     const updated = await world.spotifyApi.updatePlaylist(validated.value);
     if (!updated.ok) return err(formatPlaylistError(updated.error));
+
+    if (validated.value.name !== undefined) {
+      const cache = createHarnessCacheSession(world);
+      await cache.updatePlaylistNameIfCached(validated.value.id, validated.value.name);
+      await cache.flush();
+    }
 
     return ok(formatPlaylistUpdated(validated.value, parsedArgs.value.mode));
   },
@@ -474,22 +496,33 @@ async function enrichResolvedItems(
   world: World,
 ): Promise<readonly ItemSummary[] | undefined> {
   if (items.length === 0) return undefined;
+  const cache = createHarnessCacheSession(world);
   const summaries: ItemSummary[] = [];
   for (const item of items) {
     if (item.summary !== undefined) {
+      await cache.put(item.summary);
       summaries.push(item.summary);
+      continue;
+    }
+    const cached = await cache.get(item.type, item.id);
+    if (cached !== undefined) {
+      summaries.push(cached);
       continue;
     }
     try {
       const looked = await world.spotifyApi.lookupPlaylistItemSummary(item.type, item.id);
       if (!looked.ok || looked.value === undefined) {
+        await cache.flush();
         return undefined;
       }
+      await cache.put(looked.value);
       summaries.push(looked.value);
     } catch {
+      await cache.flush();
       return undefined;
     }
   }
+  await cache.flush();
   return summaries;
 }
 

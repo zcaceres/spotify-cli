@@ -26,6 +26,8 @@ export type World = {
   readonly spotifyApi: SpotifyApiMock;
   /** In-memory mock of terminal `stdin` for headless `--no-browser` paste. */
   readonly terminal: TerminalMock;
+  /** Per-command global `--no-cache` bypass flag set by the harness session (CA-6, D47). */
+  readonly noCache?: boolean;
 };
 
 /**

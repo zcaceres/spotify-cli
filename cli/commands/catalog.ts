@@ -67,6 +67,7 @@ import {
 } from "../../src/catalog/verbs.ts";
 import type { ItemSummary, ResolvedMatch } from "../../src/shared/entity.ts";
 import { err, type OutputMode, ok, type Result } from "../../src/shared/types.ts";
+import { createHarnessCacheSession, rememberSummaries } from "../cache-session.ts";
 import type { Command } from "../command.ts";
 import type { World } from "../world.ts";
 
@@ -209,6 +210,15 @@ export const trackCmd: Command = {
 
     const parsed = parseTrack(fetched.value, resolved.value.searched);
     if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    await rememberSummaries(world, [
+      {
+        type: "track",
+        id: parsed.value.id,
+        name: parsed.value.name,
+        artist: parsed.value.artists.join(", "),
+        album: parsed.value.album,
+      },
+    ]);
     return ok(formatTrackLines(parsed.value, mode));
   },
 };
@@ -254,6 +264,15 @@ export const trackFindCmd: Command = {
 
     const parsed = parseTrack(fetched.value);
     if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    await rememberSummaries(world, [
+      {
+        type: "track",
+        id: parsed.value.id,
+        name: parsed.value.name,
+        artist: parsed.value.artists.join(", "),
+        album: parsed.value.album,
+      },
+    ]);
     return ok(formatTrackLines(parsed.value, mode));
   },
 };
@@ -282,6 +301,14 @@ export const albumCmd: Command = {
 
     const parsed = parseAlbum(fetched.value, resolved.value.searched);
     if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    await rememberSummaries(world, [
+      {
+        type: "album",
+        id: parsed.value.id,
+        name: parsed.value.name,
+        artist: parsed.value.artists.join(", "),
+      },
+    ]);
     return ok(formatAlbumLines(parsed.value, mode));
   },
 };
@@ -319,6 +346,12 @@ export const albumTracksCmd: Command = {
 
     const parsed = parseAlbumTracks(fetched.value, resolved.value.searched);
     if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    if (resolved.value.searched !== undefined) {
+      await rememberSummaries(
+        world,
+        resolved.value.searched.map((entry) => entry.match),
+      );
+    }
     return ok(formatAlbumTracksLines(parsed.value, mode));
   },
 };
@@ -347,6 +380,7 @@ export const artistCmd: Command = {
 
     const parsed = parseArtist(fetched.value, resolved.value.searched);
     if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    await rememberSummaries(world, [{ type: "artist", id: parsed.value.id, name: parsed.value.name }]);
     return ok(formatArtistLines(parsed.value, mode));
   },
 };
@@ -391,6 +425,12 @@ export const artistAlbumsCmd: Command = {
 
     const parsed = parseArtistAlbums(fetched.value, resolved.value.searched);
     if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    if (resolved.value.searched !== undefined) {
+      await rememberSummaries(
+        world,
+        resolved.value.searched.map((entry) => entry.match),
+      );
+    }
     return ok(formatArtistAlbumsLines(parsed.value, mode));
   },
 };
@@ -419,6 +459,14 @@ export const showCmd: Command = {
 
     const parsed = parseShow(fetched.value, resolved.value.searched);
     if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    await rememberSummaries(world, [
+      {
+        type: "show",
+        id: parsed.value.id,
+        name: parsed.value.name,
+        publisher: parsed.value.publisher,
+      },
+    ]);
     return ok(formatShowLines(parsed.value, mode));
   },
 };
@@ -456,6 +504,12 @@ export const showEpisodesCmd: Command = {
 
     const parsed = parseShowEpisodes(fetched.value, resolved.value.searched);
     if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    if (resolved.value.searched !== undefined) {
+      await rememberSummaries(
+        world,
+        resolved.value.searched.map((entry) => entry.match),
+      );
+    }
     return ok(formatShowEpisodesLines(parsed.value, mode));
   },
 };
@@ -484,6 +538,14 @@ export const episodeCmd: Command = {
 
     const parsed = parseEpisode(fetched.value, resolved.value.searched);
     if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    await rememberSummaries(world, [
+      {
+        type: "episode",
+        id: parsed.value.id,
+        name: parsed.value.name,
+        show: parsed.value.show ?? "",
+      },
+    ]);
     return ok(formatEpisodeLines(parsed.value, mode));
   },
 };
@@ -512,6 +574,14 @@ export const audiobookCmd: Command = {
 
     const parsed = parseAudiobook(fetched.value, resolved.value.searched);
     if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    await rememberSummaries(world, [
+      {
+        type: "audiobook",
+        id: parsed.value.id,
+        name: parsed.value.name,
+        authors: parsed.value.authors.join(", "),
+      },
+    ]);
     return ok(formatAudiobookLines(parsed.value, mode));
   },
 };
@@ -553,6 +623,12 @@ export const audiobookChaptersCmd: Command = {
 
     const parsed = parseAudiobookChapters(fetched.value, resolved.value.searched);
     if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    if (resolved.value.searched !== undefined) {
+      await rememberSummaries(
+        world,
+        resolved.value.searched.map((entry) => entry.match),
+      );
+    }
     return ok(formatAudiobookChaptersLines(parsed.value, mode));
   },
 };
@@ -679,22 +755,33 @@ async function enrichLibraryItems(
   world: World,
 ): Promise<readonly ItemSummary[] | undefined> {
   if (items.length === 0) return undefined;
+  const cache = createHarnessCacheSession(world);
   const summaries: ItemSummary[] = [];
   for (const item of items) {
     if (item.summary !== undefined) {
+      await cache.put(item.summary);
       summaries.push(item.summary);
+      continue;
+    }
+    const cached = await cache.get(item.type, item.id);
+    if (cached !== undefined) {
+      summaries.push(cached);
       continue;
     }
     try {
       const looked = await world.spotifyApi.lookupCatalogItemSummary(item.type, item.id);
       if (!looked.ok || looked.value === undefined) {
+        await cache.flush();
         return undefined;
       }
+      await cache.put(looked.value);
       summaries.push(looked.value);
     } catch {
+      await cache.flush();
       return undefined;
     }
   }
+  await cache.flush();
   return summaries;
 }
 

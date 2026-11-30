@@ -1,11 +1,13 @@
 import { z } from "zod";
 import type { EntityType, ItemSummary } from "../shared/entity.ts";
+import { err, ok, type Result } from "../shared/types.ts";
 import {
   CACHE_MAX_ENTRIES,
   CACHE_SCHEMA_VERSION,
   CACHE_TTL_MS,
   type CacheClearResult,
   type CacheEntry,
+  type CacheError,
   type CacheLookupResult,
   type MetadataCacheData,
   type StoredCacheRead,
@@ -151,6 +153,73 @@ export function putCacheEntry(
     version: CACHE_SCHEMA_VERSION,
     entries: nextEntries,
   };
+}
+
+/**
+ * Insert or overwrite a batch of {@link ItemSummary} values in one pure update, evicting least-recently-accessed
+ * entries beyond `maxEntries` (default 500) (CA-1, CA-5, D8, D48, I4).
+ *
+ * @param data - Current in-memory Metadata Cache snapshot.
+ * @param summaries - Normalized Item Summaries to store in order.
+ * @param nowMs - Current Unix timestamp in milliseconds from the Clock port.
+ * @param maxEntries - Maximum entry cap (defaults to {@link CACHE_MAX_ENTRIES}).
+ * @returns Updated {@link MetadataCacheData} (or `data` unchanged when `summaries` is empty).
+ */
+export function putCacheEntries(
+  data: MetadataCacheData,
+  summaries: readonly ItemSummary[],
+  nowMs: number,
+  maxEntries: number = CACHE_MAX_ENTRIES,
+): MetadataCacheData {
+  if (summaries.length === 0) return data;
+  let next = data;
+  for (const summary of summaries) {
+    next = putCacheEntry(next, summary, nowMs, maxEntries);
+  }
+  return next;
+}
+
+/**
+ * Strip and validate the global `--no-cache[=true|false]` flag from CLI tokens before `--` (CA-6, D13, D47, I7).
+ *
+ * @param rawArgs - Raw command-line tokens.
+ * @returns Cleaned tokens and resolved `noCache` boolean, or `INVALID_ARGUMENT` {@link CacheError}.
+ */
+export function extractNoCacheFlag(
+  rawArgs: readonly string[],
+): Result<{ readonly args: readonly string[]; readonly noCache: boolean }, CacheError> {
+  const ddIdx = rawArgs.indexOf("--");
+  const boundary = ddIdx === -1 ? rawArgs.length : ddIdx;
+  const cleaned: string[] = [];
+  let noCache = false;
+
+  for (let i = 0; i < rawArgs.length; i += 1) {
+    const token = rawArgs[i];
+    if (token === undefined) continue;
+    if (i < boundary && token === "--no-cache") {
+      noCache = true;
+      continue;
+    }
+    if (i < boundary && token.startsWith("--no-cache=")) {
+      const value = token.slice("--no-cache=".length);
+      if (value === "true") {
+        noCache = true;
+        continue;
+      }
+      if (value === "false") {
+        noCache = false;
+        continue;
+      }
+      return err({
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: `Invalid value for --no-cache: ${value}`,
+      });
+    }
+    cleaned.push(token);
+  }
+
+  return ok({ args: cleaned, noCache });
 }
 
 /**

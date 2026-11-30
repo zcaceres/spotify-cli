@@ -9,7 +9,14 @@ import {
   EMPTY_METADATA_CACHE,
 } from "./nouns.ts";
 import { cacheKey, cacheStatus } from "./queries.ts";
-import { clearMetadataCache, parseStoredCache, putCacheEntry, readCacheEntry } from "./verbs.ts";
+import {
+  clearMetadataCache,
+  extractNoCacheFlag,
+  parseStoredCache,
+  putCacheEntries,
+  putCacheEntry,
+  readCacheEntry,
+} from "./verbs.ts";
 
 const T0 = 1_767_603_600_000; // 2026-01-05T09:00:00.000Z
 
@@ -191,5 +198,47 @@ describe("cacheStatus, clearMetadataCache, and formatters (CA-3, CA-4, D1, D47-D
     expect(formatCacheClearLines({ status: "cleared", cleared_entries: 2 }, "text")).toEqual([
       "Cleared metadata cache (2 entries)",
     ]);
+  });
+});
+
+describe("putCacheEntries and extractNoCacheFlag (CA-1, CA-6, D13, D47, I7)", () => {
+  it("stores a batch of Item Summaries in one pure update", () => {
+    const next = putCacheEntries(EMPTY_METADATA_CACHE, [trackItem, albumItem, audiobookItem], T0);
+    expect(Object.keys(next.entries)).toHaveLength(3);
+    expect(next.entries["track:sharedId00000000000001"]?.summary).toEqual(trackItem);
+    expect(next.entries["album:sharedId00000000000001"]?.summary).toEqual(albumItem);
+    expect(next.entries["audiobook:7iHfbu1YPACw6oZPAFJtqe"]?.summary).toEqual(audiobookItem);
+    expect(putCacheEntries(next, [], T0 + 1000)).toBe(next);
+  });
+
+  it("extracts --no-cache[=true|false], stops at --, and rejects invalid values", () => {
+    expect(extractNoCacheFlag(["track", "abc"])).toEqual({
+      ok: true,
+      value: { args: ["track", "abc"], noCache: false },
+    });
+    expect(extractNoCacheFlag(["track", "--no-cache", "abc"])).toEqual({
+      ok: true,
+      value: { args: ["track", "abc"], noCache: true },
+    });
+    expect(extractNoCacheFlag(["--no-cache=true", "abc"])).toEqual({
+      ok: true,
+      value: { args: ["abc"], noCache: true },
+    });
+    expect(extractNoCacheFlag(["--no-cache", "--no-cache=false", "abc"])).toEqual({
+      ok: true,
+      value: { args: ["abc"], noCache: false },
+    });
+    expect(extractNoCacheFlag(["play", "--", "--no-cache=bogus"])).toEqual({
+      ok: true,
+      value: { args: ["play", "--", "--no-cache=bogus"], noCache: false },
+    });
+    expect(extractNoCacheFlag(["track", "--no-cache=bogus"])).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: "Invalid value for --no-cache: bogus",
+      },
+    });
   });
 });

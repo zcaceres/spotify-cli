@@ -18,6 +18,7 @@ Every external system is mocked in memory and starts from its fixtures; `reset` 
 | Scenario | Shows |
 |---|---|
 | `scenarios/cache/01-cache-core.txt` | `<type>:<id>` isolation, sliding LRU eviction past 500 entries, fixed 30-day TTL expiry, `cache-status` (`empty`/`ready`/`corrupted`), idempotent `cache-clear`, corrupt-file degradation, flush-error swallowing, and OS delete-error surfacing [CA-1, CA-2, CA-3, CA-4] |
+| `scenarios/cache/02-cached-enrichment-and-bypass.txt` | Passive single-item read and search-then-act warming, warm mutation enrichment skipping Spotify lookups, single-flush batching, 30-day TTL re-fetch, flush-error swallowing, and pure `--no-cache[=true\|false]` zero-I/O bypass [CA-1, CA-2, CA-5, CA-6] |
 
 ```bash
 bun run harness run scenarios/cache

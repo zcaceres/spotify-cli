@@ -23,7 +23,7 @@ Searched: "Distributed Systems" -> [episode] Episode 1: Distributed Systems - Sy
 > spotify lookup-fail
 next metadata lookup will fail
 
-> playlist-add 37i9dQZF1DXcBWIGoYBM5M spotify:track:4cOdK2wGLETKBW3PvgPWqT --text
+> playlist-add 37i9dQZF1DXcBWIGoYBM5M spotify:track:4cOdK2wGLETKBW3PvgPWqT --no-cache --text
 Added to playlist (1 items, snapshot=snap_add_3):
 1. spotify:track:4cOdK2wGLETKBW3PvgPWqT
 
