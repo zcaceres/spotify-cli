@@ -18,9 +18,15 @@ import {
   type CatalogTarget,
   type CatalogTrack,
   type Chapter,
+  type FollowedArtistsPage,
+  type FollowingPagination,
+  LIBRARY_MAX_URIS_PER_REQUEST,
   type RawCatalogPagination,
+  type RawFollowingPagination,
   type RawSearchInput,
   type RawTrackFindInput,
+  type ResolvedLibraryItem,
+  type SavedItem,
   type SearchAlbum,
   type SearchArtist,
   type SearchAudiobook,
@@ -32,6 +38,7 @@ import {
   type SearchTrack,
   type SearchType,
   type TrackFindInput,
+  type ValidatedLibraryInput,
 } from "./nouns.ts";
 
 const STRICT_INT_RE = /^-?\d+$/;
@@ -181,6 +188,23 @@ const RawChapterSchema = z.object({
   duration_ms: z.number(),
   release_date: z.string().optional(),
   explicit: z.boolean().optional(),
+});
+
+const RawSavedWrapperSchema = z.object({
+  added_at: z.string().optional(),
+  track: z.unknown().optional(),
+  album: z.unknown().optional(),
+  show: z.unknown().optional(),
+  episode: z.unknown().optional(),
+});
+
+const RawFollowedArtistsEnvelopeSchema = z.object({
+  artists: z.object({
+    items: z.array(z.unknown()),
+    total: z.number(),
+    limit: z.number(),
+    cursors: z.object({ after: z.string().nullable().optional() }).optional(),
+  }),
 });
 
 const RawPageEnvelopeSchema = z.object({
@@ -921,5 +945,278 @@ export function parseAudiobookChapters(
     limit: envelope.data.limit,
     offset: envelope.data.offset,
     ...(searched !== undefined && searched.length > 0 ? { searched } : {}),
+  });
+}
+
+/**
+ * Validate cursor pagination (`--limit 1..50` and optional non-empty `--after`) for `artist following` (CL-8, D44, I7).
+ *
+ * @param input - Raw cursor pagination flag values.
+ * @returns Validated {@link FollowingPagination} or `INVALID_ARGUMENT`.
+ */
+export function validateFollowingPagination(input: RawFollowingPagination): Result<FollowingPagination, CatalogError> {
+  const limitResult = validateCatalogPagination(
+    { ...(input.limit !== undefined ? { limit: input.limit } : {}) },
+    CATALOG_MAX_PAGE_LIMIT,
+  );
+  if (!limitResult.ok) return limitResult;
+
+  let after: string | undefined;
+  if (input.after !== undefined) {
+    const trimmed = input.after.trim();
+    if (trimmed.length === 0) {
+      return err(invalidArg("--after cannot be empty"));
+    }
+    after = trimmed;
+  }
+
+  return ok({
+    ...(limitResult.value.limit !== undefined ? { limit: limitResult.value.limit } : {}),
+    ...(after !== undefined ? { after } : {}),
+  });
+}
+
+/**
+ * Parse lines from `--uris-file` or piped stdin `-`, trimming whitespace and ignoring blanks and `#` comments (D10, D43).
+ *
+ * @param content - Raw UTF-8 text content.
+ * @returns Non-empty non-comment lines in order.
+ */
+export function parseCatalogBatchLines(content: string): readonly string[] {
+  const lines: string[] = [];
+  for (const rawLine of content.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (trimmed.length === 0 || trimmed.startsWith("#")) continue;
+    lines.push(trimmed);
+  }
+  return lines;
+}
+
+/**
+ * Validate batch item inputs for library `save`/`remove` and artist `follow`/`unfollow` (CL-9, D7, D43, I3, I7).
+ *
+ * @param rawInputs - Concatenated positional, `--uris-file`, and stdin inputs.
+ * @param expectedType - Required Spotify catalog entity type.
+ * @param usage - Usage string returned when `rawInputs` is empty.
+ * @returns Validated list of {@link ValidatedLibraryInput} entries or `INVALID_ARGUMENT`.
+ */
+export function validateLibraryInputs(
+  rawInputs: readonly string[],
+  expectedType: CatalogEntityType,
+  usage: string,
+): Result<readonly ValidatedLibraryInput[], CatalogError> {
+  if (rawInputs.length === 0) {
+    return err(invalidArg(usage));
+  }
+
+  const validated: ValidatedLibraryInput[] = [];
+  for (const rawInput of rawInputs) {
+    const parsed = parseEntityReference(rawInput);
+    if (!parsed.ok) {
+      return err(invalidArg(parsed.error));
+    }
+    const ref = parsed.value;
+    switch (ref.kind) {
+      case "uri":
+        if (ref.type !== expectedType) {
+          return err(invalidArg(`Expected ${indefiniteArticleFor(expectedType)} ${expectedType} URI, got ${ref.type}`));
+        }
+        validated.push({ kind: "id", id: ref.id, uri: `spotify:${expectedType}:${ref.id}` });
+        break;
+      case "id":
+        validated.push({ kind: "id", id: ref.id, uri: `spotify:${expectedType}:${ref.id}` });
+        break;
+      case "query":
+        validated.push({ kind: "query", query: ref.query });
+        break;
+      default:
+        return ref satisfies never;
+    }
+  }
+
+  return ok(validated);
+}
+
+/**
+ * Deduplicate resolved library items by canonical `uri`, preserving first-seen order and keeping any resolved summary (D43).
+ *
+ * @param items - Resolved library items in input order.
+ * @returns Deduplicated items.
+ */
+export function dedupeLibraryItems(items: readonly ResolvedLibraryItem[]): readonly ResolvedLibraryItem[] {
+  const result: ResolvedLibraryItem[] = [];
+  const indexByUri = new Map<string, number>();
+
+  for (const item of items) {
+    const existingIndex = indexByUri.get(item.uri);
+    if (existingIndex === undefined) {
+      indexByUri.set(item.uri, result.length);
+      result.push(item);
+    } else {
+      const existing = result[existingIndex];
+      if (existing !== undefined && existing.summary === undefined && item.summary !== undefined) {
+        result[existingIndex] = item;
+      }
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Partition library/follow URIs into ordered chunks of at most `maxSize` (default `40`) for `/me/library` (CL-9, D43, I5).
+ *
+ * @param uris - Canonical Spotify URIs to chunk.
+ * @param maxSize - Maximum URIs per chunk (defaults to {@link LIBRARY_MAX_URIS_PER_REQUEST}).
+ * @returns Ordered non-empty URI chunks.
+ */
+export function chunkLibraryUris(
+  uris: readonly string[],
+  maxSize: number = LIBRARY_MAX_URIS_PER_REQUEST,
+): readonly (readonly string[])[] {
+  const chunks: (readonly string[])[] = [];
+  for (let start = 0; start < uris.length; start += maxSize) {
+    chunks.push(uris.slice(start, start + maxSize));
+  }
+  return chunks;
+}
+
+function parseSavedWrappedPage<T>(
+  raw: unknown,
+  field: "track" | "album" | "show" | "episode",
+  errorMessage: string,
+  parseEntity: (entityRaw: unknown) => Result<T, CatalogError>,
+): Result<CatalogPage<SavedItem<T>>, CatalogError> {
+  const envelope = RawPageEnvelopeSchema.safeParse(raw);
+  if (!envelope.success) {
+    return err(apiErrorResult(errorMessage));
+  }
+  const items: SavedItem<T>[] = [];
+  for (const rawEntry of envelope.data.items) {
+    if (rawEntry === null || rawEntry === undefined) continue;
+    const wrapper = RawSavedWrapperSchema.safeParse(rawEntry);
+    if (!wrapper.success) {
+      return err(apiErrorResult(errorMessage));
+    }
+    const entityRaw = wrapper.data[field];
+    if (entityRaw === null || entityRaw === undefined) continue;
+    const parsedEntity = parseEntity(entityRaw);
+    if (!parsedEntity.ok) {
+      return err(apiErrorResult(errorMessage));
+    }
+    items.push({
+      ...(wrapper.data.added_at !== undefined ? { added_at: wrapper.data.added_at } : {}),
+      item: parsedEntity.value,
+    });
+  }
+  return ok({
+    items,
+    total: envelope.data.total,
+    limit: envelope.data.limit,
+    offset: envelope.data.offset,
+  });
+}
+
+/**
+ * Validate and normalize a raw Spotify `GET /me/tracks` page (CL-8, D5, I2).
+ *
+ * @param raw - Untrusted JSON body from Spotify.
+ * @returns Normalized {@link CatalogPage} of saved tracks or `API_ERROR`.
+ */
+export function parseSavedTracks(raw: unknown): Result<CatalogPage<SavedItem<CatalogTrack>>, CatalogError> {
+  return parseSavedWrappedPage(raw, "track", "Invalid saved tracks response from Spotify", (entity) =>
+    parseTrack(entity),
+  );
+}
+
+/**
+ * Validate and normalize a raw Spotify `GET /me/albums` page (CL-8, D5, I2).
+ *
+ * @param raw - Untrusted JSON body from Spotify.
+ * @returns Normalized {@link CatalogPage} of saved albums or `API_ERROR`.
+ */
+export function parseSavedAlbums(raw: unknown): Result<CatalogPage<SavedItem<CatalogAlbum>>, CatalogError> {
+  return parseSavedWrappedPage(raw, "album", "Invalid saved albums response from Spotify", (entity) =>
+    parseAlbum(entity),
+  );
+}
+
+/**
+ * Validate and normalize a raw Spotify `GET /me/shows` page (CL-8, D5, D40, I2).
+ *
+ * @param raw - Untrusted JSON body from Spotify.
+ * @returns Normalized {@link CatalogPage} of saved shows or `API_ERROR`.
+ */
+export function parseSavedShows(raw: unknown): Result<CatalogPage<SavedItem<CatalogShow>>, CatalogError> {
+  return parseSavedWrappedPage(raw, "show", "Invalid saved shows response from Spotify", (entity) => parseShow(entity));
+}
+
+/**
+ * Validate and normalize a raw Spotify `GET /me/episodes` page (CL-8, D5, D40, I2).
+ *
+ * @param raw - Untrusted JSON body from Spotify.
+ * @returns Normalized {@link CatalogPage} of saved episodes or `API_ERROR`.
+ */
+export function parseSavedEpisodes(raw: unknown): Result<CatalogPage<SavedItem<CatalogEpisode>>, CatalogError> {
+  return parseSavedWrappedPage(raw, "episode", "Invalid saved episodes response from Spotify", (entity) =>
+    parseEpisode(entity),
+  );
+}
+
+/**
+ * Validate and normalize a raw Spotify `GET /me/audiobooks` page (CL-8, D5, D40, I2).
+ *
+ * @param raw - Untrusted JSON body from Spotify.
+ * @returns Normalized {@link CatalogPage} of saved audiobooks or `API_ERROR`.
+ */
+export function parseSavedAudiobooks(raw: unknown): Result<CatalogPage<SavedItem<CatalogAudiobook>>, CatalogError> {
+  const envelope = RawPageEnvelopeSchema.safeParse(raw);
+  if (!envelope.success) {
+    return err(apiErrorResult("Invalid saved audiobooks response from Spotify"));
+  }
+  const items: SavedItem<CatalogAudiobook>[] = [];
+  for (const rawEntry of envelope.data.items) {
+    if (rawEntry === null || rawEntry === undefined) continue;
+    const parsed = parseAudiobook(rawEntry);
+    if (!parsed.ok) {
+      return err(apiErrorResult("Invalid saved audiobooks response from Spotify"));
+    }
+    items.push({ item: parsed.value });
+  }
+  return ok({
+    items,
+    total: envelope.data.total,
+    limit: envelope.data.limit,
+    offset: envelope.data.offset,
+  });
+}
+
+/**
+ * Validate and normalize a raw Spotify `GET /me/following?type=artist` cursor page (CL-8, D5, D41, I2).
+ *
+ * @param raw - Untrusted JSON body from Spotify.
+ * @returns Normalized {@link FollowedArtistsPage} or `API_ERROR`.
+ */
+export function parseFollowedArtists(raw: unknown): Result<FollowedArtistsPage, CatalogError> {
+  const envelope = RawFollowedArtistsEnvelopeSchema.safeParse(raw);
+  if (!envelope.success) {
+    return err(apiErrorResult("Invalid followed artists response from Spotify"));
+  }
+  const artistsBucket = envelope.data.artists;
+  const items: CatalogArtist[] = [];
+  for (const rawArtist of artistsBucket.items) {
+    if (rawArtist === null || rawArtist === undefined) continue;
+    const parsed = parseArtist(rawArtist);
+    if (!parsed.ok) {
+      return err(apiErrorResult("Invalid followed artists response from Spotify"));
+    }
+    items.push(parsed.value);
+  }
+  const after = artistsBucket.cursors?.after ?? undefined;
+  return ok({
+    items,
+    total: artistsBucket.total,
+    limit: artistsBucket.limit,
+    ...(after !== undefined && after.length > 0 ? { after } : {}),
   });
 }

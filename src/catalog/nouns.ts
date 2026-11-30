@@ -1,4 +1,4 @@
-import type { ResolvedMatch } from "../shared/entity.ts";
+import type { ItemSummary, ResolvedMatch } from "../shared/entity.ts";
 
 /** Maximum number of items Spotify accepts per `GET /search`, saved list, or catalog page (D44). */
 export const CATALOG_MAX_PAGE_LIMIT = 50;
@@ -424,4 +424,74 @@ export type SearchResults = {
   readonly episodes?: CatalogPage<SearchEpisode>;
   /** Audiobook matches when `"audiobook"` was requested. */
   readonly audiobooks?: CatalogPage<SearchAudiobook>;
+};
+
+/** Saved library wrapper preserving `added_at` when Spotify returns it (CL-8, D5, D40). */
+export type SavedItem<T> = {
+  /** ISO-8601 timestamp when the item was saved (omitted on audiobooks). */
+  readonly added_at?: string;
+  /** Normalized saved catalog entity. */
+  readonly item: T;
+};
+
+/** Raw cursor pagination inputs for `artist following` prior to validation. */
+export type RawFollowingPagination = {
+  /** Optional `--limit` flag value. */
+  readonly limit?: string;
+  /** Optional `--after` artist ID cursor. */
+  readonly after?: string;
+};
+
+/** Validated cursor pagination options for `GET /me/following?type=artist` (CL-8, D44). */
+export type FollowingPagination = {
+  /** Validated page size (`1..50`). */
+  readonly limit?: number;
+  /** Optional artist ID cursor for the next page. */
+  readonly after?: string;
+};
+
+/** Cursor-paginated list of followed artists returned by `GET /me/following?type=artist` (CL-8, D5, D41). */
+export type FollowedArtistsPage = {
+  /** Followed artists on the current page. */
+  readonly items: readonly CatalogArtist[];
+  /** Total followed artists reported by Spotify. */
+  readonly total: number;
+  /** Page size reported by Spotify. */
+  readonly limit: number;
+  /** Cursor for fetching the next page, when present. */
+  readonly after?: string;
+};
+
+/** Validated single input token for a library or follow mutation (D7, D43). */
+export type ValidatedLibraryInput =
+  | { readonly kind: "id"; readonly id: string; readonly uri: string }
+  | { readonly kind: "query"; readonly query: string };
+
+/** Resolved catalog item ready for deduplication and `/me/library` mutation (D43). */
+export type ResolvedLibraryItem = {
+  /** Spotify entity type. */
+  readonly type: CatalogEntityType;
+  /** Spotify entity ID. */
+  readonly id: string;
+  /** Canonical Spotify URI. */
+  readonly uri: string;
+  /** Optional metadata summary already resolved via search-then-act. */
+  readonly summary?: ItemSummary;
+};
+
+/** Result status emitted by library and follow mutations (D43). */
+export type LibraryMutationStatus = "saved" | "removed" | "followed" | "unfollowed";
+
+/** Normalized output payload for `save`, `remove`, `follow`, and `unfollow` mutations (CL-9, D12, D43, I1, I8). */
+export type LibraryMutationResult = {
+  /** Action status (`saved`, `removed`, `followed`, or `unfollowed`). */
+  readonly status: LibraryMutationStatus;
+  /** Canonical Spotify URIs mutated in deduplicated order. */
+  readonly uris: readonly string[];
+  /** Spotify entity IDs mutated in matching order. */
+  readonly ids: readonly string[];
+  /** Optional best-effort enriched metadata summaries (D12, I8). */
+  readonly items?: readonly ItemSummary[];
+  /** Search-then-act traces when any input was resolved from a query (D10, I8). */
+  readonly searched?: readonly ResolvedMatch[];
 };

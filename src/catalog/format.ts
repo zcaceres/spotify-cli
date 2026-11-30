@@ -1,4 +1,4 @@
-import type { ResolvedMatch } from "../shared/entity.ts";
+import type { ItemSummary, ResolvedMatch } from "../shared/entity.ts";
 import type {
   CatalogAlbum,
   CatalogAlbumTrack,
@@ -10,6 +10,9 @@ import type {
   CatalogShow,
   CatalogTrack,
   Chapter,
+  FollowedArtistsPage,
+  LibraryMutationResult,
+  SavedItem,
   SearchResults,
 } from "./nouns.ts";
 
@@ -388,5 +391,238 @@ export function formatAudiobookChaptersLines(page: CatalogPage<Chapter>, mode: C
     lines.push(`${page.offset + index + 1}. ${chapter.name} (${duration}) [id=${chapter.id}]`);
   });
   appendSearchedLines(lines, page.searched);
+  return lines;
+}
+
+function addedSuffix(addedAt: string | undefined): string {
+  return addedAt !== undefined && addedAt.length > 0 ? ` [added=${addedAt}]` : "";
+}
+
+function formatSummaryLine(summary: ItemSummary): string {
+  switch (summary.type) {
+    case "track":
+      return `${summary.name} - ${summary.artist} (${summary.album})`;
+    case "episode":
+      return `[episode] ${summary.name} - ${summary.show}`;
+    case "album":
+      return `${summary.name} - ${summary.artist}`;
+    case "artist":
+      return summary.name;
+    case "playlist":
+      return `${summary.name} - ${summary.owner}`;
+    case "show":
+      return `${summary.name} - ${summary.publisher}`;
+    case "audiobook":
+      return `${summary.name} - ${summary.authors}`;
+    default:
+      return summary satisfies never;
+  }
+}
+
+/**
+ * Format saved tracks page in JSON or `--text` mode (CL-8, D1, I1).
+ *
+ * @param page - Normalized saved tracks page.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Rendered output lines.
+ */
+export function formatSavedTracksLines(
+  page: CatalogPage<SavedItem<CatalogTrack>>,
+  mode: CatalogOutputMode,
+): readonly string[] {
+  if (mode === "json") return [JSON.stringify(page)];
+  if (page.total === 0) return ["No saved tracks"];
+  if (page.items.length === 0) {
+    return [`No saved tracks on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`];
+  }
+  const start = page.offset + 1;
+  const end = page.offset + page.items.length;
+  const lines = [`Saved tracks (${start}-${end} of ${page.total}):`];
+  page.items.forEach((saved, index) => {
+    const track = saved.item;
+    const artists = track.artists.join(", ");
+    const duration = formatDurationMs(track.duration_ms);
+    lines.push(
+      `${page.offset + index + 1}. ${track.name} - ${artists} (${track.album}, ${duration})${addedSuffix(saved.added_at)} [id=${track.id}]`,
+    );
+  });
+  return lines;
+}
+
+/**
+ * Format saved albums page in JSON or `--text` mode (CL-8, D1, I1).
+ *
+ * @param page - Normalized saved albums page.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Rendered output lines.
+ */
+export function formatSavedAlbumsLines(
+  page: CatalogPage<SavedItem<CatalogAlbum>>,
+  mode: CatalogOutputMode,
+): readonly string[] {
+  if (mode === "json") return [JSON.stringify(page)];
+  if (page.total === 0) return ["No saved albums"];
+  if (page.items.length === 0) {
+    return [`No saved albums on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`];
+  }
+  const start = page.offset + 1;
+  const end = page.offset + page.items.length;
+  const lines = [`Saved albums (${start}-${end} of ${page.total}):`];
+  page.items.forEach((saved, index) => {
+    const album = saved.item;
+    const artists = album.artists.join(", ");
+    lines.push(
+      `${page.offset + index + 1}. ${album.name} - ${artists} (${album.release_date}, ${album.total_tracks} tracks)${addedSuffix(saved.added_at)} [id=${album.id}]`,
+    );
+  });
+  return lines;
+}
+
+/**
+ * Format saved shows page in JSON or `--text` mode (CL-8, D1, D40, I1).
+ *
+ * @param page - Normalized saved shows page.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Rendered output lines.
+ */
+export function formatSavedShowsLines(
+  page: CatalogPage<SavedItem<CatalogShow>>,
+  mode: CatalogOutputMode,
+): readonly string[] {
+  if (mode === "json") return [JSON.stringify(page)];
+  if (page.total === 0) return ["No saved shows"];
+  if (page.items.length === 0) {
+    return [`No saved shows on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`];
+  }
+  const start = page.offset + 1;
+  const end = page.offset + page.items.length;
+  const lines = [`Saved shows (${start}-${end} of ${page.total}):`];
+  page.items.forEach((saved, index) => {
+    const show = saved.item;
+    lines.push(
+      `${page.offset + index + 1}. ${show.name} - ${show.publisher} (${show.total_episodes} episodes)${addedSuffix(saved.added_at)} [id=${show.id}]`,
+    );
+  });
+  return lines;
+}
+
+/**
+ * Format saved episodes page in JSON or `--text` mode (CL-8, D1, D40, I1).
+ *
+ * @param page - Normalized saved episodes page.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Rendered output lines.
+ */
+export function formatSavedEpisodesLines(
+  page: CatalogPage<SavedItem<CatalogEpisode>>,
+  mode: CatalogOutputMode,
+): readonly string[] {
+  if (mode === "json") return [JSON.stringify(page)];
+  if (page.total === 0) return ["No saved episodes"];
+  if (page.items.length === 0) {
+    return [`No saved episodes on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`];
+  }
+  const start = page.offset + 1;
+  const end = page.offset + page.items.length;
+  const lines = [`Saved episodes (${start}-${end} of ${page.total}):`];
+  page.items.forEach((saved, index) => {
+    const episode = saved.item;
+    const heading = episode.show !== undefined ? `${episode.name} - ${episode.show}` : episode.name;
+    const duration = formatDurationMs(episode.duration_ms);
+    const meta = episode.release_date.length > 0 ? `${episode.release_date}, ${duration}` : duration;
+    lines.push(`${page.offset + index + 1}. ${heading} (${meta})${addedSuffix(saved.added_at)} [id=${episode.id}]`);
+  });
+  return lines;
+}
+
+/**
+ * Format saved audiobooks page in JSON or `--text` mode (CL-8, D1, D40, I1).
+ *
+ * @param page - Normalized saved audiobooks page.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Rendered output lines.
+ */
+export function formatSavedAudiobooksLines(
+  page: CatalogPage<SavedItem<CatalogAudiobook>>,
+  mode: CatalogOutputMode,
+): readonly string[] {
+  if (mode === "json") return [JSON.stringify(page)];
+  if (page.total === 0) return ["No saved audiobooks"];
+  if (page.items.length === 0) {
+    return [`No saved audiobooks on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`];
+  }
+  const start = page.offset + 1;
+  const end = page.offset + page.items.length;
+  const lines = [`Saved audiobooks (${start}-${end} of ${page.total}):`];
+  page.items.forEach((saved, index) => {
+    const audiobook = saved.item;
+    const authors = audiobook.authors.length > 0 ? audiobook.authors.join(", ") : "unknown";
+    lines.push(
+      `${page.offset + index + 1}. ${audiobook.name} - ${authors} (${audiobook.total_chapters} chapters)${addedSuffix(saved.added_at)} [id=${audiobook.id}]`,
+    );
+  });
+  return lines;
+}
+
+/**
+ * Format cursor-paginated followed artists in JSON or `--text` mode (CL-8, D1, D41, I1).
+ *
+ * @param page - Normalized followed artists cursor page.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Rendered output lines.
+ */
+export function formatFollowedArtistsLines(page: FollowedArtistsPage, mode: CatalogOutputMode): readonly string[] {
+  if (mode === "json") return [JSON.stringify(page)];
+  if (page.total === 0 || page.items.length === 0) return ["No followed artists"];
+  const cursorPart = page.after !== undefined ? `, next_after=${page.after}` : "";
+  const lines = [`Followed artists (${page.items.length} of ${page.total}${cursorPart}):`];
+  page.items.forEach((artist, index) => {
+    const genres = artist.genres.length > 0 ? artist.genres.join(", ") : "none";
+    lines.push(`${index + 1}. ${artist.name} (genres=${genres}, followers=${artist.followers}) [id=${artist.id}]`);
+  });
+  return lines;
+}
+
+/**
+ * Format a {@link LibraryMutationResult} (`save`, `remove`, `follow`, `unfollow`) in JSON or `--text` mode (CL-9, D1, D43, I1).
+ *
+ * @param result - Normalized library/follow mutation result.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Rendered output lines.
+ */
+export function formatLibraryMutationLines(result: LibraryMutationResult, mode: CatalogOutputMode): readonly string[] {
+  if (mode === "json") return [JSON.stringify(result)];
+  const count = result.uris.length;
+  let heading: string;
+  switch (result.status) {
+    case "saved":
+      heading = `Saved to library (${count} items):`;
+      break;
+    case "removed":
+      heading = `Removed from library (${count} items):`;
+      break;
+    case "followed":
+      heading = `Followed (${count} artists):`;
+      break;
+    case "unfollowed":
+      heading = `Unfollowed (${count} artists):`;
+      break;
+    default:
+      return result.status satisfies never;
+  }
+
+  const lines = [heading];
+  if (result.items !== undefined && result.items.length > 0) {
+    result.items.forEach((summary, index) => {
+      lines.push(`${index + 1}. ${formatSummaryLine(summary)}`);
+    });
+  } else if (result.uris.length <= 10) {
+    result.uris.forEach((uri, index) => {
+      lines.push(`${index + 1}. ${uri}`);
+    });
+  } else {
+    lines.push(`${result.uris.length} URIs`);
+  }
+  appendSearchedLines(lines, result.searched);
   return lines;
 }

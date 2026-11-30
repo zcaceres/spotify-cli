@@ -7,6 +7,13 @@ import {
   formatAudiobookChaptersLines,
   formatAudiobookLines,
   formatEpisodeLines,
+  formatFollowedArtistsLines,
+  formatLibraryMutationLines,
+  formatSavedAlbumsLines,
+  formatSavedAudiobooksLines,
+  formatSavedEpisodesLines,
+  formatSavedShowsLines,
+  formatSavedTracksLines,
   formatSearchResultsLines,
   formatShowEpisodesLines,
   formatShowLines,
@@ -17,15 +24,26 @@ import {
   type CatalogEntityType,
   type CatalogError,
   type CatalogTarget,
+  type LibraryMutationStatus,
+  type ResolvedLibraryItem,
 } from "../../src/catalog/nouns.ts";
 import {
+  chunkLibraryUris,
+  dedupeLibraryItems,
   parseAlbum,
   parseAlbumTracks,
   parseArtist,
   parseArtistAlbums,
   parseAudiobook,
   parseAudiobookChapters,
+  parseCatalogBatchLines,
   parseEpisode,
+  parseFollowedArtists,
+  parseSavedAlbums,
+  parseSavedAudiobooks,
+  parseSavedEpisodes,
+  parseSavedShows,
+  parseSavedTracks,
   parseSearchResults,
   parseShow,
   parseShowEpisodes,
@@ -33,10 +51,12 @@ import {
   validateArtistAlbumGroups,
   validateCatalogPagination,
   validateCatalogTarget,
+  validateFollowingPagination,
+  validateLibraryInputs,
   validateSearchInput,
   validateTrackFindInput,
 } from "../../src/catalog/verbs.ts";
-import type { ResolvedMatch } from "../../src/shared/entity.ts";
+import type { ItemSummary, ResolvedMatch } from "../../src/shared/entity.ts";
 import { err, ok, type Result } from "../../src/shared/types.ts";
 import type { Command } from "../command.ts";
 import type { World } from "../world.ts";
@@ -527,3 +547,268 @@ export const audiobookChaptersCmd: Command = {
     return ok(formatAudiobookChaptersLines(parsed.value, mode));
   },
 };
+
+function makeSavedCommand(
+  entityName: string,
+  fetchPage: (
+    world: World,
+    pagination: { readonly limit?: number; readonly offset?: number },
+  ) => Promise<Result<unknown, CatalogError>>,
+  parseAndFormat: (raw: unknown, mode: CatalogOutputMode) => Result<readonly string[], CatalogError>,
+): Command {
+  return {
+    kind: "domain",
+    usage: `${entityName}-saved [--limit <1-50>] [--offset <n>] [--text[=true|false]]`,
+    summary: `list saved ${entityName}s with pagination (CL-8)`,
+    run: async (args, world) => {
+      const parsedArgs = parseCommandArgs(args, new Set(["limit", "offset"]));
+      if (!parsedArgs.ok) return parsedArgs;
+      const { positionals, flags, mode } = parsedArgs.value;
+      if (positionals.length > 0) {
+        return err(`[1/INVALID_ARGUMENT] Unexpected argument: ${positionals[0]}`);
+      }
+
+      const pagination = validateCatalogPagination(
+        {
+          ...(flags.limit !== undefined ? { limit: flags.limit } : {}),
+          ...(flags.offset !== undefined ? { offset: flags.offset } : {}),
+        },
+        CATALOG_MAX_PAGE_LIMIT,
+      );
+      if (!pagination.ok) return err(formatCatalogError(pagination.error));
+
+      const fetched = await fetchPage(world, pagination.value);
+      if (!fetched.ok) return err(formatCatalogError(fetched.error));
+
+      const formatted = parseAndFormat(fetched.value, mode);
+      if (!formatted.ok) return err(formatCatalogError(formatted.error));
+      return ok(formatted.value);
+    },
+  };
+}
+
+/** Domain command: `track-saved [--limit <1-50>] [--offset <n>] [--text]`. */
+export const trackSavedCmd: Command = makeSavedCommand(
+  "track",
+  (world, pagination) => world.spotifyApi.listSavedTracks(pagination),
+  (raw, mode) => {
+    const parsed = parseSavedTracks(raw);
+    return parsed.ok ? ok(formatSavedTracksLines(parsed.value, mode)) : parsed;
+  },
+);
+
+/** Domain command: `album-saved [--limit <1-50>] [--offset <n>] [--text]`. */
+export const albumSavedCmd: Command = makeSavedCommand(
+  "album",
+  (world, pagination) => world.spotifyApi.listSavedAlbums(pagination),
+  (raw, mode) => {
+    const parsed = parseSavedAlbums(raw);
+    return parsed.ok ? ok(formatSavedAlbumsLines(parsed.value, mode)) : parsed;
+  },
+);
+
+/** Domain command: `show-saved [--limit <1-50>] [--offset <n>] [--text]`. */
+export const showSavedCmd: Command = makeSavedCommand(
+  "show",
+  (world, pagination) => world.spotifyApi.listSavedShows(pagination),
+  (raw, mode) => {
+    const parsed = parseSavedShows(raw);
+    return parsed.ok ? ok(formatSavedShowsLines(parsed.value, mode)) : parsed;
+  },
+);
+
+/** Domain command: `episode-saved [--limit <1-50>] [--offset <n>] [--text]`. */
+export const episodeSavedCmd: Command = makeSavedCommand(
+  "episode",
+  (world, pagination) => world.spotifyApi.listSavedEpisodes(pagination),
+  (raw, mode) => {
+    const parsed = parseSavedEpisodes(raw);
+    return parsed.ok ? ok(formatSavedEpisodesLines(parsed.value, mode)) : parsed;
+  },
+);
+
+/** Domain command: `audiobook-saved [--limit <1-50>] [--offset <n>] [--text]`. */
+export const audiobookSavedCmd: Command = makeSavedCommand(
+  "audiobook",
+  (world, pagination) => world.spotifyApi.listSavedAudiobooks(pagination),
+  (raw, mode) => {
+    const parsed = parseSavedAudiobooks(raw);
+    return parsed.ok ? ok(formatSavedAudiobooksLines(parsed.value, mode)) : parsed;
+  },
+);
+
+/** Domain command: `artist-following [--limit <1-50>] [--after <artist_id>] [--text]`. */
+export const artistFollowingCmd: Command = {
+  kind: "domain",
+  usage: "artist-following [--limit <1-50>] [--after <artist_id>] [--text[=true|false]]",
+  summary: "list followed artists with cursor pagination (CL-8)",
+  run: async (args, world) => {
+    const parsedArgs = parseCommandArgs(args, new Set(["limit", "after"]));
+    if (!parsedArgs.ok) return parsedArgs;
+    const { positionals, flags, mode } = parsedArgs.value;
+    if (positionals.length > 0) {
+      return err(`[1/INVALID_ARGUMENT] Unexpected argument: ${positionals[0]}`);
+    }
+
+    const pagination = validateFollowingPagination({
+      ...(flags.limit !== undefined ? { limit: flags.limit } : {}),
+      ...(flags.after !== undefined ? { after: flags.after } : {}),
+    });
+    if (!pagination.ok) return err(formatCatalogError(pagination.error));
+
+    const fetched = await world.spotifyApi.listFollowedArtists(pagination.value);
+    if (!fetched.ok) return err(formatCatalogError(fetched.error));
+
+    const parsed = parseFollowedArtists(fetched.value);
+    if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    return ok(formatFollowedArtistsLines(parsed.value, mode));
+  },
+};
+
+async function enrichLibraryItems(
+  items: readonly ResolvedLibraryItem[],
+  world: World,
+): Promise<readonly ItemSummary[] | undefined> {
+  if (items.length === 0) return undefined;
+  const summaries: ItemSummary[] = [];
+  for (const item of items) {
+    if (item.summary !== undefined) {
+      summaries.push(item.summary);
+      continue;
+    }
+    try {
+      const looked = await world.spotifyApi.lookupCatalogItemSummary(item.type, item.id);
+      if (!looked.ok || looked.value === undefined) {
+        return undefined;
+      }
+      summaries.push(looked.value);
+    } catch {
+      return undefined;
+    }
+  }
+  return summaries;
+}
+
+function makeLibraryMutationCommand(
+  entityType: CatalogEntityType,
+  action: "save" | "remove" | "follow" | "unfollow",
+  status: LibraryMutationStatus,
+): Command {
+  const usage = `Usage: spotify ${entityType} ${action} [<item>...] [--uris-file <path>] [-]`;
+  return {
+    kind: "domain",
+    usage: `${entityType}-${action} [<item>...] [--uris-file <path>] [-] [--text[=true|false]]`,
+    summary: `${action} ${entityType}s via /me/library with 40-URI chunking and enrichment (CL-9)`,
+    run: async (args, world) => {
+      const parsedArgs = parseCommandArgs(args, new Set(["uris-file"]));
+      if (!parsedArgs.ok) return parsedArgs;
+      const { positionals, flags, mode } = parsedArgs.value;
+
+      const rawItems: string[] = [];
+      let stdinConsumed = false;
+      for (const token of positionals) {
+        if (token === "-") {
+          if (!stdinConsumed) {
+            stdinConsumed = true;
+            const stdinResult = await world.terminal.readStdin();
+            if (!stdinResult.ok) {
+              return err(`[1/INVALID_ARGUMENT] ${stdinResult.error.message}`);
+            }
+            rawItems.push(...parseCatalogBatchLines(stdinResult.value));
+          }
+          continue;
+        }
+        rawItems.push(token);
+      }
+
+      if (flags["uris-file"] !== undefined) {
+        const fileResult = await world.store.readTextFile(flags["uris-file"]);
+        if (!fileResult.ok) {
+          return err(`[1/INVALID_ARGUMENT] Cannot read --uris-file: ${flags["uris-file"]}`);
+        }
+        rawItems.push(...parseCatalogBatchLines(fileResult.value));
+      }
+
+      const validated = validateLibraryInputs(rawItems, entityType, usage);
+      if (!validated.ok) return err(formatCatalogError(validated.error));
+
+      const resolvedItems: ResolvedLibraryItem[] = [];
+      const searched: ResolvedMatch[] = [];
+      for (const input of validated.value) {
+        switch (input.kind) {
+          case "id":
+            resolvedItems.push({ type: entityType, id: input.id, uri: input.uri });
+            break;
+          case "query": {
+            const found = await world.spotifyApi.searchTopCatalogItem(input.query, entityType);
+            if (!found.ok) return err(formatCatalogError(found.error));
+            if (found.value === undefined) {
+              return err(`[3/NOT_FOUND] No ${entityType} found matching "${input.query}"`);
+            }
+            resolvedItems.push({
+              type: entityType,
+              id: found.value.id,
+              uri: `spotify:${entityType}:${found.value.id}`,
+              summary: found.value,
+            });
+            searched.push({ query: input.query, match: found.value });
+            break;
+          }
+          default:
+            return input satisfies never;
+        }
+      }
+
+      const deduped = dedupeLibraryItems(resolvedItems);
+      const uris = deduped.map((item) => item.uri);
+      const ids = deduped.map((item) => item.id);
+      const chunks = chunkLibraryUris(uris);
+      const isPut = action === "save" || action === "follow";
+      for (const chunk of chunks) {
+        const step = isPut
+          ? await world.spotifyApi.saveLibraryItems(chunk)
+          : await world.spotifyApi.removeLibraryItems(chunk);
+        if (!step.ok) return err(formatCatalogError(step.error));
+      }
+
+      const enriched = await enrichLibraryItems(deduped, world);
+      return ok(
+        formatLibraryMutationLines(
+          {
+            status,
+            uris,
+            ids,
+            ...(enriched !== undefined ? { items: enriched } : {}),
+            ...(searched.length > 0 ? { searched } : {}),
+          },
+          mode,
+        ),
+      );
+    },
+  };
+}
+
+/** Domain command: `track-save`. */
+export const trackSaveCmd: Command = makeLibraryMutationCommand("track", "save", "saved");
+/** Domain command: `track-remove`. */
+export const trackRemoveCmd: Command = makeLibraryMutationCommand("track", "remove", "removed");
+/** Domain command: `album-save`. */
+export const albumSaveCmd: Command = makeLibraryMutationCommand("album", "save", "saved");
+/** Domain command: `album-remove`. */
+export const albumRemoveCmd: Command = makeLibraryMutationCommand("album", "remove", "removed");
+/** Domain command: `show-save`. */
+export const showSaveCmd: Command = makeLibraryMutationCommand("show", "save", "saved");
+/** Domain command: `show-remove`. */
+export const showRemoveCmd: Command = makeLibraryMutationCommand("show", "remove", "removed");
+/** Domain command: `episode-save`. */
+export const episodeSaveCmd: Command = makeLibraryMutationCommand("episode", "save", "saved");
+/** Domain command: `episode-remove`. */
+export const episodeRemoveCmd: Command = makeLibraryMutationCommand("episode", "remove", "removed");
+/** Domain command: `audiobook-save`. */
+export const audiobookSaveCmd: Command = makeLibraryMutationCommand("audiobook", "save", "saved");
+/** Domain command: `audiobook-remove`. */
+export const audiobookRemoveCmd: Command = makeLibraryMutationCommand("audiobook", "remove", "removed");
+/** Domain command: `artist-follow`. */
+export const artistFollowCmd: Command = makeLibraryMutationCommand("artist", "follow", "followed");
+/** Domain command: `artist-unfollow`. */
+export const artistUnfollowCmd: Command = makeLibraryMutationCommand("artist", "unfollow", "unfollowed");

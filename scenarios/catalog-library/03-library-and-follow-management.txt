@@ -1,0 +1,164 @@
+# Catalog & Library — Slice 03: Library & Follow Management
+# Covers CL-8, CL-9, CL-12 (D1, D3, D5, D6, D7, D9, D10, D12, D13, D40, D41, D43, D44, I1, I2, I3, I5, I7, I8)
+
+> reset
+the world is back to its fixtures
+
+# CL-8 & D1 & D5 & D40 & D41 & D44 & I1 & I2: List saved tracks, albums, shows, episodes, audiobooks, and followed artists
+> track-saved --limit 10 --offset 0 --text
+Saved tracks (1-1 of 1):
+1. Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody, 3:34) [added=2026-01-05T08:45:00Z] [id=4cOdK2wGLETKBW3PvgPWqT]
+
+> album-saved --text
+Saved albums (1-1 of 1):
+1. Whenever You Need Somebody - Rick Astley (1987-11-16, 10 tracks) [added=2026-01-05T08:45:00Z] [id=4aawyAB9vmqN3uQ7FjRGTy]
+
+> show-saved --text
+Saved shows (1-1 of 1):
+1. Systems Podcast - Systems Media (10 episodes) [added=2026-01-05T08:45:00Z] [id=4rOoJ6Egrf8K2IrywzwOMk]
+
+> episode-saved --text
+Saved episodes (1-1 of 1):
+1. Episode 1: Distributed Systems - Systems Podcast (2026-01-10, 30:00) [added=2026-01-05T08:45:00Z] [id=512ojhOuo1ktJprKbVcKyQ]
+
+> audiobook-saved --text
+Saved audiobooks (1-1 of 1):
+1. Designing Data-Intensive Applications - Martin Kleppmann (12 chapters) [id=7iHfbu1YPACw6oZPAFJtqe]
+
+> artist-following --limit 1 --after 0gxyHStUsqpMadRV0Di1Qt --text
+Followed artists (1 of 2, next_after=0gxyHStUsqpMadRV0Di1Qt):
+1. Rick Astley (genres=pop, synth-pop, followers=5100000) [id=0gxyHStUsqpMadRV0Di1Qt]
+
+> spotify last-query
+GET /me/following?type=artist&limit=1&after=0gxyHStUsqpMadRV0Di1Qt
+
+> track-saved --limit 51
+error: [1/INVALID_ARGUMENT] --limit must be an integer between 1 and 50
+
+> artist-following --after ""
+error: [1/INVALID_ARGUMENT] --after cannot be empty
+
+# CL-9 & D3 & D7 & D10 & D12 & D43 & I1 & I8: Save/remove across URI, share URL, query, --uris-file, and stdin - with deduplication and enrichment
+> track-save spotify:track:4cOdK2wGLETKBW3PvgPWqT "Never Gonna Give You Up"
+{"status":"saved","uris":["spotify:track:4cOdK2wGLETKBW3PvgPWqT"],"ids":["4cOdK2wGLETKBW3PvgPWqT"],"items":[{"type":"track","id":"4cOdK2wGLETKBW3PvgPWqT","name":"Never Gonna Give You Up","artist":"Rick Astley","album":"Whenever You Need Somebody"}],"searched":[{"query":"Never Gonna Give You Up","match":{"type":"track","id":"4cOdK2wGLETKBW3PvgPWqT","name":"Never Gonna Give You Up","artist":"Rick Astley","album":"Whenever You Need Somebody"}}]}
+
+> spotify last-query
+PUT /me/library (1 uris)
+
+> store write-file albums.txt "# comment\n\nhttps://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy\n"
+wrote file albums.txt
+
+> album-remove --uris-file albums.txt --text
+Removed from library (1 items):
+1. Whenever You Need Somebody - Rick Astley
+
+> spotify last-query
+DELETE /me/library (1 uris)
+
+> terminal stdin "# piped audiobook\nspotify:audiobook:7iHfbu1YPACw6oZPAFJtqe\n"
+queued stdin
+
+> audiobook-save - --text
+Saved to library (1 items):
+1. Designing Data-Intensive Applications - Martin Kleppmann
+
+> show-remove spotify:show:4rOoJ6Egrf8K2IrywzwOMk --text
+Removed from library (1 items):
+1. Systems Podcast - Systems Media
+
+> episode-save spotify:episode:512ojhOuo1ktJprKbVcKyQ --text
+Saved to library (1 items):
+1. [episode] Episode 1: Distributed Systems - Systems Podcast
+
+> artist-follow "Rick Astley" --text
+Followed (1 artists):
+1. Rick Astley
+Searched: "Rick Astley" -> Rick Astley (0gxyHStUsqpMadRV0Di1Qt)
+
+> artist-unfollow 0gxyHStUsqpMadRV0Di1Qt --text
+Unfollowed (1 artists):
+1. Rick Astley
+
+# CL-9 & D12 & I8: Best-effort enrichment falls back cleanly when metadata lookup fails
+> spotify lookup-fail
+next metadata lookup will fail
+
+> track-save spotify:track:4cOdK2wGLETKBW3PvgPWqT --text
+Saved to library (1 items):
+1. spotify:track:4cOdK2wGLETKBW3PvgPWqT
+
+# CL-9 & D43 & I5: Chunk >40 URIs into sequential 40-URI /me/library requests
+> store write-bulk-uris bulk-lib.txt 45
+wrote 45 uris to bulk-lib.txt
+
+> spotify clear-queries
+cleared spotify queries
+
+> track-save --uris-file bulk-lib.txt --text
+Saved to library (45 items):
+45 URIs
+
+> spotify queries
+PUT /me/library (40 uris)
+PUT /me/library (5 uris)
+
+> spotify clear-queries
+cleared spotify queries
+
+> track-remove --uris-file bulk-lib.txt --text
+Removed from library (45 items):
+45 URIs
+
+> spotify queries
+DELETE /me/library (40 uris)
+DELETE /me/library (5 uris)
+
+# CL-9 & D7 & D10 & D43 & I3 & I7: Reject wrong URI types, unreadable files, empty inputs, and 0-match queries before calling /me/library
+> track-save spotify:album:4aawyAB9vmqN3uQ7FjRGTy
+error: [1/INVALID_ARGUMENT] Expected a track URI, got album
+
+> artist-follow spotify:track:4cOdK2wGLETKBW3PvgPWqT
+error: [1/INVALID_ARGUMENT] Expected an artist URI, got track
+
+> track-save --uris-file missing-lib.txt
+error: [1/INVALID_ARGUMENT] Cannot read --uris-file: missing-lib.txt
+
+> store write-file empty-lib.txt "# comments only\n   \n"
+wrote file empty-lib.txt
+
+> track-save --uris-file empty-lib.txt
+error: [1/INVALID_ARGUMENT] Usage: spotify track save [<item>...] [--uris-file <path>] [-]
+
+> spotify search-empty
+next search will return 0 matches
+
+> album-save "No Such Album"
+error: [3/NOT_FOUND] No album found matching "No Such Album"
+
+# CL-8 & CL-12: Empty saved lists, malformed payloads, and HTTP/network errors
+> spotify catalog empty
+spotify catalog=empty
+
+> track-saved --text
+No saved tracks
+
+> artist-following --text
+No followed artists
+
+> spotify catalog malformed
+spotify catalog=malformed
+
+> track-saved
+error: [3/API_ERROR] Invalid saved tracks response from Spotify
+
+> artist-following
+error: [3/API_ERROR] Invalid followed artists response from Spotify
+
+> spotify catalog default
+spotify catalog=default
+
+> spotify next-status 429
+queued spotify status=429
+
+> track-save spotify:track:4cOdK2wGLETKBW3PvgPWqT
+error: [3/RATE_LIMITED] Spotify API error (429) on /me/library

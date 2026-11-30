@@ -1,4 +1,4 @@
-import type { CatalogEntityType, CatalogError } from "../../catalog/nouns.ts";
+import { type CatalogEntityType, type CatalogError, LIBRARY_MAX_URIS_PER_REQUEST } from "../../catalog/nouns.ts";
 import type {
   GetAlbum,
   GetArtist,
@@ -9,7 +9,16 @@ import type {
   ListAlbumTracks,
   ListArtistAlbums,
   ListAudiobookChapters,
+  ListFollowedArtists,
+  ListSavedAlbums,
+  ListSavedAudiobooks,
+  ListSavedEpisodes,
+  ListSavedShows,
+  ListSavedTracks,
   ListShowEpisodes,
+  LookupCatalogItemSummary,
+  RemoveLibraryItems,
+  SaveLibraryItems,
   SearchCatalog,
   SearchTopCatalogItem,
 } from "../../catalog/ports.ts";
@@ -260,6 +269,24 @@ export type SpotifyApiMock = {
   readonly listAudiobookChapters: ListAudiobookChapters;
   /** Execute mocked `GET /search` returning top catalog item for search-then-act. */
   readonly searchTopCatalogItem: SearchTopCatalogItem;
+  /** Execute mocked `GET /me/tracks`. */
+  readonly listSavedTracks: ListSavedTracks;
+  /** Execute mocked `GET /me/albums`. */
+  readonly listSavedAlbums: ListSavedAlbums;
+  /** Execute mocked `GET /me/shows`. */
+  readonly listSavedShows: ListSavedShows;
+  /** Execute mocked `GET /me/episodes`. */
+  readonly listSavedEpisodes: ListSavedEpisodes;
+  /** Execute mocked `GET /me/audiobooks`. */
+  readonly listSavedAudiobooks: ListSavedAudiobooks;
+  /** Execute mocked `GET /me/following?type=artist`. */
+  readonly listFollowedArtists: ListFollowedArtists;
+  /** Execute mocked `PUT /me/library?uris=...` (validates `<= 40` URIs per call, I5). */
+  readonly saveLibraryItems: SaveLibraryItems;
+  /** Execute mocked `DELETE /me/library?uris=...` (validates `<= 40` URIs per call, I5). */
+  readonly removeLibraryItems: RemoveLibraryItems;
+  /** Execute mocked best-effort metadata lookup for catalog/library mutation enrichment. */
+  readonly lookupCatalogItemSummary: LookupCatalogItemSummary;
   /** Queue an HTTP status code (with optional `Retry-After` header value) for the next request. */
   readonly queueStatus: (status: number, retryAfter?: string) => void;
   /** Queue a Spotify playback error with status, optional reason, and optional message. */
@@ -1231,6 +1258,161 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     }
   };
 
+  const SAVED_TIMESTAMP = "2026-01-05T08:45:00Z";
+
+  const listSavedTracks: ListSavedTracks = async (pagination) => {
+    calls += 1;
+    const path = "/me/tracks";
+    recordedLastQuery = `GET ${path}${buildPaginationParams(pagination)}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    const limit = pagination.limit ?? 20;
+    const offset = pagination.offset ?? 0;
+    const source = catalogMode === "empty" ? [] : [{ added_at: SAVED_TIMESTAMP, track: CATALOG_TRACK_DETAIL }];
+    return ok({ items: source.slice(offset, offset + limit), total: source.length, limit, offset });
+  };
+
+  const listSavedAlbums: ListSavedAlbums = async (pagination) => {
+    calls += 1;
+    const path = "/me/albums";
+    recordedLastQuery = `GET ${path}${buildPaginationParams(pagination)}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    const limit = pagination.limit ?? 20;
+    const offset = pagination.offset ?? 0;
+    const source = catalogMode === "empty" ? [] : [{ added_at: SAVED_TIMESTAMP, album: CATALOG_ALBUM_DETAIL }];
+    return ok({ items: source.slice(offset, offset + limit), total: source.length, limit, offset });
+  };
+
+  const listSavedShows: ListSavedShows = async (pagination) => {
+    calls += 1;
+    const path = "/me/shows";
+    recordedLastQuery = `GET ${path}${buildPaginationParams(pagination)}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    const limit = pagination.limit ?? 20;
+    const offset = pagination.offset ?? 0;
+    const source = catalogMode === "empty" ? [] : [{ added_at: SAVED_TIMESTAMP, show: CATALOG_SHOW_DETAIL }];
+    return ok({ items: source.slice(offset, offset + limit), total: source.length, limit, offset });
+  };
+
+  const listSavedEpisodes: ListSavedEpisodes = async (pagination) => {
+    calls += 1;
+    const path = "/me/episodes";
+    recordedLastQuery = `GET ${path}${buildPaginationParams(pagination)}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    const limit = pagination.limit ?? 20;
+    const offset = pagination.offset ?? 0;
+    const source = catalogMode === "empty" ? [] : [{ added_at: SAVED_TIMESTAMP, episode: CATALOG_EPISODE_DETAIL }];
+    return ok({ items: source.slice(offset, offset + limit), total: source.length, limit, offset });
+  };
+
+  const listSavedAudiobooks: ListSavedAudiobooks = async (pagination) => {
+    calls += 1;
+    const path = "/me/audiobooks";
+    recordedLastQuery = `GET ${path}${buildPaginationParams(pagination)}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    const limit = pagination.limit ?? 20;
+    const offset = pagination.offset ?? 0;
+    const source = catalogMode === "empty" ? [] : [CATALOG_AUDIOBOOK_DETAIL];
+    return ok({ items: source.slice(offset, offset + limit), total: source.length, limit, offset });
+  };
+
+  const listFollowedArtists: ListFollowedArtists = async (pagination) => {
+    calls += 1;
+    const path = "/me/following";
+    const queryParts = ["type=artist"];
+    if (pagination.limit !== undefined) queryParts.push(`limit=${pagination.limit}`);
+    if (pagination.after !== undefined) queryParts.push(`after=${pagination.after}`);
+    recordedLastQuery = `GET ${path}?${queryParts.join("&")}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    const limit = pagination.limit ?? 20;
+    if (catalogMode === "empty") {
+      return ok({ artists: { items: [], total: 0, limit, cursors: { after: null } } });
+    }
+    const items = [CATALOG_ARTIST_DETAIL].slice(0, limit);
+    return ok({
+      artists: {
+        items,
+        total: limit === 1 ? 2 : 1,
+        limit,
+        cursors: { after: limit === 1 ? CATALOG_ARTIST_DETAIL.id : null },
+      },
+    });
+  };
+
+  const saveLibraryItems: SaveLibraryItems = async (uris) => {
+    if (uris.length === 0 || uris.length > LIBRARY_MAX_URIS_PER_REQUEST) {
+      throw new Error(`Contract mismatch: PUT /me/library accepts 1..40 URIs, got ${uris.length}`);
+    }
+    calls += 1;
+    const entry = `PUT /me/library (${uris.length} uris)`;
+    recordedLastQuery = entry;
+    recordedQueries.push(entry);
+    const queuedErr = nextCatalogHttpError("/me/library");
+    if (queuedErr !== undefined) return err(queuedErr);
+    return ok(undefined);
+  };
+
+  const removeLibraryItems: RemoveLibraryItems = async (uris) => {
+    if (uris.length === 0 || uris.length > LIBRARY_MAX_URIS_PER_REQUEST) {
+      throw new Error(`Contract mismatch: DELETE /me/library accepts 1..40 URIs, got ${uris.length}`);
+    }
+    calls += 1;
+    const entry = `DELETE /me/library (${uris.length} uris)`;
+    recordedLastQuery = entry;
+    recordedQueries.push(entry);
+    const queuedErr = nextCatalogHttpError("/me/library");
+    if (queuedErr !== undefined) return err(queuedErr);
+    return ok(undefined);
+  };
+
+  const lookupCatalogItemSummary: LookupCatalogItemSummary = async (type, id) => {
+    calls += 1;
+    if (nextLookupFail) {
+      nextLookupFail = false;
+      return err({ exitCode: 3, code: "API_ERROR", message: "Metadata lookup failed" });
+    }
+    switch (type) {
+      case "track":
+        return ok(FIXTURE_CATALOG.track.id === id ? FIXTURE_CATALOG.track : undefined);
+      case "album":
+        return ok(
+          id === CATALOG_ALBUM_DETAIL.id
+            ? { type: "album", id: CATALOG_ALBUM_DETAIL.id, name: CATALOG_ALBUM_DETAIL.name, artist: "Rick Astley" }
+            : undefined,
+        );
+      case "artist":
+        return ok(FIXTURE_CATALOG.artist.id === id ? FIXTURE_CATALOG.artist : undefined);
+      case "show":
+        return ok(FIXTURE_CATALOG.show.id === id ? FIXTURE_CATALOG.show : undefined);
+      case "episode":
+        return ok(FIXTURE_CATALOG.episode.id === id ? FIXTURE_CATALOG.episode : undefined);
+      case "audiobook":
+        return ok(
+          id === CATALOG_AUDIOBOOK_DETAIL.id
+            ? {
+                type: "audiobook",
+                id: CATALOG_AUDIOBOOK_DETAIL.id,
+                name: CATALOG_AUDIOBOOK_DETAIL.name,
+                authors: "Martin Kleppmann",
+              }
+            : undefined,
+        );
+      default:
+        return type satisfies never;
+    }
+  };
+
   return {
     request,
     getPlaybackState,
@@ -1273,6 +1455,15 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     getAudiobook,
     listAudiobookChapters,
     searchTopCatalogItem,
+    listSavedTracks,
+    listSavedAlbums,
+    listSavedShows,
+    listSavedEpisodes,
+    listSavedAudiobooks,
+    listFollowedArtists,
+    saveLibraryItems,
+    removeLibraryItems,
+    lookupCatalogItemSummary,
     queueStatus: (status, retryAfter) => {
       queue.push(retryAfter === undefined ? { kind: "status", status } : { kind: "status", status, retryAfter });
     },

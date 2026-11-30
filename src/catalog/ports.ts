@@ -1,6 +1,13 @@
 import type { ItemSummary } from "../shared/entity.ts";
 import type { Result } from "../shared/types.ts";
-import type { ArtistAlbumGroup, CatalogEntityType, CatalogError, CatalogPagination, SearchInput } from "./nouns.ts";
+import type {
+  ArtistAlbumGroup,
+  CatalogEntityType,
+  CatalogError,
+  CatalogPagination,
+  FollowingPagination,
+  SearchInput,
+} from "./nouns.ts";
 
 /** Execute `GET /search` returning raw Spotify JSON for domain Zod parsing. */
 export type SearchCatalog = (input: SearchInput) => Promise<Result<unknown, CatalogError>>;
@@ -48,4 +55,34 @@ export type ListAudiobookChapters = (
 export type SearchTopCatalogItem = (
   query: string,
   type: CatalogEntityType,
+) => Promise<Result<ItemSummary | undefined, CatalogError>>;
+
+/** Fetch raw Spotify JSON for `GET /me/tracks`. */
+export type ListSavedTracks = (pagination: CatalogPagination) => Promise<Result<unknown, CatalogError>>;
+
+/** Fetch raw Spotify JSON for `GET /me/albums`. */
+export type ListSavedAlbums = (pagination: CatalogPagination) => Promise<Result<unknown, CatalogError>>;
+
+/** Fetch raw Spotify JSON for `GET /me/shows`. */
+export type ListSavedShows = (pagination: CatalogPagination) => Promise<Result<unknown, CatalogError>>;
+
+/** Fetch raw Spotify JSON for `GET /me/episodes`. */
+export type ListSavedEpisodes = (pagination: CatalogPagination) => Promise<Result<unknown, CatalogError>>;
+
+/** Fetch raw Spotify JSON for `GET /me/audiobooks`. */
+export type ListSavedAudiobooks = (pagination: CatalogPagination) => Promise<Result<unknown, CatalogError>>;
+
+/** Fetch raw Spotify JSON for `GET /me/following?type=artist`. */
+export type ListFollowedArtists = (pagination: FollowingPagination) => Promise<Result<unknown, CatalogError>>;
+
+/** Save or follow up to 40 Spotify URIs via `PUT /me/library?uris=...` (D43, I5). */
+export type SaveLibraryItems = (uris: readonly string[]) => Promise<Result<void, CatalogError>>;
+
+/** Remove or unfollow up to 40 Spotify URIs via `DELETE /me/library?uris=...` (D43, I5). */
+export type RemoveLibraryItems = (uris: readonly string[]) => Promise<Result<void, CatalogError>>;
+
+/** Fetch a single catalog {@link ItemSummary} for best-effort mutation enrichment (D12, I8). */
+export type LookupCatalogItemSummary = (
+  type: CatalogEntityType,
+  id: string,
 ) => Promise<Result<ItemSummary | undefined, CatalogError>>;
