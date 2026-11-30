@@ -62,5 +62,5 @@ turned up. Each has a [spec](specs/) and a scenario in `scenarios/playback/`.
 
 - `--market <iso>` override flag on playback and search endpoints (`Not Yet in Scope`, D13).
 - `--all` automatic multi-page pagination (`Not Yet in Scope`, D13).
-- Persistent disk LRU cache (`~/.spotify-cli/cache.json` `<type>:<id>` key, 24h TTL, `0o600` writes, `--no-cache`, `cache clear`) — owned by the `cache` journey (D8, I4).
+- Persistent disk LRU cache (`~/.spotify-cli/cache.json` `<type>:<id>` key, 30-day TTL, `0o600` writes, `--no-cache`, `cache status`, `cache clear`) — owned by the `cache` journey (D8, D47, I4).
 - Non-playback `show` / `episode` / `audiobook` catalog commands — owned by and shipped in the `catalog-library` journey (D40).

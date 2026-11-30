@@ -12,6 +12,7 @@ What each journey's users can do and see is in its acceptance criteria, which ci
 - **Playback:** Human Listener or Agent / Script inspects active playback, devices, queue, and history, controls transport and device transfer, starts playback via URIs/URLs/IDs/search, and queues tracks or episodes ([acceptance criteria](docs/journeys/playback/acceptance-criteria.md)).
 - **Playlists:** Human Listener or Agent / Script inspects playlists and items (tracks, episodes, local, unavailable), creates and updates playlists, and adds, removes, or replaces items with 100-URI chunking, `--uris-file`/stdin, and enrichment ([acceptance criteria](docs/journeys/playlists/acceptance-criteria.md)).
 - **Catalog & Library:** Human Listener or Agent / Script searches the Spotify catalog, inspects tracks, albums, artists, shows, episodes, and audiobooks, manages saved library items and followed artists with 40-URI chunking and batch inputs, and inspects user profile, top items, and deprecated track endpoints ([acceptance criteria](docs/journeys/catalog-library/acceptance-criteria.md)).
+- **Metadata Cache:** Human Listener or Agent / Script benefits from local `<type>:<id>` LRU enrichment caching with a 30-day TTL and passive read population, inspects Cache Status, clears the cache idempotently, and bypasses cache I/O cleanly with `--no-cache` ([acceptance criteria](docs/journeys/cache/acceptance-criteria.md)).
 
 ## Sources
 
@@ -70,7 +71,9 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **Client Config:** persisted Spotify app Client ID at `~/.spotify-cli/config.json`, overridden by `--client-id` or `SPOTIFY_CLIENT_ID` (D11).
 - **Retry Plan:** bounded retry delay or immediate failure outcome for an HTTP `429` response (D9, D16, D23).
 - **HTTP Response Outcome:** classified empty (`204`/non-JSON `2xx`) or JSON result of a Spotify Web API response (D9, D13, D23).
-- **Metadata Cache:** file-backed LRU store at `~/.spotify-cli/cache.json` (max 500 entries, `<type>:<id>` key, 24h TTL) holding Item Summaries (D8).
+- **Metadata Cache:** file-backed LRU store at `~/.spotify-cli/cache.json` (`version: 2`, max 500 entries, `<type>:<id>` key, 30-day TTL) holding Cache Entries (D8, D48).
+- **Cache Entry:** a single stored record inside Metadata Cache pairing an Item Summary with `cachedAt` (Unix ms when fetched from Spotify) and `accessedAt` (Unix ms of most recent read/write for LRU eviction) (D8, D48, D49).
+- **Cache Status** *(derived)*: `ready`, `empty`, or `corrupted` plus `entries`, `expired_entries`, `max_entries`, `ttl_days`, and `path`, computed from the stored Metadata Cache file and the Clock (D8, D47, D48, D49).
 
 ### Verbs
 
@@ -85,7 +88,7 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **get user profile:** fetch the authenticated Spotify user's User Profile (`user me` / `me`) (D2, D6, D41, D46).
 - **get audio features / get recommendations:** fetch deprecated track Audio Features (`track features`) or seed-based track Recommendations (`track recommendations`), mapping Spotify `403`/`404` responses to `DEPRECATED` (D3, D44, D45, D46).
 - **get playlist / list playlists / list playlist items / add playlist items / remove playlist items / replace playlist items / create playlist / update playlist:** read, curate, and update playlists (D3, D6, D10).
-- **clear cache:** purge the local Metadata Cache (D8).
+- **check cache status / clear cache:** inspect Cache Status (exiting `0` with `ready`, `empty`, or `corrupted`) or purge the local Metadata Cache idempotently (D8, D47, D48, D49).
 
 ## External Systems
 
@@ -132,7 +135,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 - Playlist commands (`playlist` get/list/items/add/remove/replace/create/update) align with Spotify's Feb 2026 `/items` contract, drop redundant `playlist rename`, pass `additional_types=track,episode`, count raw 1-based slots for `null`/unavailable entries, support track + episode mutations, enforce safe target playlist resolution, validate pagination/create/update/batch inputs strictly, and chunk mutations at 100 URIs (D2, D3, D4, D6, D32–D38, I2, I5, I7).
 
 ### Caching & HTTP Resilience
-- The local Metadata Cache at `~/.spotify-cli/cache.json` stores up to 500 LRU Item Summaries keyed by `<type>:<id>` with a 24-hour TTL, flushed at most once per command, bypassed via `--no-cache`, and purged via `cache clear` (D8, I4).
+- The local Metadata Cache at `~/.spotify-cli/cache.json` stores up to 500 LRU Item Summaries keyed by `<type>:<id>` with a 30-day TTL, flushed at most once per command, populated passively from direct single-item reads and search-then-act as well as mutation enrichment, bypassed cleanly (no reads or writes) via `--no-cache`, inspected via `cache status`, and purged via `cache clear` (D8, D47, I4).
 - All Spotify API responses are parsed at the integration boundary with Zod into typed domain nouns (D5, I2).
 - Every HTTP request enforces a 15-second timeout, batch mutations automatically chunk to Spotify's limits (40 URIs for `/me/library`, 100 URIs for `/playlists/{id}/items`), and only HTTP `429` is retried (up to 3 total attempts, `Retry-After` floored at 1s and capped at 60s with immediate `RATE_LIMITED` failure above 60s, and no sleep after the final failed attempt) (D9, D16, I5).
 
@@ -157,7 +160,7 @@ for an undecided rule and will change with it.
 | I1 | Every command defines both JSON and `--text` output with full field parity; neither mode silently drops fields present in the other. | D1, D5 | Decided |
 | I2 | Every external Spotify Web API response is validated at the integration edge before domain or formatter code reads it; non-track items (episodes, shows, ads, `null` entries) never cause unhandled runtime crashes. | D2, D5 | Decided |
 | I3 | Malformed Spotify URIs/URLs and incompatible URI types always fail client-side with `ExitCode.ARGS` (1) before any Spotify API call is made; raw unresolved search queries are never interpolated into API resource paths. | D7 | Decided |
-| I4 | Cached metadata entries are always namespaced by `<type>:<id>`, expire after 24 hours, are stored with `0o600` permissions, and are never returned when `--no-cache` is passed. | D8 | Decided |
+| I4 | Cached metadata entries are always namespaced by `<type>:<id>`, expire after 30 days, are stored with `0o600` permissions, and are neither read nor written when `--no-cache` is passed. | D8, D47 | Decided |
 | I5 | Every HTTP call has a bounded timeout, batch mutations never exceed Spotify's per-request URI limit (40 for `/me/library`, 100 for `/playlists/{id}/items`), and `429` retry never sleeps after the final failed attempt. | D9 | Decided |
 | I6 | Token and config files are written atomically with `0o600` permissions (inside a `0o700` directory); a failed `auth login` never writes or overwrites `Client Config` or `Auth Session`; a corrupted token file is never misreported as `not_logged_in`; and token refresh never wipes existing scopes when Spotify omits `scope`. | D11, D20 | Decided |
 | I7 | Boolean CLI flags never consume a following positional argument; non-integer numeric arguments and invalid `--text=` values always fail with `ExitCode.ARGS` (1) and `INVALID_ARGUMENT`. | D13 | Decided |
@@ -205,7 +208,7 @@ for an undecided rule and will change with it.
 
 ### D8. Local metadata cache policy
 
-- **Decided (2026-11-28):** Maintain `~/.spotify-cli/cache.json` as a 500-entry LRU cache keyed by `<type>:<id>` with a 24-hour TTL, `0o600` file permissions (`0o700` dir), atomic writes flushed at most once per command, plus a global `--no-cache` flag and `cache clear` command.
+- **Decided (2026-11-30):** Maintain `~/.spotify-cli/cache.json` as a 500-entry LRU cache keyed by `<type>:<id>` with a 30-day TTL, `0o600` file permissions (`0o700` dir), atomic writes flushed at most once per command, plus a global `--no-cache` flag, `cache status`, and `cache clear`.
 
 ### D9. HTTP resilience, rate-limit handling, batch chunking, and stderr separation
 
@@ -358,6 +361,18 @@ for an undecided rule and will change with it.
 ### D46. Catalog & Library projections, library wrapper, and read verbs Terminology
 
 - **Decided (2026-11-30):** Add Catalog & Library entity projections, library wrapper, and read verbs to Terminology — Nouns: **Saved Item** (`SavedItem<T>`), **Album Track** (`AlbumTrack`, dropping the `Catalog` prefix), and **Artist Album** (`ArtistAlbum`, dropping the `Catalog` prefix); Verbs: **list album tracks / list artist albums / list show episodes / list audiobook chapters**, **get user profile**, and **get audio features / get recommendations** (D2, D3, D5, D6, D40, D41, D42, D44, D45).
+
+### D47. Pure `--no-cache` bypass, `cache status`, and passive read population
+
+- **Decided (2026-11-30):** Global `--no-cache` (supporting `--no-cache[=true|false]` with strict validation per D13/I7) is a pure bypass that skips both reading and writing `~/.spotify-cli/cache.json` (zero cache disk I/O). Expose `cache status` alongside `cache clear` (exiting `0` with structured status, entry count, max size, TTL, and path, mirroring `auth status`). Direct single-item reads (`track`, `track find`, `album`, `artist`, `show`, `episode`, `audiobook`, `playlist`, plus `playlist create`/`update`) always hit Spotify live and passively populate the Metadata Cache with their `ItemSummary` alongside search-then-act and mutation enrichment so subsequent mutations hit a warm cache without extra API calls (D6, D8, D12, I4, I8).
+
+### D48. Metadata Cache v2 schema, corruption recovery, fixed 30-day TTL, and idempotent `cache clear`
+
+- **Decided (2026-11-30):** Persist `~/.spotify-cli/cache.json` as `version: 2` keyed by `<type>:<id>` with `{ summary, cachedAt, accessedAt }` validated via Zod on load (D5, D8). Cache hits update `accessedAt` (sliding LRU) while keeping `cachedAt` fixed so entries expire exactly 30 days after being fetched from Spotify (I4). On corrupt JSON or unsupported versions, reads and enrichment degrade cleanly to an empty cache (next atomic `0o600` flush rewrites v2) while `cache status` reports `status: "corrupted"`. Disk flush failures are swallowed best-effort so mutations and reads never fail due to cache write errors (I8). `cache clear` is idempotent (exits `0` with `{ status: "cleared", cleared_entries }` even when missing or corrupt, reporting `0` when missing/corrupt) and fails with `ExitCode.API` (3) / `ErrorCode.API_ERROR` only if deleting an existing file fails at the OS level (D1, D8, D12, D17).
+
+### D49. Metadata Cache domain Terminology
+
+- **Decided (2026-11-30):** Add Metadata Cache vocabulary to Terminology — Nouns: **Cache Entry** (`CacheEntry`, stored `{ summary, cachedAt, accessedAt }` record) and **Cache Status** *(derived)* (`CacheStatus`, `{ status: "ready" | "empty" | "corrupted", entries, expired_entries, max_entries, ttl_days, path }`); Verb: **check cache status** (`cache status`) alongside existing **clear cache** (`cache clear`) (D8, D47, D48).
 
 ## Undecided Questions
 
