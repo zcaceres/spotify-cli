@@ -6,7 +6,7 @@ the world is back to its fixtures
 
 # CL-1 & D40 & D44 & D45: Search supports audiobook type cleanly
 > search "data intensive" --type audiobook --limit 5 --text
-Audiobooks (1 of 1):
+Audiobooks (1-1 of 1):
 1. Designing Data-Intensive Applications - Martin Kleppmann (12 chapters) [id=7iHfbu1YPACw6oZPAFJtqe]
 
 # CL-5 & D1 & D5 & D7 & D40 & D42 & D44 & I1 & I3 & I7: Show details and paginated show episodes

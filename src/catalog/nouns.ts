@@ -113,7 +113,7 @@ export type CatalogPage<T> = {
 };
 
 /** Normalized Track returned by `GET /tracks/{id}` or `track find` (D2, D5, D42, D44). */
-export type CatalogTrack = {
+export type Track = {
   /** Spotify track ID. */
   readonly id: string;
   /** Canonical Spotify track URI. */
@@ -137,7 +137,7 @@ export type CatalogTrack = {
 };
 
 /** Normalized Album returned by `GET /albums/{id}` (D2, D5, D42). */
-export type CatalogAlbum = {
+export type Album = {
   /** Spotify album ID. */
   readonly id: string;
   /** Canonical Spotify album URI. */
@@ -159,7 +159,7 @@ export type CatalogAlbum = {
 };
 
 /** Simplified track row returned by `GET /albums/{id}/tracks` (D2, D5). */
-export type CatalogAlbumTrack = {
+export type AlbumTrack = {
   /** Spotify track ID. */
   readonly id: string;
   /** Canonical Spotify track URI. */
@@ -179,7 +179,7 @@ export type CatalogAlbumTrack = {
 };
 
 /** Normalized Artist returned by `GET /artists/{id}` (D2, D5, D41, D42). */
-export type CatalogArtist = {
+export type Artist = {
   /** Spotify artist ID. */
   readonly id: string;
   /** Canonical Spotify artist URI. */
@@ -197,7 +197,7 @@ export type CatalogArtist = {
 };
 
 /** Simplified album row returned by `GET /artists/{id}/albums` (D2, D5, D41). */
-export type CatalogArtistAlbum = {
+export type ArtistAlbum = {
   /** Spotify album ID. */
   readonly id: string;
   /** Canonical Spotify album URI. */
@@ -215,7 +215,7 @@ export type CatalogArtistAlbum = {
 };
 
 /** Normalized Show returned by `GET /shows/{id}` (D2, D5, D40, D42). */
-export type CatalogShow = {
+export type Show = {
   /** Spotify show ID. */
   readonly id: string;
   /** Canonical Spotify show URI. */
@@ -235,7 +235,7 @@ export type CatalogShow = {
 };
 
 /** Normalized Episode returned by `GET /episodes/{id}` or `GET /shows/{id}/episodes` (D2, D5, D40, D42). */
-export type CatalogEpisode = {
+export type Episode = {
   /** Spotify episode ID. */
   readonly id: string;
   /** Canonical Spotify episode URI. */
@@ -257,7 +257,7 @@ export type CatalogEpisode = {
 };
 
 /** Normalized Audiobook returned by `GET /audiobooks/{id}` (D2, D5, D40, D42). */
-export type CatalogAudiobook = {
+export type Audiobook = {
   /** Spotify audiobook ID. */
   readonly id: string;
   /** Canonical Spotify audiobook URI. */
@@ -453,7 +453,7 @@ export type FollowingPagination = {
 /** Cursor-paginated list of followed artists returned by `GET /me/following?type=artist` (CL-8, D5, D41). */
 export type FollowedArtistsPage = {
   /** Followed artists on the current page. */
-  readonly items: readonly CatalogArtist[];
+  readonly items: readonly Artist[];
   /** Total followed artists reported by Spotify. */
   readonly total: number;
   /** Page size reported by Spotify. */
@@ -553,7 +553,7 @@ export type TopItemsPage =
       /** Top tracks list. */
       readonly type: "tracks";
       /** Tracks on the current page. */
-      readonly items: readonly CatalogTrack[];
+      readonly items: readonly Track[];
       /** Total top tracks reported by Spotify. */
       readonly total: number;
       /** Page size reported by Spotify. */
@@ -565,7 +565,7 @@ export type TopItemsPage =
       /** Top artists list. */
       readonly type: "artists";
       /** Artists on the current page. */
-      readonly items: readonly CatalogArtist[];
+      readonly items: readonly Artist[];
       /** Total top artists reported by Spotify. */
       readonly total: number;
       /** Page size reported by Spotify. */
@@ -637,5 +637,5 @@ export type RecommendationsInput = {
 /** Deprecated seed-based track recommendations returned by `GET /recommendations` (CL-11, D3, D45). */
 export type Recommendations = {
   /** Recommended tracks. */
-  readonly tracks: readonly CatalogTrack[];
+  readonly tracks: readonly Track[];
 };

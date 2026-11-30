@@ -1238,6 +1238,9 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     calls += 1;
     const queuedErr = nextCatalogHttpError("/search");
     if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") {
+      return err({ exitCode: 3, code: "API_ERROR", message: "Invalid search response from Spotify" });
+    }
     if (nextSearchEmpty) {
       nextSearchEmpty = false;
       return ok(undefined);

@@ -66,4 +66,4 @@ turned up. Each has a [spec](specs/) and a scenario in `scenarios/playlists/`.
 - Playlist cover image upload/management or collaborative folder organization (`Not Yet in Scope`).
 - `--snapshot-id` optimistic concurrency flag on `playlist remove`.
 - Persistent disk Metadata Cache (`~/.spotify-cli/cache.json`) — owned by the `cache` journey (D8, I4).
-- Non-playlist `show` / `episode` / `audiobook` catalog commands — owned by the `catalog-library` journey (U6).
+- Non-playlist `show` / `episode` / `audiobook` catalog commands — owned by and shipped in the `catalog-library` journey (D40).

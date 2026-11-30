@@ -22,7 +22,7 @@
 The Terminology this slice uses.
 
 - **User Profile**, **Track**, **Artist**, **Audio Features**, **Recommendations**, **Entity Reference**,
-  **Resolved Match**, **list top**, **get item**
+  **Resolved Match**, **get user profile**, **list top**, **get audio features**, **get recommendations**
 
 ## What it reads and writes
 
@@ -32,10 +32,10 @@ The Terminology this slice uses.
 | `TopType` | `"artists" \| "tracks"` |
 | `TopTimeRange` | `"short_term" \| "medium_term" \| "long_term"` |
 | `TopInput` | `{ readonly type: TopType; readonly timeRange?: TopTimeRange; readonly limit?: number; readonly offset?: number }` |
-| `TopItemsPage` | `{ readonly type: "tracks"; readonly items: readonly CatalogTrack[]; readonly total: number; readonly limit: number; readonly offset: number } \| { readonly type: "artists"; readonly items: readonly CatalogArtist[]; readonly total: number; readonly limit: number; readonly offset: number }` |
+| `TopItemsPage` | `{ readonly type: "tracks"; readonly items: readonly Track[]; readonly total: number; readonly limit: number; readonly offset: number } \| { readonly type: "artists"; readonly items: readonly Artist[]; readonly total: number; readonly limit: number; readonly offset: number }` |
 | `AudioFeatures` | `{ readonly id: string; readonly uri: string; readonly danceability: number; readonly energy: number; readonly valence: number; readonly tempo: number; readonly loudness: number; readonly key: number; readonly mode: number; readonly acousticness: number; readonly instrumentalness: number; readonly liveness: number; readonly speechiness: number; readonly duration_ms: number; readonly time_signature: number; readonly searched?: readonly ResolvedMatch[] }` |
 | `RecommendationsInput` | `{ readonly seedTracks?: readonly string[]; readonly seedArtists?: readonly string[]; readonly seedGenres?: readonly string[]; readonly limit?: number }` |
-| `Recommendations` | `{ readonly tracks: readonly CatalogTrack[] }` |
+| `Recommendations` | `{ readonly tracks: readonly Track[] }` |
 
 ## Verbs (`src/catalog/verbs.ts`)
 

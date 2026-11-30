@@ -48,6 +48,9 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **Playlist Item Entry:** the 4-variant discriminated payload (`track`, `episode`, `local`, or `unavailable`) nested inside a Playlist Item slot's `entry` field, distinct from Playable Item (`Track | Episode` on playback endpoints) (D2, D32, D33, D39).
 - **Show / Episode / Audiobook:** non-music audio catalog entities exposed by the Spotify Web API (D2, D40).
 - **Chapter:** an ordered chapter of an Audiobook returned by `audiobook chapters` (`GET /audiobooks/{id}/chapters`) (D2, D40, D45).
+- **Saved Item:** a user's saved library entry (`SavedItem<T>`) returned by `<type> saved` (`GET /me/tracks|albums|shows|episodes|audiobooks`), pairing a normalized catalog entity (`item`) with its optional ISO-8601 `added_at` timestamp (omitted by Spotify on audiobooks) (D2, D5, D40, D46).
+- **Album Track:** a simplified Track projection (`AlbumTrack`) returned by `album tracks` (`GET /albums/{id}/tracks`) with `track_number`, `disc_number`, and `explicit` while omitting parent `album` (D2, D5, D46).
+- **Artist Album:** a simplified Album projection (`ArtistAlbum`) returned by `artist albums` (`GET /artists/{id}/albums`) omitting `label` (D2, D5, D41, D46).
 - **Search Results:** typed multi-bucket catalog matches returned by `search` (`tracks`, `albums`, `artists`, `playlists`, `shows`, `episodes`, `audiobooks`) with Spotify `null` slots removed (D2, D5, D40, D44, D45).
 - **Audio Features:** deprecated per-track audio analysis metrics (`danceability`, `energy`, `tempo`, etc.) returned by `track features` for extended-quota apps (D3, D44, D45).
 - **Recommendations:** deprecated seed-based track recommendations returned by `track recommendations` for extended-quota apps (D3, D44, D45).
@@ -78,6 +81,9 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **classify playback error:** map a Spotify playback HTTP error response (`NO_ACTIVE_DEVICE`, `PREMIUM_REQUIRED`, `NOT_FOUND`, `FORBIDDEN`, or `API_ERROR`) into a typed `PlaybackError`, distinct from HTTP-level `classify response` (D29, D31).
 - **search / find track:** search the Spotify catalog by query and type, or look up an exact track by title and artist (D2, D6).
 - **get item / list saved / save / remove / follow / unfollow / list following / list top:** inspect catalog entities (track, album, artist, show, episode, audiobook) and manage the user's saved library and followed artists (D2, D3, D6, D10).
+- **list album tracks / list artist albums / list show episodes / list audiobook chapters:** list paginated child entities of an Album, Artist, Show, or Audiobook (D2, D40, D41, D42, D44, D46).
+- **get user profile:** fetch the authenticated Spotify user's User Profile (`user me` / `me`) (D2, D6, D41, D46).
+- **get audio features / get recommendations:** fetch deprecated track Audio Features (`track features`) or seed-based track Recommendations (`track recommendations`), mapping Spotify `403`/`404` responses to `DEPRECATED` (D3, D44, D45, D46).
 - **get playlist / list playlists / list playlist items / add playlist items / remove playlist items / replace playlist items / create playlist / update playlist:** read, curate, and update playlists (D3, D6, D10).
 - **clear cache:** purge the local Metadata Cache (D8).
 
@@ -348,6 +354,10 @@ for an undecided rule and will change with it.
 ### D45. Catalog & Library domain Terminology
 
 - **Decided (2026-11-29):** Add catalog & library domain vocabulary to Terminology — Nouns: **Chapter** (`Chapter`, an ordered chapter of an Audiobook returned by `audiobook chapters`), **Search Results** (`SearchResults`, typed multi-bucket results from `search` with Spotify `null` slots removed), **Audio Features** (`AudioFeatures`, deprecated track analysis record from `track features`), and **Recommendations** (`Recommendations`, deprecated seed-based track list from `track recommendations`) (D2, D3, D5, D40, D44).
+
+### D46. Catalog & Library projections, library wrapper, and read verbs Terminology
+
+- **Decided (2026-11-30):** Add Catalog & Library entity projections, library wrapper, and read verbs to Terminology — Nouns: **Saved Item** (`SavedItem<T>`), **Album Track** (`AlbumTrack`, dropping the `Catalog` prefix), and **Artist Album** (`ArtistAlbum`, dropping the `Catalog` prefix); Verbs: **list album tracks / list artist albums / list show episodes / list audiobook chapters**, **get user profile**, and **get audio features / get recommendations** (D2, D3, D5, D6, D40, D41, D42, D44, D45).
 
 ## Undecided Questions
 

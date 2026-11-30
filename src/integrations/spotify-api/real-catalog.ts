@@ -357,15 +357,22 @@ export function createRealSpotifyCatalog(fetch: FetchFn = defaultFetch): RealSpo
   };
 
   const searchTopCatalogItem: SearchTopCatalogItem = async (query, type) => {
+    const invalidSearch: CatalogError = {
+      exitCode: 3,
+      code: "API_ERROR",
+      message: "Invalid search response from Spotify",
+    };
     try {
       const raw = await fetch("/search", { params: { q: query, type, limit: 10 } });
-      if (typeof raw !== "object" || raw === null) return ok(undefined);
+      if (typeof raw !== "object" || raw === null) return err(invalidSearch);
       const bucketRaw = Reflect.get(raw, PLURAL_PATH[type]);
       const bucket = SearchBucketSchema.safeParse(bucketRaw);
-      if (!bucket.success) return ok(undefined);
+      if (!bucket.success) return err(invalidSearch);
       for (const candidate of bucket.data.items) {
         if (candidate !== null && candidate !== undefined) {
-          return ok(parseItemSummary(type, candidate));
+          const summary = parseItemSummary(type, candidate);
+          if (summary === undefined) return err(invalidSearch);
+          return ok(summary);
         }
       }
       return ok(undefined);

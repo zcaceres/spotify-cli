@@ -1,7 +1,7 @@
 # Spec: 05 — Production CLI Wiring & Docs
 
 **Journey:** [Catalog & Library](../../acceptance-criteria.md) · **Plan:** [plan](../../plan.md)  
-**Covers:** `@CL-1`–`@CL-12` (D1, D3, D4, D5, D6, D7, D9, D10, D12, D13, D14, D16, D40–D45, I1–I3, I5, I7, I8)
+**Covers:** `@CL-1`–`@CL-12` (D1, D3, D4, D5, D6, D7, D9, D10, D12, D13, D14, D16, D40–D46, I1–I3, I5, I7, I8)
 
 ## Scope
 
@@ -19,9 +19,12 @@
 
 ## Vocabulary
 
-Uses all Catalog & Library Terminology: **Track**, **Album**, **Artist**, **Show / Episode / Audiobook**, **Chapter**,
-**Search Results**, **User Profile**, **Audio Features**, **Recommendations**, **Entity Reference**, **Resolved Match**,
-**Item Summary**.
+Uses all Catalog & Library Terminology: **Track**, **Album**, **Album Track**, **Artist**, **Artist Album**,
+**Show / Episode / Audiobook**, **Chapter**, **Saved Item**, **Search Results**, **User Profile**, **Audio Features**,
+**Recommendations**, **Entity Reference**, **Resolved Match**, **Item Summary**, **search**, **find track**, **get item**,
+**list album tracks**, **list artist albums**, **list show episodes**, **list audiobook chapters**, **list saved**,
+**save**, **remove**, **list following**, **follow**, **unfollow**, **get user profile**, **list top**,
+**get audio features**, **get recommendations**.
 
 ## Production CLI Commands
 

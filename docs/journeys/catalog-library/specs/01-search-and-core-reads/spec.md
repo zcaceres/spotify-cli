@@ -7,7 +7,7 @@
 ## Scope
 
 ### In
-- `src/catalog/nouns.ts`: `CatalogEntityType`, `SearchType`, `ArtistAlbumGroup`, `CatalogErrorCode`, `CatalogError`, `CatalogTarget`, `CatalogPagination`, `SearchInput`, `TrackFindInput`, `CatalogTrack`, `CatalogAlbum`, `CatalogAlbumTrack`, `CatalogArtist`, `CatalogArtistAlbum`, `CatalogPage<T>`, `SearchResults` (and typed bucket item types).
+- `src/catalog/nouns.ts`: `CatalogEntityType`, `SearchType`, `ArtistAlbumGroup`, `CatalogErrorCode`, `CatalogError`, `CatalogTarget`, `CatalogPagination`, `SearchInput`, `TrackFindInput`, `Track`, `Album`, `AlbumTrack`, `Artist`, `ArtistAlbum`, `CatalogPage<T>`, `SearchResults` (and typed bucket item types).
 - `src/catalog/ports.ts`: `SearchCatalog`, `GetTrack`, `GetAlbum`, `ListAlbumTracks`, `GetArtist`, `ListArtistAlbums`, `SearchTopCatalogItem`.
 - `src/catalog/verbs.ts`: `validateSearchInput`, `validateCatalogTarget`, `validateCatalogPagination`, `validateTrackFindInput`, `validateArtistAlbumGroups`, `parseSearchResults`, `parseTrack`, `parseAlbum`, `parseAlbumTracks`, `parseArtist`, `parseArtistAlbums`.
 - `src/catalog/format.ts`: JSON and `--text` formatters with full field parity (`D1`, `I1`).
@@ -24,8 +24,9 @@
 
 The Terminology this slice uses.
 
-- **Track**, **Album**, **Artist**, **Search Results**, **Entity Reference**, **Resolved Match**, **Item Summary**,
-  **search**, **find track**, **get item**
+- **Track**, **Album**, **Album Track**, **Artist**, **Artist Album**, **Search Results**, **Entity Reference**,
+  **Resolved Match**, **Item Summary**, **search**, **find track**, **get item**, **list album tracks**,
+  **list artist albums**
 
 ## What it reads and writes
 
@@ -36,11 +37,11 @@ The Terminology this slice uses.
 | `CatalogPagination` | `{ readonly limit?: number; readonly offset?: number }` |
 | `SearchInput` | `{ readonly query: string; readonly types: readonly SearchType[]; readonly limit?: number; readonly offset?: number }` |
 | `TrackFindInput` | `{ readonly title: string; readonly artist: string; readonly query: string }` |
-| `CatalogTrack` | `{ readonly id: string; readonly uri: string; readonly name: string; readonly artists: readonly string[]; readonly album: string; readonly duration_ms: number; readonly explicit: boolean; readonly track_number?: number; readonly disc_number?: number; readonly searched?: readonly ResolvedMatch[] }` |
-| `CatalogAlbum` | `{ readonly id: string; readonly uri: string; readonly name: string; readonly artists: readonly string[]; readonly album_type: string; readonly release_date: string; readonly total_tracks: number; readonly label?: string; readonly searched?: readonly ResolvedMatch[] }` |
-| `CatalogAlbumTrack` | `{ readonly id: string; readonly uri: string; readonly name: string; readonly artists: readonly string[]; readonly duration_ms: number; readonly track_number: number; readonly disc_number: number; readonly explicit: boolean }` |
-| `CatalogArtist` | `{ readonly id: string; readonly uri: string; readonly name: string; readonly genres: readonly string[]; readonly followers: number; readonly popularity?: number; readonly searched?: readonly ResolvedMatch[] }` |
-| `CatalogArtistAlbum` | `{ readonly id: string; readonly uri: string; readonly name: string; readonly artists: readonly string[]; readonly album_type: string; readonly release_date: string; readonly total_tracks: number }` |
+| `Track` | `{ readonly id: string; readonly uri: string; readonly name: string; readonly artists: readonly string[]; readonly album: string; readonly duration_ms: number; readonly explicit: boolean; readonly track_number?: number; readonly disc_number?: number; readonly searched?: readonly ResolvedMatch[] }` |
+| `Album` | `{ readonly id: string; readonly uri: string; readonly name: string; readonly artists: readonly string[]; readonly album_type: string; readonly release_date: string; readonly total_tracks: number; readonly label?: string; readonly searched?: readonly ResolvedMatch[] }` |
+| `AlbumTrack` | `{ readonly id: string; readonly uri: string; readonly name: string; readonly artists: readonly string[]; readonly duration_ms: number; readonly track_number: number; readonly disc_number: number; readonly explicit: boolean }` |
+| `Artist` | `{ readonly id: string; readonly uri: string; readonly name: string; readonly genres: readonly string[]; readonly followers: number; readonly popularity?: number; readonly searched?: readonly ResolvedMatch[] }` |
+| `ArtistAlbum` | `{ readonly id: string; readonly uri: string; readonly name: string; readonly artists: readonly string[]; readonly album_type: string; readonly release_date: string; readonly total_tracks: number }` |
 | `CatalogPage<T>` | `{ readonly items: readonly T[]; readonly total: number; readonly limit: number; readonly offset: number; readonly searched?: readonly ResolvedMatch[] }` |
 | `SearchResults` | `{ readonly query: string; readonly types: readonly SearchType[]; readonly tracks?: CatalogPage<SearchTrack>; readonly albums?: CatalogPage<SearchAlbum>; readonly artists?: CatalogPage<SearchArtist>; readonly playlists?: CatalogPage<SearchPlaylist>; readonly shows?: CatalogPage<SearchShow>; readonly episodes?: CatalogPage<SearchEpisode>; readonly audiobooks?: CatalogPage<SearchAudiobook> }` |
 
@@ -54,11 +55,11 @@ The Terminology this slice uses.
 | `validateTrackFindInput(raw)` | Requires non-empty trimmed `--title` and `--artist`; builds `track:"<escaped>" artist:"<escaped>"` query (D44, I7). | `INVALID_ARGUMENT`: `Usage: spotify track find --title <title> --artist <artist>` |
 | `validateArtistAlbumGroups(raw)` | Optional comma-separated values from `album, single, appears_on, compilation` (trimmed, deduplicated, rejecting empty tokens) (D44, I7). | `INVALID_ARGUMENT`: `Invalid --include-groups value "<raw>". Valid values: album, single, appears_on, compilation` |
 | `parseSearchResults(raw, query, types)` | Validates Spotify `/search` envelope with Zod, removes `null`/`undefined` slots inside each bucket cleanly, and normalizes present buckets into `SearchResults` (D5, D44, D45, I2). | `API_ERROR`: `Invalid search response from Spotify` |
-| `parseTrack(raw, searched?)` | Validates Spotify `GET /tracks/{id}` JSON with Zod into `CatalogTrack`, attaching optional `searched` (D5, D42, I2). | `API_ERROR`: `Invalid track response from Spotify` |
-| `parseAlbum(raw, searched?)` | Validates Spotify `GET /albums/{id}` JSON with Zod into `CatalogAlbum`, attaching optional `searched` (D5, D42, I2). | `API_ERROR`: `Invalid album response from Spotify` |
-| `parseAlbumTracks(raw, searched?)` | Validates Spotify `GET /albums/{id}/tracks` JSON with Zod into `CatalogPage<CatalogAlbumTrack>`, attaching optional `searched` (D5, D42, I2). | `API_ERROR`: `Invalid album tracks response from Spotify` |
-| `parseArtist(raw, searched?)` | Validates Spotify `GET /artists/{id}` JSON with Zod into `CatalogArtist`, attaching optional `searched` (D5, D42, I2). | `API_ERROR`: `Invalid artist response from Spotify` |
-| `parseArtistAlbums(raw, searched?)` | Validates Spotify `GET /artists/{id}/albums` JSON with Zod into `CatalogPage<CatalogArtistAlbum>`, attaching optional `searched` (D5, D42, I2). | `API_ERROR`: `Invalid artist albums response from Spotify` |
+| `parseTrack(raw, searched?)` | Validates Spotify `GET /tracks/{id}` JSON with Zod into `Track`, attaching optional `searched` (D5, D42, I2). | `API_ERROR`: `Invalid track response from Spotify` |
+| `parseAlbum(raw, searched?)` | Validates Spotify `GET /albums/{id}` JSON with Zod into `Album`, attaching optional `searched` (D5, D42, I2). | `API_ERROR`: `Invalid album response from Spotify` |
+| `parseAlbumTracks(raw, searched?)` | Validates Spotify `GET /albums/{id}/tracks` JSON with Zod into `CatalogPage<AlbumTrack>`, dropping `null` slots and attaching optional `searched` (D5, D42, D46, I2). | `API_ERROR`: `Invalid album tracks response from Spotify` |
+| `parseArtist(raw, searched?)` | Validates Spotify `GET /artists/{id}` JSON with Zod into `Artist`, attaching optional `searched` (D5, D42, I2). | `API_ERROR`: `Invalid artist response from Spotify` |
+| `parseArtistAlbums(raw, searched?)` | Validates Spotify `GET /artists/{id}/albums` JSON with Zod into `CatalogPage<ArtistAlbum>`, dropping `null` slots and attaching optional `searched` (D5, D42, D46, I2). | `API_ERROR`: `Invalid artist albums response from Spotify` |
 
 ## Queries (`src/catalog/queries.ts`)
 
@@ -70,7 +71,7 @@ No derived queries in Slice 01 (all inspection/parsing functions validate untrus
 |---|---|---|
 | `search <query> [--type <types>] [--limit <1-50>] [--offset <n>] [--text[=true\|false]]` | domain | Validates search input, calls `GET /search`, removes `null` slots via `parseSearchResults`, and prints JSON or `--text`. |
 | `track <target> [--text[=true\|false]]` | domain | Resolves `<target>` (`track` URI/URL/ID/query), calls `GET /tracks/{id}`, validates via `parseTrack`, and prints JSON or `--text`. |
-| `track-find --title <title> --artist <artist> [--text[=true\|false]]` | domain | Validates title/artist, calls `GET /search` (`type=track`, `limit=10` to skip leading `null` slots), returns normalized `CatalogTrack` or `NOT_FOUND`. |
+| `track-find --title <title> --artist <artist> [--text[=true\|false]]` | domain | Validates title/artist, calls `GET /search` (`type=track`, `limit=10` to skip leading `null` slots), returns normalized `Track` or `NOT_FOUND`. |
 | `album <target> [--text[=true\|false]]` | domain | Resolves `<target>` (`album` URI/URL/ID/query), calls `GET /albums/{id}`, validates via `parseAlbum`, and prints JSON or `--text`. |
 | `album-tracks <target> [--limit <1-50>] [--offset <n>] [--text[=true\|false]]` | domain | Resolves `<target>`, validates pagination, calls `GET /albums/{id}/tracks`, validates via `parseAlbumTracks`, and prints JSON or `--text`. |
 | `artist <target> [--text[=true\|false]]` | domain | Resolves `<target>` (`artist` URI/URL/ID/query), calls `GET /artists/{id}`, validates via `parseArtist`, and prints JSON or `--text`. |
@@ -79,7 +80,7 @@ No derived queries in Slice 01 (all inspection/parsing functions validate untrus
 
 ## Placeholders
 
-None — all Slice 01 rules (`D1`, `D2`, `D5`, `D6`, `D7`, `D10`, `D13`, `D16`, `D40`–`D42`, `D44`, `D45`) are decided.
+None — all Slice 01 rules (`D1`, `D2`, `D5`, `D6`, `D7`, `D10`, `D13`, `D16`, `D40`–`D42`, `D44`–`D46`) are decided.
 
 ## Tests
 

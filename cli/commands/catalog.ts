@@ -1,5 +1,4 @@
 import {
-  type CatalogOutputMode,
   formatAlbumLines,
   formatAlbumTracksLines,
   formatArtistAlbumsLines,
@@ -67,7 +66,7 @@ import {
   validateTrackFindInput,
 } from "../../src/catalog/verbs.ts";
 import type { ItemSummary, ResolvedMatch } from "../../src/shared/entity.ts";
-import { err, ok, type Result } from "../../src/shared/types.ts";
+import { err, type OutputMode, ok, type Result } from "../../src/shared/types.ts";
 import type { Command } from "../command.ts";
 import type { World } from "../world.ts";
 
@@ -75,7 +74,7 @@ function formatCatalogError(error: CatalogError): string {
   return `[${error.exitCode}/${error.code}] ${error.message}`;
 }
 
-function parseTextModeFlag(token: string): Result<CatalogOutputMode, string> | undefined {
+function parseTextModeFlag(token: string): Result<OutputMode, string> | undefined {
   if (token === "--text" || token === "--text=true") return ok("text");
   if (token === "--text=false") return ok("json");
   if (token.startsWith("--text=")) {
@@ -87,7 +86,7 @@ function parseTextModeFlag(token: string): Result<CatalogOutputMode, string> | u
 type ParsedFlagsResult = {
   readonly positionals: readonly string[];
   readonly flags: Readonly<Record<string, string>>;
-  readonly mode: CatalogOutputMode;
+  readonly mode: OutputMode;
 };
 
 function parseCommandArgs(
@@ -96,7 +95,7 @@ function parseCommandArgs(
 ): Result<ParsedFlagsResult, string> {
   const positionals: string[] = [];
   const flags: Record<string, string> = {};
-  let mode: CatalogOutputMode = "json";
+  let mode: OutputMode = "json";
 
   for (let i = 0; i < rawArgs.length; i++) {
     const token = rawArgs[i];
@@ -564,7 +563,7 @@ function makeSavedCommand(
     world: World,
     pagination: { readonly limit?: number; readonly offset?: number },
   ) => Promise<Result<unknown, CatalogError>>,
-  parseAndFormat: (raw: unknown, mode: CatalogOutputMode) => Result<readonly string[], CatalogError>,
+  parseAndFormat: (raw: unknown, mode: OutputMode) => Result<readonly string[], CatalogError>,
 ): Command {
   return {
     kind: "domain",

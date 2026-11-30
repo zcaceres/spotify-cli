@@ -205,7 +205,13 @@ function expandBatchInputs(
     if (token === "-") {
       if (!stdinConsumed) {
         stdinConsumed = true;
-        collected.push(...parseCatalogBatchLines(deps.readStdin()));
+        let stdinText: string;
+        try {
+          stdinText = deps.readStdin();
+        } catch {
+          throw argsError("Cannot read stdin", ErrorCode.INVALID_ARGUMENT);
+        }
+        collected.push(...parseCatalogBatchLines(stdinText));
       }
       continue;
     }

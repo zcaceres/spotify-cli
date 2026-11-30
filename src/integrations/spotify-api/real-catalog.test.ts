@@ -69,6 +69,31 @@ describe("createRealSpotifyCatalog", () => {
     });
   });
 
+  it("returns API_ERROR from searchTopCatalogItem when /search returns malformed payloads instead of collapsing to undefined", async () => {
+    const payloads: unknown[] = [
+      null,
+      "not-an-object",
+      { broken: true },
+      { tracks: { items: "not-an-array" } },
+      { tracks: { items: [null, { id: "t1" }] } },
+    ];
+
+    for (const payload of payloads) {
+      const { fetch } = createFakeFetch(() => payload);
+      const catalog = createRealSpotifyCatalog(fetch);
+      expect(await catalog.searchTopCatalogItem("test", "track")).toEqual({
+        ok: false,
+        error: { exitCode: 3, code: "API_ERROR", message: "Invalid search response from Spotify" },
+      });
+    }
+
+    const { fetch: emptyFetch } = createFakeFetch(() => ({ tracks: { items: [null] } }));
+    expect(await createRealSpotifyCatalog(emptyFetch).searchTopCatalogItem("test", "track")).toEqual({
+      ok: true,
+      value: undefined,
+    });
+  });
+
   it("maps 403/404 on audio-features & recommendations to DEPRECATED, preserves RATE_LIMITED/NOT_FOUND/NETWORK_ERROR, and rethrows auth errors", async () => {
     const { fetch } = createFakeFetch((path) => {
       if (path === "/audio-features/t1") throw apiError("Forbidden", { code: ErrorCode.FORBIDDEN, status: 403 });

@@ -833,9 +833,9 @@ describe("normalized Catalog & Library formatters", () => {
         offset: 0,
       },
     });
-    expect(out).toContain("Tracks (1 of 1):");
+    expect(out).toContain("Tracks (1-1 of 1):");
     expect(out).toContain("1. Thunderstruck - AC/DC (The Razors Edge, 4:52) [id=t1]");
-    expect(out).toContain("Audiobooks (1 of 1):");
+    expect(out).toContain("Audiobooks (1-1 of 1):");
     expect(out).toContain("1. Dune - Frank Herbert (48 chapters) [id=ab1]");
   });
 
@@ -1073,5 +1073,19 @@ describe("normalized Catalog & Library formatters", () => {
         ],
       }),
     ).toContain("Recommendations (1 tracks):");
+  });
+
+  test("handles null slots and non-array items safely in raw fallback formatters (I2)", () => {
+    expect(formatArtistAlbums({ items: [null, { name: "The Razors Edge" }, undefined] })).toBe("1. The Razors Edge");
+    expect(formatArtistAlbums({ items: [null, undefined] })).toBe("No albums for artist");
+    expect(formatArtistAlbums({ items: "not-an-array" })).toBe("No albums for artist");
+
+    expect(formatShowEpisodes({ items: [null, { name: "How Sound Works" }] })).toBe("1. How Sound Works");
+    expect(formatShowEpisodes({ items: [null] })).toBe("No episodes in show");
+    expect(formatShowEpisodes({ items: { broken: true } })).toBe("No episodes in show");
+
+    expect(formatAudiobookChapters({ items: [null, { name: "Chapter 1" }] })).toBe("1. Chapter 1");
+    expect(formatAudiobookChapters({ items: [null] })).toBe("No chapters in audiobook");
+    expect(formatAudiobookChapters({ items: 42 })).toBe("No chapters in audiobook");
   });
 });

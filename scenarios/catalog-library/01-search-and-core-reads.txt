@@ -12,9 +12,9 @@ the world is back to its fixtures
 GET /search?q=rick+astley&type=track,playlist&limit=5
 
 > search "rick astley" --type track,playlist --limit 5 --text
-Tracks (1 of 1):
+Tracks (1-1 of 1):
 1. Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody, 3:34) [id=4cOdK2wGLETKBW3PvgPWqT]
-Playlists (1 of 2):
+Playlists (1-1 of 2):
 1. Today's Top Hits by Spotify (2 items) [id=37i9dQZF1DXcBWIGoYBM5M]
 
 # CL-1 & D44 & I7: Reject empty search query, invalid --type, and out-of-range pagination client-side
@@ -91,8 +91,8 @@ URI: spotify:artist:0gxyHStUsqpMadRV0Di1Qt
 
 > artist-albums "Rick Astley" --include-groups album,single --limit 5 --text
 Artist albums (1-2 of 2):
-1. Whenever You Need Somebody (album, 1987-11-16, 10 tracks) [id=4aawyAB9vmqN3uQ7FjRGTy]
-2. Together Forever (single, 1988-02-01, 2 tracks) [id=2noRn2Aes5aoNVsU6iWThc]
+1. Whenever You Need Somebody - Rick Astley (album, 1987-11-16, 10 tracks) [id=4aawyAB9vmqN3uQ7FjRGTy]
+2. Together Forever - Rick Astley (single, 1988-02-01, 2 tracks) [id=2noRn2Aes5aoNVsU6iWThc]
 Searched: "Rick Astley" -> Rick Astley (0gxyHStUsqpMadRV0Di1Qt)
 
 > spotify last-query
