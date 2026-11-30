@@ -190,6 +190,30 @@ describe("library saved lists, followed artists, and 40-URI /me/library mutation
       ids: ["4cOdK2wGLETKBW3PvgPWqT"],
     });
   });
+
+  it("maps readStdin failure on '-' batch input to INVALID_ARGUMENT (exit 1) (CL-9, D13, D43)", async () => {
+    const mock = createSpotifyApiMock();
+    const cmds = createCatalogCommands({
+      catalog: mock,
+      readStdin: () => {
+        throw new Error("EIO: stdin unreadable");
+      },
+      writeOutput: () => {},
+    });
+
+    let caught: unknown;
+    try {
+      await cmds.saveTracksCommand(args(["-"]));
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(SpotifyCliError);
+    if (caught instanceof SpotifyCliError) {
+      expect(caught.exitCode).toBe(ExitCode.ARGS);
+      expect(caught.details.code).toBe(ErrorCode.INVALID_ARGUMENT);
+      expect(caught.message).toBe("Cannot read stdin");
+    }
+  });
 });
 
 describe("user profile, top items, deprecated endpoints, and error propagation (CL-10..CL-12, D3, D44)", () => {
@@ -248,6 +272,42 @@ describe("user profile, top items, deprecated endpoints, and error propagation (
     expect(rlErr).toBeInstanceOf(SpotifyCliError);
     if (rlErr instanceof SpotifyCliError) {
       expect(rlErr.details.code).toBe(ErrorCode.RATE_LIMITED);
+    }
+  });
+
+  it("propagates API_ERROR instead of NOT_FOUND when /search returns malformed payload during search-then-act (CL-12, D5, I2)", async () => {
+    const malformedFetch: FetchFn = async <T = unknown>(): Promise<T> => ({ broken: true }) as T;
+    const realCmds = createCatalogCommands({
+      catalog: createRealSpotifyCatalog(malformedFetch),
+      writeOutput: () => {},
+    });
+
+    let realErr: unknown;
+    try {
+      await realCmds.trackCommand(args(["Never Gonna Give You Up"]));
+    } catch (error) {
+      realErr = error;
+    }
+    expect(realErr).toBeInstanceOf(SpotifyCliError);
+    if (realErr instanceof SpotifyCliError) {
+      expect(realErr.exitCode).toBe(ExitCode.API);
+      expect(realErr.details.code).toBe(ErrorCode.API_ERROR);
+      expect(realErr.message).toBe("Invalid search response from Spotify");
+    }
+
+    const { mock, cmds } = setup();
+    mock.setCatalogMode("malformed");
+    let mockErr: unknown;
+    try {
+      await cmds.trackCommand(args(["Never Gonna Give You Up"]));
+    } catch (error) {
+      mockErr = error;
+    }
+    expect(mockErr).toBeInstanceOf(SpotifyCliError);
+    if (mockErr instanceof SpotifyCliError) {
+      expect(mockErr.exitCode).toBe(ExitCode.API);
+      expect(mockErr.details.code).toBe(ErrorCode.API_ERROR);
+      expect(mockErr.message).toBe("Invalid search response from Spotify");
     }
   });
 });

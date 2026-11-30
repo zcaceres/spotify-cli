@@ -39,23 +39,23 @@ import {
   formatUserProfileLines,
 } from "./catalog/format.ts";
 import type {
+  Album,
+  AlbumTrack,
+  Artist,
+  ArtistAlbum,
+  Audiobook,
   AudioFeatures,
-  CatalogAlbum,
-  CatalogAlbumTrack,
-  CatalogArtist,
-  CatalogArtistAlbum,
-  CatalogAudiobook,
-  CatalogEpisode,
   CatalogPage,
-  CatalogShow,
-  CatalogTrack,
   Chapter,
+  Episode,
   FollowedArtistsPage,
   LibraryMutationResult,
   Recommendations,
   SavedItem,
   SearchResults,
+  Show,
   TopItemsPage,
+  Track,
   UserProfile,
 } from "./catalog/nouns.ts";
 import { VERSION } from "./config.js";
@@ -673,7 +673,7 @@ const NormalizedRecommendationsSchema = z.object({
   tracks: z.array(NormalizedCatalogTrackSchema),
 });
 
-function toCatalogTrack(raw: z.infer<typeof NormalizedCatalogTrackSchema>): CatalogTrack {
+function toCatalogTrack(raw: z.infer<typeof NormalizedCatalogTrackSchema>): Track {
   const { track_number, disc_number, searched, ...base } = raw;
   return {
     ...base,
@@ -683,7 +683,7 @@ function toCatalogTrack(raw: z.infer<typeof NormalizedCatalogTrackSchema>): Cata
   };
 }
 
-function toCatalogAlbum(raw: z.infer<typeof NormalizedCatalogAlbumSchema>): CatalogAlbum {
+function toCatalogAlbum(raw: z.infer<typeof NormalizedCatalogAlbumSchema>): Album {
   const { label, searched, ...base } = raw;
   return {
     ...base,
@@ -692,7 +692,7 @@ function toCatalogAlbum(raw: z.infer<typeof NormalizedCatalogAlbumSchema>): Cata
   };
 }
 
-function toCatalogArtist(raw: z.infer<typeof NormalizedCatalogArtistSchema>): CatalogArtist {
+function toCatalogArtist(raw: z.infer<typeof NormalizedCatalogArtistSchema>): Artist {
   const { popularity, searched, ...base } = raw;
   return {
     ...base,
@@ -701,12 +701,12 @@ function toCatalogArtist(raw: z.infer<typeof NormalizedCatalogArtistSchema>): Ca
   };
 }
 
-function toCatalogShow(raw: z.infer<typeof NormalizedCatalogShowSchema>): CatalogShow {
+function toCatalogShow(raw: z.infer<typeof NormalizedCatalogShowSchema>): Show {
   const { searched, ...base } = raw;
   return searched !== undefined ? { ...base, searched } : base;
 }
 
-function toCatalogEpisode(raw: z.infer<typeof NormalizedCatalogEpisodeSchema>): CatalogEpisode {
+function toCatalogEpisode(raw: z.infer<typeof NormalizedCatalogEpisodeSchema>): Episode {
   const { show, searched, ...base } = raw;
   return {
     ...base,
@@ -715,7 +715,7 @@ function toCatalogEpisode(raw: z.infer<typeof NormalizedCatalogEpisodeSchema>): 
   };
 }
 
-function toCatalogAudiobook(raw: z.infer<typeof NormalizedCatalogAudiobookSchema>): CatalogAudiobook {
+function toCatalogAudiobook(raw: z.infer<typeof NormalizedCatalogAudiobookSchema>): Audiobook {
   const { searched, ...base } = raw;
   return searched !== undefined ? { ...base, searched } : base;
 }
@@ -833,7 +833,7 @@ export function formatAlbum(data: unknown): string {
 export function formatAlbumTracks(data: unknown): string {
   const parsed = catalogPageSchema(NormalizedCatalogAlbumTrackSchema).safeParse(data);
   if (parsed.success) {
-    const page: CatalogPage<CatalogAlbumTrack> = toCatalogPage(parsed.data, (t) => t);
+    const page: CatalogPage<AlbumTrack> = toCatalogPage(parsed.data, (t) => t);
     return formatAlbumTracksLines(page, "text").join("\n");
   }
   if (typeof data !== "object" || data === null) return "No tracks";
@@ -977,6 +977,17 @@ export function formatRecommendations(data: unknown): string {
 
 // ── Artists, Shows, Episodes & Audiobooks (CL-4..CL-9, D40-D45) ──
 
+function formatRawNamedItems(data: unknown, emptyMessage: string): string {
+  if (typeof data !== "object" || data === null) return emptyMessage;
+  const rawItems = Reflect.get(data, "items");
+  if (!Array.isArray(rawItems)) return emptyMessage;
+  const items = rawItems.filter((item) => item !== null && item !== undefined);
+  if (items.length === 0) return emptyMessage;
+  return numberedList(items, (item) =>
+    typeof item === "object" && item !== null ? str(Reflect.get(item, "name")) : str(item),
+  );
+}
+
 /** Formats `spotify artist <target>` via `src/catalog/format.ts` (CL-4, D1, D41, I1). */
 export function formatArtist(data: unknown): string {
   const parsed = NormalizedCatalogArtistSchema.safeParse(data);
@@ -991,13 +1002,10 @@ export function formatArtist(data: unknown): string {
 export function formatArtistAlbums(data: unknown): string {
   const parsed = catalogPageSchema(NormalizedCatalogArtistAlbumSchema).safeParse(data);
   if (parsed.success) {
-    const page: CatalogPage<CatalogArtistAlbum> = toCatalogPage(parsed.data, (a) => a);
+    const page: CatalogPage<ArtistAlbum> = toCatalogPage(parsed.data, (a) => a);
     return formatArtistAlbumsLines(page, "text").join("\n");
   }
-  if (typeof data !== "object" || data === null) return "No albums for artist";
-  const items = (data as Rec).items as unknown[] | undefined;
-  if (!items || items.length === 0) return "No albums for artist";
-  return numberedList(items, (item) => str((item as Rec).name));
+  return formatRawNamedItems(data, "No albums for artist");
 }
 
 /** Formats `spotify show <target>` via `src/catalog/format.ts` (CL-5, D1, D40, I1). */
@@ -1014,13 +1022,10 @@ export function formatShow(data: unknown): string {
 export function formatShowEpisodes(data: unknown): string {
   const parsed = catalogPageSchema(NormalizedCatalogEpisodeSchema).safeParse(data);
   if (parsed.success) {
-    const page: CatalogPage<CatalogEpisode> = toCatalogPage(parsed.data, toCatalogEpisode);
+    const page: CatalogPage<Episode> = toCatalogPage(parsed.data, toCatalogEpisode);
     return formatShowEpisodesLines(page, "text").join("\n");
   }
-  if (typeof data !== "object" || data === null) return "No episodes in show";
-  const items = (data as Rec).items as unknown[] | undefined;
-  if (!items || items.length === 0) return "No episodes in show";
-  return numberedList(items, (item) => str((item as Rec).name));
+  return formatRawNamedItems(data, "No episodes in show");
 }
 
 /** Formats `spotify show saved` via `src/catalog/format.ts` (CL-8, D1, D40, I1). */
@@ -1070,10 +1075,7 @@ export function formatAudiobookChapters(data: unknown): string {
     const page: CatalogPage<Chapter> = toCatalogPage(parsed.data, (c) => c);
     return formatAudiobookChaptersLines(page, "text").join("\n");
   }
-  if (typeof data !== "object" || data === null) return "No chapters in audiobook";
-  const items = (data as Rec).items as unknown[] | undefined;
-  if (!items || items.length === 0) return "No chapters in audiobook";
-  return numberedList(items, (item) => str((item as Rec).name));
+  return formatRawNamedItems(data, "No chapters in audiobook");
 }
 
 /** Formats `spotify audiobook saved` via `src/catalog/format.ts` (CL-8, D1, D40, I1). */

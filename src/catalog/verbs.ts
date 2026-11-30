@@ -2,23 +2,21 @@ import { z } from "zod";
 import { parseEntityReference, type ResolvedMatch } from "../shared/entity.ts";
 import { err, ok, type Result } from "../shared/types.ts";
 import {
+  type Album,
+  type AlbumTrack,
+  type Artist,
+  type ArtistAlbum,
   type ArtistAlbumGroup,
+  type Audiobook,
   type AudioFeatures,
   CATALOG_MAX_PAGE_LIMIT,
-  type CatalogAlbum,
-  type CatalogAlbumTrack,
-  type CatalogArtist,
-  type CatalogArtistAlbum,
-  type CatalogAudiobook,
   type CatalogEntityType,
-  type CatalogEpisode,
   type CatalogError,
   type CatalogPage,
   type CatalogPagination,
-  type CatalogShow,
   type CatalogTarget,
-  type CatalogTrack,
   type Chapter,
+  type Episode,
   type FollowedArtistsPage,
   type FollowingPagination,
   LIBRARY_MAX_URIS_PER_REQUEST,
@@ -43,10 +41,12 @@ import {
   type SearchShow,
   type SearchTrack,
   type SearchType,
+  type Show,
   type TopInput,
   type TopItemsPage,
   type TopTimeRange,
   type TopType,
+  type Track,
   type TrackFindInput,
   type UserProfile,
   type ValidatedLibraryInput,
@@ -680,13 +680,13 @@ export function parseSearchResults(
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /tracks/{id}` object into {@link CatalogTrack} (CL-2, D5, I2).
+ * Validate and normalize a raw Spotify `GET /tracks/{id}` object into {@link Track} (CL-2, D5, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @param searched - Optional search-then-act trace.
- * @returns Normalized {@link CatalogTrack} or `API_ERROR`.
+ * @returns Normalized {@link Track} or `API_ERROR`.
  */
-export function parseTrack(raw: unknown, searched?: readonly ResolvedMatch[]): Result<CatalogTrack, CatalogError> {
+export function parseTrack(raw: unknown, searched?: readonly ResolvedMatch[]): Result<Track, CatalogError> {
   const parsed = RawTrackSchema.safeParse(raw);
   if (!parsed.success) {
     return err(apiErrorResult("Invalid track response from Spotify"));
@@ -707,13 +707,13 @@ export function parseTrack(raw: unknown, searched?: readonly ResolvedMatch[]): R
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /albums/{id}` object into {@link CatalogAlbum} (CL-3, D5, I2).
+ * Validate and normalize a raw Spotify `GET /albums/{id}` object into {@link Album} (CL-3, D5, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @param searched - Optional search-then-act trace.
- * @returns Normalized {@link CatalogAlbum} or `API_ERROR`.
+ * @returns Normalized {@link Album} or `API_ERROR`.
  */
-export function parseAlbum(raw: unknown, searched?: readonly ResolvedMatch[]): Result<CatalogAlbum, CatalogError> {
+export function parseAlbum(raw: unknown, searched?: readonly ResolvedMatch[]): Result<Album, CatalogError> {
   const parsed = RawAlbumSchema.safeParse(raw);
   if (!parsed.success) {
     return err(apiErrorResult("Invalid album response from Spotify"));
@@ -737,17 +737,17 @@ export function parseAlbum(raw: unknown, searched?: readonly ResolvedMatch[]): R
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @param searched - Optional search-then-act trace.
- * @returns Normalized {@link CatalogPage} of {@link CatalogAlbumTrack} or `API_ERROR`.
+ * @returns Normalized {@link CatalogPage} of {@link AlbumTrack} or `API_ERROR`.
  */
 export function parseAlbumTracks(
   raw: unknown,
   searched?: readonly ResolvedMatch[],
-): Result<CatalogPage<CatalogAlbumTrack>, CatalogError> {
+): Result<CatalogPage<AlbumTrack>, CatalogError> {
   const envelope = RawPageEnvelopeSchema.safeParse(raw);
   if (!envelope.success) {
     return err(apiErrorResult("Invalid album tracks response from Spotify"));
   }
-  const items: CatalogAlbumTrack[] = [];
+  const items: AlbumTrack[] = [];
   for (const rawItem of envelope.data.items) {
     if (rawItem === null || rawItem === undefined) continue;
     const parsed = RawAlbumTrackSchema.safeParse(rawItem);
@@ -775,13 +775,13 @@ export function parseAlbumTracks(
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /artists/{id}` object into {@link CatalogArtist} (CL-4, D5, I2).
+ * Validate and normalize a raw Spotify `GET /artists/{id}` object into {@link Artist} (CL-4, D5, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @param searched - Optional search-then-act trace.
- * @returns Normalized {@link CatalogArtist} or `API_ERROR`.
+ * @returns Normalized {@link Artist} or `API_ERROR`.
  */
-export function parseArtist(raw: unknown, searched?: readonly ResolvedMatch[]): Result<CatalogArtist, CatalogError> {
+export function parseArtist(raw: unknown, searched?: readonly ResolvedMatch[]): Result<Artist, CatalogError> {
   const parsed = RawArtistSchema.safeParse(raw);
   if (!parsed.success) {
     return err(apiErrorResult("Invalid artist response from Spotify"));
@@ -803,17 +803,17 @@ export function parseArtist(raw: unknown, searched?: readonly ResolvedMatch[]): 
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @param searched - Optional search-then-act trace.
- * @returns Normalized {@link CatalogPage} of {@link CatalogArtistAlbum} or `API_ERROR`.
+ * @returns Normalized {@link CatalogPage} of {@link ArtistAlbum} or `API_ERROR`.
  */
 export function parseArtistAlbums(
   raw: unknown,
   searched?: readonly ResolvedMatch[],
-): Result<CatalogPage<CatalogArtistAlbum>, CatalogError> {
+): Result<CatalogPage<ArtistAlbum>, CatalogError> {
   const envelope = RawPageEnvelopeSchema.safeParse(raw);
   if (!envelope.success) {
     return err(apiErrorResult("Invalid artist albums response from Spotify"));
   }
-  const items: CatalogArtistAlbum[] = [];
+  const items: ArtistAlbum[] = [];
   for (const rawItem of envelope.data.items) {
     if (rawItem === null || rawItem === undefined) continue;
     const parsed = RawAlbumSchema.safeParse(rawItem);
@@ -840,13 +840,13 @@ export function parseArtistAlbums(
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /shows/{id}` object into {@link CatalogShow} (CL-5, D5, D40, I2).
+ * Validate and normalize a raw Spotify `GET /shows/{id}` object into {@link Show} (CL-5, D5, D40, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @param searched - Optional search-then-act trace.
- * @returns Normalized {@link CatalogShow} or `API_ERROR`.
+ * @returns Normalized {@link Show} or `API_ERROR`.
  */
-export function parseShow(raw: unknown, searched?: readonly ResolvedMatch[]): Result<CatalogShow, CatalogError> {
+export function parseShow(raw: unknown, searched?: readonly ResolvedMatch[]): Result<Show, CatalogError> {
   const parsed = RawShowSchema.safeParse(raw);
   if (!parsed.success) {
     return err(apiErrorResult("Invalid show response from Spotify"));
@@ -869,17 +869,17 @@ export function parseShow(raw: unknown, searched?: readonly ResolvedMatch[]): Re
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @param searched - Optional search-then-act trace.
- * @returns Normalized {@link CatalogPage} of {@link CatalogEpisode} or `API_ERROR`.
+ * @returns Normalized {@link CatalogPage} of {@link Episode} or `API_ERROR`.
  */
 export function parseShowEpisodes(
   raw: unknown,
   searched?: readonly ResolvedMatch[],
-): Result<CatalogPage<CatalogEpisode>, CatalogError> {
+): Result<CatalogPage<Episode>, CatalogError> {
   const envelope = RawPageEnvelopeSchema.safeParse(raw);
   if (!envelope.success) {
     return err(apiErrorResult("Invalid show episodes response from Spotify"));
   }
-  const items: CatalogEpisode[] = [];
+  const items: Episode[] = [];
   for (const rawItem of envelope.data.items) {
     if (rawItem === null || rawItem === undefined) continue;
     const parsed = RawEpisodeSchema.safeParse(rawItem);
@@ -908,13 +908,13 @@ export function parseShowEpisodes(
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /episodes/{id}` object into {@link CatalogEpisode} (CL-6, D5, D40, I2).
+ * Validate and normalize a raw Spotify `GET /episodes/{id}` object into {@link Episode} (CL-6, D5, D40, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @param searched - Optional search-then-act trace.
- * @returns Normalized {@link CatalogEpisode} or `API_ERROR`.
+ * @returns Normalized {@link Episode} or `API_ERROR`.
  */
-export function parseEpisode(raw: unknown, searched?: readonly ResolvedMatch[]): Result<CatalogEpisode, CatalogError> {
+export function parseEpisode(raw: unknown, searched?: readonly ResolvedMatch[]): Result<Episode, CatalogError> {
   const parsed = RawEpisodeSchema.safeParse(raw);
   if (!parsed.success) {
     return err(apiErrorResult("Invalid episode response from Spotify"));
@@ -934,16 +934,13 @@ export function parseEpisode(raw: unknown, searched?: readonly ResolvedMatch[]):
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /audiobooks/{id}` object into {@link CatalogAudiobook} (CL-7, D5, D40, I2).
+ * Validate and normalize a raw Spotify `GET /audiobooks/{id}` object into {@link Audiobook} (CL-7, D5, D40, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @param searched - Optional search-then-act trace.
- * @returns Normalized {@link CatalogAudiobook} or `API_ERROR`.
+ * @returns Normalized {@link Audiobook} or `API_ERROR`.
  */
-export function parseAudiobook(
-  raw: unknown,
-  searched?: readonly ResolvedMatch[],
-): Result<CatalogAudiobook, CatalogError> {
+export function parseAudiobook(raw: unknown, searched?: readonly ResolvedMatch[]): Result<Audiobook, CatalogError> {
   const parsed = RawAudiobookSchema.safeParse(raw);
   if (!parsed.success) {
     return err(apiErrorResult("Invalid audiobook response from Spotify"));
@@ -1157,7 +1154,10 @@ function parseSavedWrappedPage<T>(
       return err(apiErrorResult(errorMessage));
     }
     const entityRaw = wrapper.data[field];
-    if (entityRaw === null || entityRaw === undefined) continue;
+    if (entityRaw === undefined) {
+      return err(apiErrorResult(errorMessage));
+    }
+    if (entityRaw === null) continue;
     const parsedEntity = parseEntity(entityRaw);
     if (!parsedEntity.ok) {
       return err(apiErrorResult(errorMessage));
@@ -1181,7 +1181,7 @@ function parseSavedWrappedPage<T>(
  * @param raw - Untrusted JSON body from Spotify.
  * @returns Normalized {@link CatalogPage} of saved tracks or `API_ERROR`.
  */
-export function parseSavedTracks(raw: unknown): Result<CatalogPage<SavedItem<CatalogTrack>>, CatalogError> {
+export function parseSavedTracks(raw: unknown): Result<CatalogPage<SavedItem<Track>>, CatalogError> {
   return parseSavedWrappedPage(raw, "track", "Invalid saved tracks response from Spotify", (entity) =>
     parseTrack(entity),
   );
@@ -1193,7 +1193,7 @@ export function parseSavedTracks(raw: unknown): Result<CatalogPage<SavedItem<Cat
  * @param raw - Untrusted JSON body from Spotify.
  * @returns Normalized {@link CatalogPage} of saved albums or `API_ERROR`.
  */
-export function parseSavedAlbums(raw: unknown): Result<CatalogPage<SavedItem<CatalogAlbum>>, CatalogError> {
+export function parseSavedAlbums(raw: unknown): Result<CatalogPage<SavedItem<Album>>, CatalogError> {
   return parseSavedWrappedPage(raw, "album", "Invalid saved albums response from Spotify", (entity) =>
     parseAlbum(entity),
   );
@@ -1205,7 +1205,7 @@ export function parseSavedAlbums(raw: unknown): Result<CatalogPage<SavedItem<Cat
  * @param raw - Untrusted JSON body from Spotify.
  * @returns Normalized {@link CatalogPage} of saved shows or `API_ERROR`.
  */
-export function parseSavedShows(raw: unknown): Result<CatalogPage<SavedItem<CatalogShow>>, CatalogError> {
+export function parseSavedShows(raw: unknown): Result<CatalogPage<SavedItem<Show>>, CatalogError> {
   return parseSavedWrappedPage(raw, "show", "Invalid saved shows response from Spotify", (entity) => parseShow(entity));
 }
 
@@ -1215,7 +1215,7 @@ export function parseSavedShows(raw: unknown): Result<CatalogPage<SavedItem<Cata
  * @param raw - Untrusted JSON body from Spotify.
  * @returns Normalized {@link CatalogPage} of saved episodes or `API_ERROR`.
  */
-export function parseSavedEpisodes(raw: unknown): Result<CatalogPage<SavedItem<CatalogEpisode>>, CatalogError> {
+export function parseSavedEpisodes(raw: unknown): Result<CatalogPage<SavedItem<Episode>>, CatalogError> {
   return parseSavedWrappedPage(raw, "episode", "Invalid saved episodes response from Spotify", (entity) =>
     parseEpisode(entity),
   );
@@ -1227,12 +1227,12 @@ export function parseSavedEpisodes(raw: unknown): Result<CatalogPage<SavedItem<C
  * @param raw - Untrusted JSON body from Spotify.
  * @returns Normalized {@link CatalogPage} of saved audiobooks or `API_ERROR`.
  */
-export function parseSavedAudiobooks(raw: unknown): Result<CatalogPage<SavedItem<CatalogAudiobook>>, CatalogError> {
+export function parseSavedAudiobooks(raw: unknown): Result<CatalogPage<SavedItem<Audiobook>>, CatalogError> {
   const envelope = RawPageEnvelopeSchema.safeParse(raw);
   if (!envelope.success) {
     return err(apiErrorResult("Invalid saved audiobooks response from Spotify"));
   }
-  const items: SavedItem<CatalogAudiobook>[] = [];
+  const items: SavedItem<Audiobook>[] = [];
   for (const rawEntry of envelope.data.items) {
     if (rawEntry === null || rawEntry === undefined) continue;
     const parsed = parseAudiobook(rawEntry);
@@ -1261,7 +1261,7 @@ export function parseFollowedArtists(raw: unknown): Result<FollowedArtistsPage, 
     return err(apiErrorResult("Invalid followed artists response from Spotify"));
   }
   const artistsBucket = envelope.data.artists;
-  const items: CatalogArtist[] = [];
+  const items: Artist[] = [];
   for (const rawArtist of artistsBucket.items) {
     if (rawArtist === null || rawArtist === undefined) continue;
     const parsed = parseArtist(rawArtist);
@@ -1407,7 +1407,7 @@ export function parseTopItems(raw: unknown, type: TopType): Result<TopItemsPage,
 
   switch (type) {
     case "tracks": {
-      const items: CatalogTrack[] = [];
+      const items: Track[] = [];
       for (const rawItem of envelope.data.items) {
         if (rawItem === null || rawItem === undefined) continue;
         const parsed = parseTrack(rawItem);
@@ -1425,7 +1425,7 @@ export function parseTopItems(raw: unknown, type: TopType): Result<TopItemsPage,
       });
     }
     case "artists": {
-      const items: CatalogArtist[] = [];
+      const items: Artist[] = [];
       for (const rawItem of envelope.data.items) {
         if (rawItem === null || rawItem === undefined) continue;
         const parsed = parseArtist(rawItem);
@@ -1494,7 +1494,7 @@ export function parseRecommendations(raw: unknown): Result<Recommendations, Cata
   if (!envelope.success) {
     return err(apiErrorResult("Invalid recommendations response from Spotify"));
   }
-  const tracks: CatalogTrack[] = [];
+  const tracks: Track[] = [];
   for (const rawTrack of envelope.data.tracks) {
     if (rawTrack === null || rawTrack === undefined) continue;
     const parsed = parseTrack(rawTrack);

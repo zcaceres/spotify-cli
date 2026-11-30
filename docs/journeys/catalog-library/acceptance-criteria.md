@@ -57,7 +57,7 @@ Scenario: Track lookup and track find reject invalid inputs and surface 0-match 
 ```
 
 ```gherkin
-@CL-3 @D1 @D2 @D5 @D6 @D7 @D10 @D13 @D42 @D44 @I1 @I3 @I7 @I8
+@CL-3 @D1 @D2 @D5 @D6 @D7 @D10 @D13 @D42 @D44 @D46 @I1 @I3 @I7 @I8
 Scenario: Get album details and list album tracks with pagination and search-then-act
   Given an album and its tracks exist in Spotify
   When the actor runs album <target> or album tracks <target> [--limit 1..50] [--offset >= 0] in JSON or --text mode
@@ -72,7 +72,7 @@ Scenario: Album commands reject wrong URI types, invalid pagination, and 0-match
 ```
 
 ```gherkin
-@CL-4 @D1 @D2 @D5 @D6 @D7 @D10 @D13 @D41 @D42 @D44 @I1 @I3 @I7 @I8
+@CL-4 @D1 @D2 @D5 @D6 @D7 @D10 @D13 @D41 @D42 @D44 @D46 @I1 @I3 @I7 @I8
 Scenario: Get artist details and list artist albums with optional --include-groups
   Given an artist and their albums exist in Spotify
   When the actor runs artist <target> or artist albums <target> [--include-groups album,single,appears_on,compilation] [--limit 1..50] [--offset >= 0] in JSON or --text mode
@@ -88,7 +88,7 @@ Scenario: Artist commands reject wrong URI types, invalid --include-groups, and 
 ## 3. Look Up Shows, Episodes & Audiobooks (`show`, `show episodes`, `episode`, `audiobook`, `audiobook chapters`)
 
 ```gherkin
-@CL-5 @D1 @D2 @D5 @D6 @D7 @D10 @D13 @D40 @D42 @D44 @I1 @I3 @I7 @I8
+@CL-5 @D1 @D2 @D5 @D6 @D7 @D10 @D13 @D40 @D42 @D44 @D46 @I1 @I3 @I7 @I8
 Scenario: Get show details and list show episodes with pagination and search-then-act
   Given a podcast show and its episodes exist in Spotify
   When the actor runs show <target> or show episodes <target> [--limit 1..50] [--offset >= 0] in JSON or --text mode
@@ -106,7 +106,7 @@ Scenario: Get episode details by URI, share URL, bare ID, or search query
 ```
 
 ```gherkin
-@CL-7 @D1 @D2 @D5 @D6 @D7 @D10 @D13 @D40 @D42 @D44 @D45 @I1 @I3 @I7 @I8
+@CL-7 @D1 @D2 @D5 @D6 @D7 @D10 @D13 @D40 @D42 @D44 @D45 @D46 @I1 @I3 @I7 @I8
 Scenario: Get audiobook details and list audiobook chapters with pagination and search-then-act
   Given an audiobook and its chapters exist in Spotify
   When the actor runs audiobook <target> or audiobook chapters <target> [--limit 1..50] [--offset >= 0] in JSON or --text mode
@@ -117,7 +117,7 @@ Scenario: Get audiobook details and list audiobook chapters with pagination and 
 ## 4. List & Mutate Saved Library and Followed Artists (`saved`, `save`, `remove`, `following`, `follow`, `unfollow`)
 
 ```gherkin
-@CL-8 @D1 @D2 @D5 @D6 @D13 @D40 @D41 @D44 @I1 @I2 @I7
+@CL-8 @D1 @D2 @D5 @D6 @D13 @D40 @D41 @D44 @D46 @I1 @I2 @I7
 Scenario: List saved tracks, albums, shows, episodes, audiobooks, and followed artists
   Given the user has saved library items and followed artists (or empty lists)
   When the actor runs track|album|show|episode|audiobook saved [--limit 1..50] [--offset >= 0] or artist following / following [--limit 1..50] [--after <artist_id>] in JSON or --text mode
@@ -145,7 +145,7 @@ Scenario: Library and follow mutations reject invalid inputs, unreadable files, 
 ## 5. Inspect User Profile, Top Items & Deprecated Track Endpoints (`user me`/`me`, `user top`/`top`, `track features`, `track recommendations`)
 
 ```gherkin
-@CL-10 @D1 @D5 @D6 @D13 @D41 @D44 @I1 @I7
+@CL-10 @D1 @D5 @D6 @D13 @D41 @D44 @D46 @I1 @I7
 Scenario: Get current user profile and list top artists or tracks with normalized --time-range
   Given an authenticated user profile and top artists/tracks exist in Spotify
   When the actor runs user me / me or user top / top <artists|tracks> [--time-range short|medium|long|short_term|medium_term|long_term] [--limit 1..50] [--offset >= 0] in JSON or --text mode
@@ -155,7 +155,7 @@ Scenario: Get current user profile and list top artists or tracks with normalize
 ```
 
 ```gherkin
-@CL-11 @D1 @D3 @D5 @D7 @D13 @D44 @D45 @I1 @I3 @I7
+@CL-11 @D1 @D3 @D5 @D7 @D13 @D44 @D45 @D46 @I1 @I3 @I7
 Scenario: Get track audio features and recommendations, translating 403/404 restrictions into DEPRECATED
   Given the actor runs track features <target> or track recommendations with at least one seed (--seed-tracks, --seed-artists, or --seed-genres) and optional --limit (1..100)
   When Spotify returns Audio Features or Recommendations

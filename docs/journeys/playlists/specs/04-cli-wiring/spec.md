@@ -41,7 +41,7 @@ handlers.
 
 **Out:**
 - Persistent disk Metadata Cache (`cache` journey, D8, I4).
-- Catalog & Library journey (`show`/`episode`/`audiobook` lookups, `album`/`track`/`artist` library mutations, U6).
+- Catalog & Library journey (`show`/`episode`/`audiobook` lookups, `album`/`track`/`artist` library mutations; shipped in `catalog-library`, D40).
 
 ## Vocabulary
 

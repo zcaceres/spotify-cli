@@ -260,11 +260,79 @@ describe("parseSearchResults, parseTrack, parseAlbum, parseAlbumTracks, parseArt
     expect(parsed.value.tracks?.items).toHaveLength(1);
     expect(parsed.value.playlists?.items).toHaveLength(1);
     expect(formatSearchResultsLines(parsed.value, "text")).toEqual([
-      "Tracks (1 of 1):",
+      "Tracks (1-1 of 1):",
       "1. Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody, 3:34) [id=4cOdK2wGLETKBW3PvgPWqT]",
-      "Playlists (1 of 2):",
+      "Playlists (1-1 of 2):",
       "1. Today's Top Hits by Spotify (2 items) [id=37i9dQZF1DXcBWIGoYBM5M]",
     ]);
+  });
+
+  it("formats episode release_date, non-zero offsets, and past-the-end search pages in --text mode (CL-1, D1, I1)", () => {
+    expect(
+      formatSearchResultsLines(
+        {
+          query: "systems",
+          types: ["episode", "track"],
+          episodes: {
+            items: [
+              {
+                id: "512ojhOuo1ktJprKbVcKyQ",
+                uri: "spotify:episode:512ojhOuo1ktJprKbVcKyQ",
+                name: "Episode 1: Distributed Systems",
+                show: "Systems Podcast",
+                duration_ms: 1800000,
+                release_date: "2026-01-10",
+              },
+              {
+                id: "6b7c8d9e0f1a2b3c4d5e6f",
+                uri: "spotify:episode:6b7c8d9e0f1a2b3c4d5e6f",
+                name: "Bonus Q&A",
+                show: "Systems Podcast",
+                duration_ms: 600000,
+                release_date: "",
+              },
+            ],
+            total: 25,
+            limit: 2,
+            offset: 10,
+          },
+          tracks: {
+            items: [],
+            total: 4,
+            limit: 2,
+            offset: 10,
+          },
+        },
+        "text",
+      ),
+    ).toEqual([
+      "No tracks on this page (total=4, offset=10, limit=2)",
+      "Episodes (11-12 of 25):",
+      "11. Episode 1: Distributed Systems - Systems Podcast (2026-01-10, 30:00) [id=512ojhOuo1ktJprKbVcKyQ]",
+      "12. Bonus Q&A - Systems Podcast (10:00) [id=6b7c8d9e0f1a2b3c4d5e6f]",
+    ]);
+
+    expect(
+      formatSearchResultsLines(
+        {
+          query: "systems",
+          types: ["track"],
+          tracks: { items: [], total: 5, limit: 10, offset: 20 },
+        },
+        "text",
+      ),
+    ).toEqual(["No tracks on this page (total=5, offset=20, limit=10)"]);
+
+    expect(
+      formatSearchResultsLines(
+        {
+          query: "nothing",
+          types: ["track"],
+          tracks: { items: [], total: 0, limit: 10, offset: 0 },
+        },
+        "text",
+      ),
+    ).toEqual(["No results found"]);
   });
 
   it("normalizes and formats track, album, album tracks, artist, and artist albums with full parity", () => {
@@ -386,9 +454,46 @@ describe("parseSearchResults, parseTrack, parseAlbum, parseAlbumTracks, parseArt
     if (artistAlbums.ok) {
       expect(formatArtistAlbumsLines(artistAlbums.value, "text")).toEqual([
         "Artist albums (1-1 of 1):",
-        "1. Whenever You Need Somebody (album, 1987-11-16, 10 tracks) [id=4aawyAB9vmqN3uQ7FjRGTy]",
+        "1. Whenever You Need Somebody - Rick Astley (album, 1987-11-16, 10 tracks) [id=4aawyAB9vmqN3uQ7FjRGTy]",
       ]);
     }
+  });
+
+  it("includes album artists on compilation and multi-artist artist albums in --text mode (CL-4, D1, I1)", () => {
+    expect(
+      formatArtistAlbumsLines(
+        {
+          items: [
+            {
+              id: "1compAlbumId0000000001",
+              uri: "spotify:album:1compAlbumId0000000001",
+              name: "80s Synth Hits",
+              artists: ["Various Artists"],
+              album_type: "compilation",
+              release_date: "1995-05-01",
+              total_tracks: 20,
+            },
+            {
+              id: "2emptyArtistId00000002",
+              uri: "spotify:album:2emptyArtistId00000002",
+              name: "Untitled Archive",
+              artists: [],
+              album_type: "compilation",
+              release_date: "1996-01-01",
+              total_tracks: 5,
+            },
+          ],
+          total: 2,
+          limit: 20,
+          offset: 0,
+        },
+        "text",
+      ),
+    ).toEqual([
+      "Artist albums (1-2 of 2):",
+      "1. 80s Synth Hits - Various Artists (compilation, 1995-05-01, 20 tracks) [id=1compAlbumId0000000001]",
+      "2. Untitled Archive (compilation, 1996-01-01, 5 tracks) [id=2emptyArtistId00000002]",
+    ]);
   });
 
   it("rejects malformed Spotify payloads and search envelopes missing requested buckets with API_ERROR", () => {
@@ -760,6 +865,16 @@ describe("Slice 03: library saved lists, followed artists, and 40-URI mutations 
     ).toEqual(["Followed (1 artists):", "1. Rick Astley"]);
   });
 
+  it("preserves total, limit, and cursor metadata for empty followed artists cursor pages when total > 0 (CL-8, D1, I1)", () => {
+    expect(formatFollowedArtistsLines({ items: [], total: 0, limit: 20 }, "text")).toEqual(["No followed artists"]);
+    expect(formatFollowedArtistsLines({ items: [], total: 2, limit: 20 }, "text")).toEqual([
+      "No followed artists on this page (total=2, limit=20)",
+    ]);
+    expect(
+      formatFollowedArtistsLines({ items: [], total: 2, limit: 1, after: "0gxyHStUsqpMadRV0Di1Qt" }, "text"),
+    ).toEqual(["No followed artists on this page (total=2, limit=1, next_after=0gxyHStUsqpMadRV0Di1Qt)"]);
+  });
+
   it("rejects malformed saved and following payloads with API_ERROR", () => {
     expect(parseSavedTracks({ broken: true }).ok).toBe(false);
     expect(parseSavedAlbums({ broken: true }).ok).toBe(false);
@@ -767,6 +882,37 @@ describe("Slice 03: library saved lists, followed artists, and 40-URI mutations 
     expect(parseSavedEpisodes({ broken: true }).ok).toBe(false);
     expect(parseSavedAudiobooks({ broken: true }).ok).toBe(false);
     expect(parseFollowedArtists({ broken: true }).ok).toBe(false);
+  });
+
+  it("rejects saved wrapper entries missing the expected entity key with API_ERROR while dropping explicit null slots (CL-12, D5, I2)", () => {
+    const missingKey = { items: [{ added_at: "2026-01-05T08:45:00Z" }], total: 1, limit: 20, offset: 0 };
+    expect(parseSavedTracks(missingKey)).toEqual({
+      ok: false,
+      error: { exitCode: 3, code: "API_ERROR", message: "Invalid saved tracks response from Spotify" },
+    });
+    expect(parseSavedAlbums(missingKey)).toEqual({
+      ok: false,
+      error: { exitCode: 3, code: "API_ERROR", message: "Invalid saved albums response from Spotify" },
+    });
+    expect(parseSavedShows(missingKey)).toEqual({
+      ok: false,
+      error: { exitCode: 3, code: "API_ERROR", message: "Invalid saved shows response from Spotify" },
+    });
+    expect(parseSavedEpisodes(missingKey)).toEqual({
+      ok: false,
+      error: { exitCode: 3, code: "API_ERROR", message: "Invalid saved episodes response from Spotify" },
+    });
+
+    const explicitNull = {
+      items: [{ added_at: "2026-01-05T08:45:00Z", track: null }],
+      total: 1,
+      limit: 20,
+      offset: 0,
+    };
+    expect(parseSavedTracks(explicitNull)).toEqual({
+      ok: true,
+      value: { items: [], total: 1, limit: 20, offset: 0 },
+    });
   });
 });
 
