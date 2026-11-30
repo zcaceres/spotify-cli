@@ -9,6 +9,11 @@
 
 import { readFileSync } from "node:fs";
 import { apiError, argsError, ErrorCode, networkError, type SpotifyCliError } from "../errors.js";
+import {
+  type CreateCacheSession,
+  createRealCacheSessionFactory,
+  rememberCacheSummaries,
+} from "../integrations/local-store/real-cache.ts";
 import { createRealSpotifyPlaylists, type RealSpotifyPlaylists } from "../integrations/spotify-api/real-playlists.ts";
 import { output as defaultOutput } from "../output.js";
 import type {
@@ -47,6 +52,8 @@ export interface PlaylistCommandDeps {
   readonly readStdin: () => string;
   /** Structured CLI output sink (defaults to {@link defaultOutput}). */
   readonly writeOutput: (data: unknown) => void;
+  /** Per-command Metadata Cache session factory (defaults to real `~/.spotify-cli/cache.json`). */
+  readonly createCacheSession: CreateCacheSession;
 }
 
 /** Set of playlist CLI command handlers produced by {@link createPlaylistCommands}. */
@@ -113,6 +120,7 @@ function defaultDeps(): PlaylistCommandDeps {
     readFile: (path) => readFileSync(path, "utf8"),
     readStdin: () => readFileSync(0, "utf8"),
     writeOutput: defaultOutput,
+    createCacheSession: createRealCacheSessionFactory(),
   };
 }
 
@@ -214,24 +222,36 @@ async function resolveValidatedItems(
 async function enrichResolvedItems(
   items: readonly ResolvedPlaylistItem[],
   deps: PlaylistCommandDeps,
+  noCache: boolean,
 ): Promise<readonly ItemSummary[] | undefined> {
   if (items.length === 0) return undefined;
+  const cache = deps.createCacheSession(noCache);
   const summaries: ItemSummary[] = [];
   for (const item of items) {
     if (item.summary !== undefined) {
+      await cache.put(item.summary);
       summaries.push(item.summary);
+      continue;
+    }
+    const cached = await cache.get(item.type, item.id);
+    if (cached !== undefined) {
+      summaries.push(cached);
       continue;
     }
     try {
       const looked = await deps.playlists.lookupPlaylistItemSummary(item.type, item.id);
       if (!looked.ok || looked.value === undefined) {
+        await cache.flush();
         return undefined;
       }
+      await cache.put(looked.value);
       summaries.push(looked.value);
     } catch {
+      await cache.flush();
       return undefined;
     }
   }
+  await cache.flush();
   return summaries;
 }
 
@@ -284,6 +304,9 @@ export function createPlaylistCommands(overrides?: Partial<PlaylistCommandDeps>)
     if (!fetched.ok) throw playlistErrorToCli(fetched.error);
     const parsed = parsePlaylist(fetched.value, resolved.searched);
     if (!parsed.ok) throw playlistErrorToCli(parsed.error);
+    await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [
+      { type: "playlist", id: parsed.value.id, name: parsed.value.name, owner: parsed.value.owner },
+    ]);
     deps.writeOutput(parsed.value);
   };
 
@@ -327,6 +350,13 @@ export function createPlaylistCommands(overrides?: Partial<PlaylistCommandDeps>)
     if (!fetched.ok) throw playlistErrorToCli(fetched.error);
     const parsed = parsePlaylistItems(fetched.value, resolved.searched);
     if (!parsed.ok) throw playlistErrorToCli(parsed.error);
+    if (resolved.searched !== undefined) {
+      await rememberCacheSummaries(
+        deps.createCacheSession,
+        args.noCache === true,
+        resolved.searched.map((entry) => entry.match),
+      );
+    }
     deps.writeOutput(parsed.value);
   };
 
@@ -361,7 +391,7 @@ export function createPlaylistCommands(overrides?: Partial<PlaylistCommandDeps>)
       if (nextPos !== undefined) nextPos += chunk.length;
     }
 
-    const enriched = await enrichResolvedItems(resolved.items, deps);
+    const enriched = await enrichResolvedItems(resolved.items, deps, args.noCache === true);
     deps.writeOutput({
       status: "added",
       snapshot_id: snapshotId,
@@ -415,7 +445,7 @@ export function createPlaylistCommands(overrides?: Partial<PlaylistCommandDeps>)
       snapshotId = step.value.snapshot_id;
     }
 
-    const enriched = await enrichResolvedItems(resolved.items, deps);
+    const enriched = await enrichResolvedItems(resolved.items, deps, args.noCache === true);
     deps.writeOutput({
       status: "replaced",
       snapshot_id: snapshotId,
@@ -479,7 +509,7 @@ export function createPlaylistCommands(overrides?: Partial<PlaylistCommandDeps>)
       snapshotId = removed.value.snapshot_id;
     }
 
-    const enriched = await enrichResolvedItems(deduped, deps);
+    const enriched = await enrichResolvedItems(deduped, deps, args.noCache === true);
     deps.writeOutput({
       status: "removed",
       snapshot_id: snapshotId,
@@ -506,6 +536,9 @@ export function createPlaylistCommands(overrides?: Partial<PlaylistCommandDeps>)
     if (!created.ok) throw playlistErrorToCli(created.error);
     const parsed = parsePlaylist(created.value);
     if (!parsed.ok) throw playlistErrorToCli(parsed.error);
+    await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [
+      { type: "playlist", id: parsed.value.id, name: parsed.value.name, owner: parsed.value.owner },
+    ]);
     deps.writeOutput(parsed.value);
   };
 
@@ -529,6 +562,11 @@ export function createPlaylistCommands(overrides?: Partial<PlaylistCommandDeps>)
 
     const updated = await deps.playlists.updatePlaylist(validated.value);
     if (!updated.ok) throw playlistErrorToCli(updated.error);
+    if (validated.value.name !== undefined) {
+      const cache = deps.createCacheSession(args.noCache === true);
+      await cache.updatePlaylistNameIfCached(validated.value.id, validated.value.name);
+      await cache.flush();
+    }
     deps.writeOutput(validated.value);
   };
 

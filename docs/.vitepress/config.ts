@@ -2,6 +2,7 @@ import { defineConfig } from 'vitepress'
 
 export default defineConfig({
   base: '/',
+  srcExclude: ['journeys/**'],
   title: 'Spotify CLI',
   description: 'A command-line interface for the Spotify API',
   head: [
@@ -48,6 +49,7 @@ export default defineConfig({
             { text: 'Albums', link: '/commands#albums' },
             { text: 'Playlists', link: '/commands#playlists' },
             { text: 'User', link: '/commands#user' },
+            { text: 'Metadata Cache', link: '/commands#metadata-cache' },
             { text: 'Exit Codes', link: '/commands#exit-codes' },
           ],
         },

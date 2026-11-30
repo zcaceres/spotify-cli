@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 
+import { extractNoCacheFlag } from "./cache/verbs.ts";
 import { commands, type ParsedArgs } from "./commands/index.js";
 import { VERSION } from "./config.js";
 import { argsError, ErrorCode } from "./errors.js";
@@ -31,20 +32,30 @@ function getSubcommands(parent: string): Record<string, string> {
 }
 
 /**
- * Strip global `--text[=true|false]` flags before `--` and return the cleaned argv plus output mode (D13, I7).
+ * Strip global `--text[=true|false]` and `--no-cache[=true|false]` flags before `--` and return the cleaned argv
+ * plus resolved flags (CA-6, D13, D47, I7).
  *
  * @param rawArgv - Full `process.argv` array.
- * @returns Cleaned argv and resolved `isTextMode`.
- * @throws `SpotifyCliError` with `INVALID_ARGUMENT` on invalid `--text=<value>`.
+ * @returns Cleaned argv, resolved `isTextMode`, and resolved `noCache`.
+ * @throws `SpotifyCliError` with `INVALID_ARGUMENT` on invalid `--text=<value>` or `--no-cache=<value>`.
  */
-export function extractGlobalFlags(rawArgv: readonly string[]): { argv: string[]; isTextMode: boolean } {
-  const ddIdx = rawArgv.indexOf("--");
-  const boundary = ddIdx === -1 ? rawArgv.length : ddIdx;
+export function extractGlobalFlags(rawArgv: readonly string[]): {
+  argv: string[];
+  isTextMode: boolean;
+  noCache: boolean;
+} {
+  const noCacheParsed = extractNoCacheFlag(rawArgv);
+  if (!noCacheParsed.ok) {
+    throw argsError(noCacheParsed.error.message, ErrorCode.INVALID_ARGUMENT);
+  }
+  const tokens = noCacheParsed.value.args;
+  const ddIdx = tokens.indexOf("--");
+  const boundary = ddIdx === -1 ? tokens.length : ddIdx;
   const argv: string[] = [];
   let isTextMode = false;
 
-  for (let i = 0; i < rawArgv.length; i++) {
-    const arg = rawArgv[i];
+  for (let i = 0; i < tokens.length; i++) {
+    const arg = tokens[i];
     if (arg === undefined) continue;
     if (i < boundary && arg === "--text") {
       isTextMode = true;
@@ -65,7 +76,7 @@ export function extractGlobalFlags(rawArgv: readonly string[]): { argv: string[]
     argv.push(arg);
   }
 
-  return { argv, isTextMode };
+  return { argv, isTextMode, noCache: noCacheParsed.value.noCache };
 }
 
 /**
@@ -190,11 +201,24 @@ function showCommandHelp(command: string, cmd: { description: string; usage?: st
   output(result);
 }
 
+function hasTextModeFlag(rawArgv: readonly string[]): boolean {
+  const ddIdx = rawArgv.indexOf("--");
+  const boundary = ddIdx === -1 ? rawArgv.length : ddIdx;
+  let text = false;
+  for (let i = 0; i < boundary; i++) {
+    const arg = rawArgv[i];
+    if (arg === "--text" || arg === "--text=true") text = true;
+    else if (arg === "--text=false") text = false;
+  }
+  return text;
+}
+
 async function main() {
   try {
-    const { argv, isTextMode } = extractGlobalFlags(process.argv);
+    const { argv, isTextMode, noCache } = extractGlobalFlags(process.argv);
     if (isTextMode) setOutputMode("text");
     const { command, args } = parseArgs(argv);
+    args.noCache = noCache;
 
     if (command === "--version" || command === "-V") {
       setTextFormatter(formatVersion);
@@ -244,6 +268,7 @@ async function main() {
     setTextFormatter(cmd.textFormat);
     await cmd.handler(args);
   } catch (err) {
+    if (hasTextModeFlag(process.argv)) setOutputMode("text");
     handleError(err);
   }
 }

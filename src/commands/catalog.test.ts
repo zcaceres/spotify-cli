@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import type { FetchFn } from "../api/client.js";
 import { apiError, authError, ErrorCode, ExitCode, SpotifyCliError } from "../errors.js";
+import { createLocalStoreMock } from "../integrations/local-store/mock.ts";
+import { createCacheSession } from "../integrations/local-store/real-cache.ts";
 import { createSpotifyApiMock } from "../integrations/spotify-api/mock.ts";
 import { createRealSpotifyCatalog } from "../integrations/spotify-api/real-catalog.ts";
 import { createCatalogCommands } from "./catalog.ts";
@@ -10,12 +12,26 @@ function args(
   positional: string[] = [],
   flags: Record<string, string> = {},
   multiFlags: Record<string, string[]> = {},
+  noCache = false,
 ): ParsedArgs {
-  return { positional, flags, multiFlags };
+  return { positional, flags, multiFlags, noCache };
+}
+
+function makeMockCacheFactory(store = createLocalStoreMock(), nowMs = () => 1_767_603_600_000) {
+  return (bypass: boolean) =>
+    createCacheSession(
+      {
+        readCache: store.readCache,
+        writeCache: store.writeCache,
+        now: nowMs,
+      },
+      bypass,
+    );
 }
 
 function setup(files: Record<string, string> = {}, stdinText = "") {
   const mock = createSpotifyApiMock();
+  const store = createLocalStoreMock();
   const outputs: unknown[] = [];
   const cmds = createCatalogCommands({
     catalog: mock,
@@ -28,8 +44,9 @@ function setup(files: Record<string, string> = {}, stdinText = "") {
     writeOutput: (data) => {
       outputs.push(data);
     },
+    createCacheSession: makeMockCacheFactory(store),
   });
-  return { mock, outputs, cmds };
+  return { mock, store, outputs, cmds };
 }
 
 describe("catalog search & core music commands (CL-1..CL-4, D40-D42, D44)", () => {
@@ -109,6 +126,7 @@ describe("catalog search & core music commands (CL-1..CL-4, D40-D42, D44)", () =
       writeOutput: (data) => {
         outputs.push(data);
       },
+      createCacheSession: makeMockCacheFactory(),
     });
 
     await cmds.trackFindCommand(args([], { title: "Never Gonna Give You Up", artist: "Rick Astley" }));
@@ -182,6 +200,7 @@ describe("library saved lists, followed artists, and 40-URI /me/library mutation
       writeOutput: (data) => {
         throwingOutputs.push(data);
       },
+      createCacheSession: makeMockCacheFactory(),
     });
     await throwingCmds.saveTracksCommand(args(["spotify:track:4cOdK2wGLETKBW3PvgPWqT"]));
     expect(throwingOutputs[0]).toEqual({
@@ -199,6 +218,7 @@ describe("library saved lists, followed artists, and 40-URI /me/library mutation
         throw new Error("EIO: stdin unreadable");
       },
       writeOutput: () => {},
+      createCacheSession: makeMockCacheFactory(),
     });
 
     let caught: unknown;
@@ -239,6 +259,7 @@ describe("user profile, top items, deprecated endpoints, and error propagation (
     const realCmds = createCatalogCommands({
       catalog: createRealSpotifyCatalog(fetch),
       writeOutput: () => {},
+      createCacheSession: makeMockCacheFactory(),
     });
 
     let featuresErr: unknown;
@@ -280,6 +301,7 @@ describe("user profile, top items, deprecated endpoints, and error propagation (
     const realCmds = createCatalogCommands({
       catalog: createRealSpotifyCatalog(malformedFetch),
       writeOutput: () => {},
+      createCacheSession: makeMockCacheFactory(),
     });
 
     let realErr: unknown;
@@ -309,5 +331,22 @@ describe("user profile, top items, deprecated endpoints, and error propagation (
       expect(mockErr.details.code).toBe(ErrorCode.API_ERROR);
       expect(mockErr.message).toBe("Invalid search response from Spotify");
     }
+  });
+
+  it("passively warms cache on track read so library save skips lookup, and honors --no-cache zero I/O (CA-5, CA-6)", async () => {
+    const { mock, store, cmds } = setup();
+    await cmds.trackCommand(args(["spotify:track:4cOdK2wGLETKBW3PvgPWqT"]));
+    expect(mock.callCount()).toBe(1);
+    expect(store.cacheWriteCount()).toBe(1);
+
+    await cmds.saveTracksCommand(args(["spotify:track:4cOdK2wGLETKBW3PvgPWqT"]));
+    expect(mock.callCount()).toBe(2); // PUT /me/library only (0 lookup)
+
+    const readsBefore = store.cacheReadCount();
+    const writesBefore = store.cacheWriteCount();
+    await cmds.saveTracksCommand(args(["spotify:track:4cOdK2wGLETKBW3PvgPWqT"], {}, {}, true));
+    expect(mock.callCount()).toBe(4); // PUT /me/library + live lookup
+    expect(store.cacheReadCount()).toBe(readsBefore);
+    expect(store.cacheWriteCount()).toBe(writesBefore);
   });
 });

@@ -296,6 +296,37 @@ describe("--text flag", () => {
     expect(() => extractGlobalFlags(argv("auth", "status", "--text=bogus"))).toThrow(/Invalid value for --text/);
   });
 
+  test("extractGlobalFlags honors --no-cache[=true|false], stops at --, and rejects invalid values (CA-6, D13, D47, I7)", () => {
+    expect(extractGlobalFlags(argv("track", "abc")).noCache).toBe(false);
+    const bare = extractGlobalFlags(argv("track", "abc", "--no-cache"));
+    expect(bare.noCache).toBe(true);
+    expect(bare.argv).toEqual(argv("track", "abc"));
+    expect(extractGlobalFlags(argv("track", "--no-cache=true", "abc")).noCache).toBe(true);
+    expect(extractGlobalFlags(argv("track", "--no-cache", "--no-cache=false", "abc")).noCache).toBe(false);
+    const afterSeparator = extractGlobalFlags(argv("play", "--", "--no-cache=bogus"));
+    expect(afterSeparator.noCache).toBe(false);
+    expect(afterSeparator.argv).toEqual(argv("play", "--", "--no-cache=bogus"));
+    expect(() => extractGlobalFlags(argv("track", "abc", "--no-cache=bogus"))).toThrow(
+      /Invalid value for --no-cache: bogus/,
+    );
+  });
+
+  test("resolves cache status and cache clear subcommands (CA-3, CA-4, D6, D47)", () => {
+    expect(parseArgs(argv("cache", "status")).command).toBe("cache status");
+    expect(parseArgs(argv("cache", "clear")).command).toBe("cache clear");
+  });
+
+  test("invalid --no-cache with --text formats error in text mode with exit code 1 (CA-6, D1, I7)", async () => {
+    const proc = Bun.spawn(["bun", "run", "src/cli.ts", "track", "abc", "--no-cache=bogus", "--text"], {
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const stderr = await new Response(proc.stderr).text();
+    const exitCode = await proc.exited;
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain("Error: Invalid value for --no-cache: bogus [INVALID_ARGUMENT]");
+  });
+
   test("--text does not consume the next positional argument", async () => {
     const proc = Bun.spawn(["bun", "run", "src/cli.ts", "help", "--text"], {
       stdout: "pipe",

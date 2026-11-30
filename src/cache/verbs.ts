@@ -73,7 +73,7 @@ export function parseStoredCache(raw: string): StoredCacheRead {
  * @param type - Entity type to look up.
  * @param id - Entity ID to look up.
  * @param nowMs - Current Unix timestamp in milliseconds from the Clock port.
- * @returns {@link CacheLookupResult} indicating hit (with updated snapshot) or miss.
+ * @returns Lookup outcome (`CacheLookupResult`) indicating hit (with updated snapshot) or miss.
  */
 export function readCacheEntry(
   data: MetadataCacheData,
@@ -223,10 +223,10 @@ export function extractNoCacheFlag(
 }
 
 /**
- * Compute the idempotent {@link CacheClearResult} for clearing Metadata Cache (CA-4, D8, D12, D48).
+ * Compute the idempotent `CacheClearResult` for clearing Metadata Cache (CA-4, D8, D12, D48).
  *
  * @param stored - Cache file state observed prior to deletion.
- * @returns {@link CacheClearResult} reporting cleared entry count (`0` when missing or corrupted).
+ * @returns Clear outcome (`CacheClearResult`) reporting cleared entry count (`0` when missing or corrupted).
  */
 export function clearMetadataCache(stored: StoredCacheRead): CacheClearResult {
   switch (stored.kind) {

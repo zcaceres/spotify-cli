@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import type { FetchFn } from "../api/client.js";
 import { parseArgs } from "../cli.ts";
 import { authError, ErrorCode, ExitCode, SpotifyCliError } from "../errors.js";
+import { createLocalStoreMock } from "../integrations/local-store/mock.ts";
+import { createCacheSession } from "../integrations/local-store/real-cache.ts";
 import { createSpotifyApiMock } from "../integrations/spotify-api/mock.ts";
 import { createRealSpotifyPlaylists } from "../integrations/spotify-api/real-playlists.ts";
 import type { ParsedArgs } from "./index.js";
@@ -11,12 +13,26 @@ function args(
   positional: string[] = [],
   flags: Record<string, string> = {},
   multiFlags: Record<string, string[]> = {},
+  noCache = false,
 ): ParsedArgs {
-  return { positional, flags, multiFlags };
+  return { positional, flags, multiFlags, noCache };
+}
+
+function makeMockCacheFactory(store = createLocalStoreMock(), nowMs = () => 1_767_603_600_000) {
+  return (bypass: boolean) =>
+    createCacheSession(
+      {
+        readCache: store.readCache,
+        writeCache: store.writeCache,
+        now: nowMs,
+      },
+      bypass,
+    );
 }
 
 function setup(files: Record<string, string> = {}, stdinText = "") {
   const mock = createSpotifyApiMock();
+  const store = createLocalStoreMock();
   const outputs: unknown[] = [];
   const cmds = createPlaylistCommands({
     playlists: mock,
@@ -29,8 +45,9 @@ function setup(files: Record<string, string> = {}, stdinText = "") {
     writeOutput: (data) => {
       outputs.push(data);
     },
+    createCacheSession: makeMockCacheFactory(store),
   });
-  return { mock, outputs, cmds };
+  return { mock, store, outputs, cmds };
 }
 
 describe("playlist inspect commands (PL-1, PL-2, PL-3, PL-10, D32-D34, D38)", () => {
@@ -196,6 +213,7 @@ describe("playlist add, replace, and remove commands (PL-6..PL-9, D32-D36, D38, 
       writeOutput: (data) => {
         outputs.push(data);
       },
+      createCacheSession: makeMockCacheFactory(),
     });
 
     const playlistId = "37i9dQZF1DXcBWIGoYBM5M";
@@ -320,6 +338,7 @@ describe("playlist error propagation (D9, D13, D16)", () => {
     const cmds = createPlaylistCommands({
       playlists: createRealSpotifyPlaylists(fetch),
       writeOutput: () => {},
+      createCacheSession: makeMockCacheFactory(),
     });
 
     let caught: unknown;
@@ -335,5 +354,25 @@ describe("playlist error propagation (D9, D13, D16)", () => {
     }
     expect(caught.exitCode).toBe(ExitCode.API);
     expect(caught.details.code).toBe(ErrorCode.RATE_LIMITED);
+  });
+
+  it("caches playlist reads, refreshes cached name on update, and honors --no-cache zero-I/O bypass (CA-5, CA-6)", async () => {
+    const { mock, store, cmds } = setup();
+    await cmds.playlistCommand(args(["spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"]));
+    await cmds.playlistUpdateCommand(args(["37i9dQZF1DXcBWIGoYBM5M"], { name: "Updated Mix" }));
+    const stored = await store.readCache();
+    expect(stored.kind).toBe("present");
+    if (stored.kind === "present") {
+      expect(stored.data.entries["playlist:37i9dQZF1DXcBWIGoYBM5M"]?.summary.name).toBe("Updated Mix");
+    }
+
+    const readsBefore = store.cacheReadCount();
+    const writesBefore = store.cacheWriteCount();
+    await cmds.playlistAddCommand(
+      args(["37i9dQZF1DXcBWIGoYBM5M", "spotify:track:4cOdK2wGLETKBW3PvgPWqT"], {}, {}, true),
+    );
+    expect(store.cacheReadCount()).toBe(readsBefore);
+    expect(store.cacheWriteCount()).toBe(writesBefore);
+    expect(mock.callCount()).toBeGreaterThan(0);
   });
 });

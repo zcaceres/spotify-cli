@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import pkg from "../package.json";
 import { OAUTH_REDIRECT_URI, REQUIRED_SCOPES, SPOTIFY_AUTHORIZE_URL } from "./auth/nouns.ts";
+import { CACHE_MAX_ENTRIES } from "./cache/nouns.ts";
 
 /** CLI version, derived directly from `package.json` (D14). */
 export const VERSION: string = pkg.version;
@@ -24,8 +25,8 @@ export const CONFIG_PATH = join(CONFIG_DIR, "config.json");
 /** Path to the metadata cache file. */
 export const CACHE_PATH = join(CONFIG_DIR, "cache.json");
 
-/** Maximum number of entries stored in the metadata cache. */
-export const CACHE_MAX_SIZE = 500;
+/** Maximum number of entries stored in the metadata cache (D8). */
+export const CACHE_MAX_SIZE = CACHE_MAX_ENTRIES;
 
 /** Spotify Accounts authorization endpoint. */
 export const SPOTIFY_AUTH_URL = SPOTIFY_AUTHORIZE_URL;
