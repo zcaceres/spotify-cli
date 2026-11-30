@@ -9,7 +9,7 @@ decisions and invariants live in [`REQUIREMENTS.md`](../../../REQUIREMENTS.md).
 - [Shared ItemSummary & entity types](../../../src/shared/entity.ts).
 - [Local store mock](../../../src/integrations/local-store/mock.ts).
 - [CLI flag parser](../../../src/cli.ts).
-- Design session (2026-11-30): updated `D8` & `I4` (30-day TTL + pure `--no-cache` bypass), recorded `D47`–`D49`.
+- Design session (2026-11-30): updated `D8` & `I4` (30-day TTL + pure `--no-cache` bypass), recorded `D47`–`D50`.
 
 ## Contexts, verbs and queries
 
@@ -19,7 +19,7 @@ and `src/integrations/spotify-api/` at the edges without cross-context imports.
 
 | Context | Nouns | Verbs | Queries | Harness commands |
 |---|---|---|---|---|
-| `src/cache/` | `CacheKey`, `CacheEntry`, `MetadataCacheData`, `StoredCacheRead`, `CacheStatus`, `CacheClearResult`, `CacheError`, `CacheLookupResult` | `parseStoredCache`, `readCacheEntry`, `putCacheEntry`, `putCacheEntries`, `extractNoCacheFlag`, `clearMetadataCache` | `cacheStatus`, `cacheKey` | `cache-status`, `cache-clear`, `cache-get`, `cache-put` |
+| `src/cache/` | `CacheKey`, `CacheEntry`, `MetadataCache`, `StoredCacheRead`, `CacheStatus`, `CacheClearResult`, `CacheError`, `CacheLookupResult` | `parseStoredCache`, `getCacheEntry`, `putCacheEntry`, `putCacheEntries`, `extractNoCacheFlag`, `clearCache` | `cacheStatus`, `cacheKey` | `cache-status`, `cache-clear`, `cache-get`, `cache-put` |
 | `src/shared/` | `EntityType`, `ItemSummary`, `OutputMode` | — | — | *(reused across all cached summaries)* |
 
 ## External systems
@@ -39,7 +39,7 @@ with a scenario. The first is the **tracer bullet**: the narrowest path a user w
 
 ### Done
 
-1. **01: Cache Core, Status & Clear** *(tracer bullet)* — `src/cache/` pure domain (`nouns.ts`, `queries.ts`, `verbs.ts`, `ports.ts`, `format.ts`) implementing v2 `<type>:<id>` Zod parsing, 500-entry sliding LRU eviction, fixed 30-day TTL expiry, derived `cacheStatus`, and idempotent `clearMetadataCache`; `local-store` mock cache state (`0o600`, write counter, corruption/write-fail/delete-fail injection); harness commands (`cache-status`, `cache-clear`, `cache-get`, `cache-put`, `store inspect-cache`, `store corrupt-cache`, `store cache-write-fail`, `store cache-delete-fail`, `store seed-cache-lru`). Covers `CA-1`, `CA-2`, `CA-3`, `CA-4`. ([spec](specs/01-cache-core/spec.md))
+1. **01: Cache Core, Status & Clear** *(tracer bullet)* — `src/cache/` pure domain (`nouns.ts`, `queries.ts`, `verbs.ts`, `ports.ts`, `format.ts`) implementing v2 `<type>:<id>` Zod parsing, 500-entry sliding LRU eviction, fixed 30-day TTL expiry, derived `cacheStatus`, and idempotent `clearCache`; `local-store` mock cache state (`0o600`, write counter, corruption/write-fail/delete-fail injection); harness commands (`cache-status`, `cache-clear`, `cache-get`, `cache-put`, `store inspect-cache`, `store corrupt-cache`, `store cache-write-fail`, `store cache-delete-fail`, `store seed-cache-lru`). Covers `CA-1`, `CA-2`, `CA-3`, `CA-4`. ([spec](specs/01-cache-core/spec.md))
 2. **02: Cached Enrichment, Passive Reads & `--no-cache`** — Wire `src/cache/` into harness playback, playlist, and catalog commands so single-item reads passively populate `cache.json`, mutation enrichment reuses fresh entries without Spotify lookups, entries expire after `clock advance 30d`, flush failures are swallowed best-effort, and `--no-cache[=true|false]` performs a pure zero-I/O bypass. Covers `CA-1`, `CA-2`, `CA-5`, `CA-6`. ([spec](specs/02-cached-enrichment-and-bypass/spec.md))
 3. **03: Production CLI Wiring & Legacy Cleanup** — Real `src/integrations/local-store/real-cache.ts` (`0o600`/`0o700` atomic rename), global `--no-cache[=true|false]` in `src/cli.ts`, `src/commands/cache.ts` (`cache status`, `cache clear`) + registry + `src/formatters.ts`, cached enrichment & passive reads wired into `src/commands/{player,playlists,catalog}.ts`, updated `docs/commands.md`, and removal of unused legacy `src/cache.ts` / `src/resolve.ts` (and their legacy tests if superseded). Covers `CA-1`–`CA-6`. ([spec](specs/03-cli-wiring/spec.md))
 

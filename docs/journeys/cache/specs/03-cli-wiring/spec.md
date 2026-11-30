@@ -19,7 +19,7 @@
   - Inject `createCacheSession` in command deps (defaulting to `createRealCacheStore()` in production; mocked in unit tests so tests never touch `~/.spotify-cli/`, `I10`).
   - Wire passive single-item reads, search-then-act population, `playlist update --name` in-place refresh, and cache-first mutation enrichment honoring `args.noCache === true` across all playback, playlist, and catalog commands (`CA-1`, `CA-2`, `CA-5`, `CA-6`, `D8`, `D47`, `D48`, `I4`, `I8`).
 - Legacy cleanup & documentation:
-  - Update `src/config.ts` (`CACHE_MAX_SIZE` derived from `CACHE_MAX_ENTRIES`).
+  - Update `src/config.ts` to re-export `CACHE_MAX_ENTRIES`.
   - Delete unused legacy `src/cache.ts`, `src/cache.test.ts`, `src/resolve.ts`, and `src/resolve.test.ts`.
   - Document `cache status`, `cache clear`, and global `--no-cache` in `docs/commands.md`.
 

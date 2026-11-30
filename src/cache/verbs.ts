@@ -9,7 +9,7 @@ import {
   type CacheEntry,
   type CacheError,
   type CacheLookupResult,
-  type MetadataCacheData,
+  type MetadataCache,
   type StoredCacheRead,
 } from "./nouns.ts";
 import { cacheKey } from "./queries.ts";
@@ -30,7 +30,7 @@ const CacheEntrySchema = z.object({
   accessedAt: z.number().finite(),
 });
 
-const MetadataCacheDataSchema = z.object({
+const MetadataCacheSchema = z.object({
   version: z.literal(CACHE_SCHEMA_VERSION),
   entries: z.record(z.string(), CacheEntrySchema),
 });
@@ -51,7 +51,7 @@ export function parseStoredCache(raw: string): StoredCacheRead {
     return { kind: "corrupted", reason: "Invalid JSON in metadata cache" };
   }
 
-  const parsed = MetadataCacheDataSchema.safeParse(jsonValue);
+  const parsed = MetadataCacheSchema.safeParse(jsonValue);
   if (!parsed.success) {
     return { kind: "corrupted", reason: "Invalid metadata cache schema" };
   }
@@ -66,8 +66,8 @@ export function parseStoredCache(raw: string): StoredCacheRead {
 }
 
 /**
- * Look up a single `<type>:<id>` entry in {@link MetadataCacheData}, honoring the fixed 30-day TTL and
- * updating `accessedAt` on fresh hits for sliding LRU (CA-1, CA-2, D8, D48, I4).
+ * Look up a single `<type>:<id>` entry in {@link MetadataCache}, honoring the fixed 30-day TTL and
+ * updating `accessedAt` on fresh hits for sliding LRU (CA-1, CA-2, D8, D48, D50, I4).
  *
  * @param data - Current in-memory Metadata Cache snapshot.
  * @param type - Entity type to look up.
@@ -75,12 +75,7 @@ export function parseStoredCache(raw: string): StoredCacheRead {
  * @param nowMs - Current Unix timestamp in milliseconds from the Clock port.
  * @returns Lookup outcome (`CacheLookupResult`) indicating hit (with updated snapshot) or miss.
  */
-export function readCacheEntry(
-  data: MetadataCacheData,
-  type: EntityType,
-  id: string,
-  nowMs: number,
-): CacheLookupResult {
+export function getCacheEntry(data: MetadataCache, type: EntityType, id: string, nowMs: number): CacheLookupResult {
   const key = cacheKey(type, id);
   const existing = data.entries[key];
   if (existing === undefined) {
@@ -115,14 +110,14 @@ export function readCacheEntry(
  * @param summary - Normalized Item Summary to store.
  * @param nowMs - Current Unix timestamp in milliseconds from the Clock port.
  * @param maxEntries - Maximum entry cap (defaults to {@link CACHE_MAX_ENTRIES}).
- * @returns Updated {@link MetadataCacheData}.
+ * @returns Updated {@link MetadataCache}.
  */
 export function putCacheEntry(
-  data: MetadataCacheData,
+  data: MetadataCache,
   summary: ItemSummary,
   nowMs: number,
   maxEntries: number = CACHE_MAX_ENTRIES,
-): MetadataCacheData {
+): MetadataCache {
   const key = cacheKey(summary.type, summary.id);
   const nextEntries: Record<string, CacheEntry> = {
     ...data.entries,
@@ -163,14 +158,14 @@ export function putCacheEntry(
  * @param summaries - Normalized Item Summaries to store in order.
  * @param nowMs - Current Unix timestamp in milliseconds from the Clock port.
  * @param maxEntries - Maximum entry cap (defaults to {@link CACHE_MAX_ENTRIES}).
- * @returns Updated {@link MetadataCacheData} (or `data` unchanged when `summaries` is empty).
+ * @returns Updated {@link MetadataCache} (or `data` unchanged when `summaries` is empty).
  */
 export function putCacheEntries(
-  data: MetadataCacheData,
+  data: MetadataCache,
   summaries: readonly ItemSummary[],
   nowMs: number,
   maxEntries: number = CACHE_MAX_ENTRIES,
-): MetadataCacheData {
+): MetadataCache {
   if (summaries.length === 0) return data;
   let next = data;
   for (const summary of summaries) {
@@ -228,7 +223,7 @@ export function extractNoCacheFlag(
  * @param stored - Cache file state observed prior to deletion.
  * @returns Clear outcome (`CacheClearResult`) reporting cleared entry count (`0` when missing or corrupted).
  */
-export function clearMetadataCache(stored: StoredCacheRead): CacheClearResult {
+export function clearCache(stored: StoredCacheRead): CacheClearResult {
   switch (stored.kind) {
     case "missing":
     case "corrupted":

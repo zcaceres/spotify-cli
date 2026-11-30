@@ -28,7 +28,7 @@
 
 | Function | Rule | Error |
 |---|---|---|
-| `putCacheEntries(data, summaries, nowMs, maxEntries = 500)` | Applies `putCacheEntry` across `summaries` in order, returning updated `MetadataCacheData` with sliding LRU capped at `maxEntries` (`D8`, `D48`, `I4`). | *(pure update)* |
+| `putCacheEntries(data, summaries, nowMs, maxEntries = 500)` | Applies `putCacheEntry` across `summaries` in order, returning updated `MetadataCache` with sliding LRU capped at `maxEntries` (`D8`, `D48`, `D50`, `I4`). | *(pure update)* |
 | `extractNoCacheFlag(args)` | Scans `args` before `--`, stripping `--no-cache` / `--no-cache=true` (`noCache: true`) and `--no-cache=false` (`noCache: false`), leaving other tokens intact (`D13`, `D47`, `I7`). | `{ exitCode: 1, code: "INVALID_ARGUMENT", message: "Invalid value for --no-cache: <value>" }` |
 
 ## Harness

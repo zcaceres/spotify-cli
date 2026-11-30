@@ -1,9 +1,9 @@
 import { chmod, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { EMPTY_METADATA_CACHE, type MetadataCacheData, type StoredCacheRead } from "../../cache/nouns.ts";
+import { EMPTY_METADATA_CACHE, type MetadataCache, type StoredCacheRead } from "../../cache/nouns.ts";
 import type { DeleteMetadataCache, Now, ReadMetadataCache, WriteMetadataCache } from "../../cache/ports.ts";
-import { parseStoredCache, putCacheEntries, putCacheEntry, readCacheEntry } from "../../cache/verbs.ts";
+import { getCacheEntry, parseStoredCache, putCacheEntries, putCacheEntry } from "../../cache/verbs.ts";
 import type { EntityType, ItemSummary } from "../../shared/entity.ts";
 import { err, ok } from "../../shared/types.ts";
 
@@ -51,14 +51,19 @@ function isEnoent(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
 }
 
-async function atomicWriteCacheJson(dir: string, filePath: string, data: MetadataCacheData): Promise<void> {
+async function atomicWriteCacheJson(dir: string, filePath: string, data: MetadataCache): Promise<void> {
   await mkdir(dir, { recursive: true, mode: 0o700 });
   await chmod(dir, 0o700);
   const tmpPath = join(dir, `.cache.tmp.${process.pid}.${crypto.randomUUID()}`);
   const serialized = JSON.stringify(data, null, 2);
-  await writeFile(tmpPath, serialized, { encoding: "utf8", mode: 0o600 });
-  await chmod(tmpPath, 0o600);
-  await rename(tmpPath, filePath);
+  try {
+    await writeFile(tmpPath, serialized, { encoding: "utf8", mode: 0o600 });
+    await chmod(tmpPath, 0o600);
+    await rename(tmpPath, filePath);
+  } catch (error) {
+    await unlink(tmpPath).catch(() => {});
+    throw error;
+  }
 }
 
 /**
@@ -135,10 +140,10 @@ export function createCacheSession(
   },
   bypass: boolean,
 ): CacheSession {
-  let loaded: MetadataCacheData | undefined;
+  let loaded: MetadataCache | undefined;
   let dirty = false;
 
-  const ensureLoaded = async (): Promise<MetadataCacheData> => {
+  const ensureLoaded = async (): Promise<MetadataCache> => {
     if (loaded !== undefined) return loaded;
     const stored = await ports.readCache();
     loaded = stored.kind === "present" ? stored.data : EMPTY_METADATA_CACHE;
@@ -149,7 +154,7 @@ export function createCacheSession(
     get: async (type, id) => {
       if (bypass) return undefined;
       const data = await ensureLoaded();
-      const lookup = readCacheEntry(data, type, id, ports.now());
+      const lookup = getCacheEntry(data, type, id, ports.now());
       if (!lookup.hit) return undefined;
       loaded = lookup.nextData;
       dirty = true;
@@ -171,7 +176,7 @@ export function createCacheSession(
       if (bypass) return;
       const data = await ensureLoaded();
       const nowMs = ports.now();
-      const lookup = readCacheEntry(data, "playlist", playlistId, nowMs);
+      const lookup = getCacheEntry(data, "playlist", playlistId, nowMs);
       if (!lookup.hit || lookup.summary.type !== "playlist") return;
       loaded = putCacheEntry(lookup.nextData, { ...lookup.summary, name }, nowMs);
       dirty = true;

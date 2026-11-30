@@ -1,5 +1,5 @@
-import { EMPTY_METADATA_CACHE, type MetadataCacheData } from "../src/cache/nouns.ts";
-import { putCacheEntries, putCacheEntry, readCacheEntry } from "../src/cache/verbs.ts";
+import { EMPTY_METADATA_CACHE, type MetadataCache } from "../src/cache/nouns.ts";
+import { getCacheEntry, putCacheEntries, putCacheEntry } from "../src/cache/verbs.ts";
 import type { EntityType, ItemSummary } from "../src/shared/entity.ts";
 import type { World } from "./world.ts";
 
@@ -32,10 +32,10 @@ export type HarnessCacheSession = {
  */
 export function createHarnessCacheSession(world: World): HarnessCacheSession {
   const bypass = world.noCache === true;
-  let loaded: MetadataCacheData | undefined;
+  let loaded: MetadataCache | undefined;
   let dirty = false;
 
-  const ensureLoaded = async (): Promise<MetadataCacheData> => {
+  const ensureLoaded = async (): Promise<MetadataCache> => {
     if (loaded !== undefined) return loaded;
     const stored = await world.store.readCache();
     loaded = stored.kind === "present" ? stored.data : EMPTY_METADATA_CACHE;
@@ -46,7 +46,7 @@ export function createHarnessCacheSession(world: World): HarnessCacheSession {
     get: async (type, id) => {
       if (bypass) return undefined;
       const data = await ensureLoaded();
-      const lookup = readCacheEntry(data, type, id, world.clock.now().getTime());
+      const lookup = getCacheEntry(data, type, id, world.clock.now().getTime());
       if (!lookup.hit) return undefined;
       loaded = lookup.nextData;
       dirty = true;
@@ -68,7 +68,7 @@ export function createHarnessCacheSession(world: World): HarnessCacheSession {
       if (bypass) return;
       const data = await ensureLoaded();
       const nowMs = world.clock.now().getTime();
-      const lookup = readCacheEntry(data, "playlist", playlistId, nowMs);
+      const lookup = getCacheEntry(data, "playlist", playlistId, nowMs);
       if (!lookup.hit || lookup.summary.type !== "playlist") return;
       loaded = putCacheEntry(lookup.nextData, { ...lookup.summary, name }, nowMs);
       dirty = true;
