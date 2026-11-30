@@ -3,8 +3,12 @@ import type {
   GetAlbum,
   GetArtist,
   GetAudiobook,
+  GetAudioFeatures,
+  GetCurrentUser,
   GetEpisode,
+  GetRecommendations,
   GetShow,
+  GetTopItems,
   GetTrack,
   ListAlbumTracks,
   ListArtistAlbums,
@@ -287,6 +291,14 @@ export type SpotifyApiMock = {
   readonly removeLibraryItems: RemoveLibraryItems;
   /** Execute mocked best-effort metadata lookup for catalog/library mutation enrichment. */
   readonly lookupCatalogItemSummary: LookupCatalogItemSummary;
+  /** Execute mocked `GET /me`. */
+  readonly getCurrentUser: GetCurrentUser;
+  /** Execute mocked `GET /me/top/{type}`. */
+  readonly getTopItems: GetTopItems;
+  /** Execute mocked `GET /audio-features/{id}` (`403`/`404` -> `DEPRECATED`). */
+  readonly getAudioFeatures: GetAudioFeatures;
+  /** Execute mocked `GET /recommendations` (`403`/`404` -> `DEPRECATED`). */
+  readonly getRecommendations: GetRecommendations;
   /** Queue an HTTP status code (with optional `Retry-After` header value) for the next request. */
   readonly queueStatus: (status: number, retryAfter?: string) => void;
   /** Queue a Spotify playback error with status, optional reason, and optional message. */
@@ -1413,6 +1425,109 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     }
   };
 
+  const CATALOG_USER_PROFILE = {
+    id: "jane_listener",
+    uri: "spotify:user:jane_listener",
+    display_name: "Jane Listener",
+    email: "jane@example.com",
+    country: "US",
+    product: "premium",
+    followers: { total: 42 },
+  } as const;
+
+  const CATALOG_AUDIO_FEATURES = {
+    id: "4cOdK2wGLETKBW3PvgPWqT",
+    uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+    danceability: 0.72,
+    energy: 0.94,
+    valence: 0.91,
+    tempo: 113.3,
+    loudness: -11.9,
+    key: 1,
+    mode: 1,
+    acousticness: 0.12,
+    instrumentalness: 0,
+    liveness: 0.15,
+    speechiness: 0.04,
+    duration_ms: 213573,
+    time_signature: 4,
+  } as const;
+
+  const getCurrentUser: GetCurrentUser = async () => {
+    calls += 1;
+    const path = "/me";
+    recordedLastQuery = `GET ${path}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    return ok(CATALOG_USER_PROFILE);
+  };
+
+  const getTopItems: GetTopItems = async (input) => {
+    calls += 1;
+    const path = `/me/top/${input.type}`;
+    const queryParts: string[] = [];
+    if (input.timeRange !== undefined) queryParts.push(`time_range=${input.timeRange}`);
+    if (input.limit !== undefined) queryParts.push(`limit=${input.limit}`);
+    if (input.offset !== undefined) queryParts.push(`offset=${input.offset}`);
+    recordedLastQuery = `GET ${path}${queryParts.length > 0 ? `?${queryParts.join("&")}` : ""}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    const limit = input.limit ?? 20;
+    const offset = input.offset ?? 0;
+    if (catalogMode === "empty") {
+      return ok({ items: [], total: 0, limit, offset });
+    }
+    const source = input.type === "tracks" ? [CATALOG_TRACK_DETAIL] : [CATALOG_ARTIST_DETAIL];
+    return ok({ items: source.slice(offset, offset + limit), total: source.length, limit, offset });
+  };
+
+  const getAudioFeatures: GetAudioFeatures = async (id) => {
+    calls += 1;
+    const path = `/audio-features/${id}`;
+    recordedLastQuery = `GET ${path}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) {
+      if (queuedErr.code === "FORBIDDEN" || queuedErr.code === "NOT_FOUND") {
+        return err({
+          exitCode: 3,
+          code: "DEPRECATED",
+          message:
+            "Audio Features API is restricted. Spotify removed access for most apps in November 2024. See: https://developer.spotify.com/blog/2024-11-27-changes-to-the-web-api",
+        });
+      }
+      return err(queuedErr);
+    }
+    if (catalogMode === "malformed") return ok({ broken: true });
+    return ok({ ...CATALOG_AUDIO_FEATURES, id, uri: `spotify:track:${id}` });
+  };
+
+  const getRecommendations: GetRecommendations = async (input) => {
+    calls += 1;
+    const path = "/recommendations";
+    const queryParts: string[] = [];
+    if (input.seedTracks !== undefined) queryParts.push(`seed_tracks=${input.seedTracks.join(",")}`);
+    if (input.seedArtists !== undefined) queryParts.push(`seed_artists=${input.seedArtists.join(",")}`);
+    if (input.seedGenres !== undefined) queryParts.push(`seed_genres=${input.seedGenres.join(",")}`);
+    if (input.limit !== undefined) queryParts.push(`limit=${input.limit}`);
+    recordedLastQuery = `GET ${path}${queryParts.length > 0 ? `?${queryParts.join("&")}` : ""}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) {
+      if (queuedErr.code === "FORBIDDEN" || queuedErr.code === "NOT_FOUND") {
+        return err({
+          exitCode: 3,
+          code: "DEPRECATED",
+          message:
+            "Recommendations API is no longer available. Spotify removed access in November 2024. See: https://developer.spotify.com/blog/2024-11-27-changes-to-the-web-api",
+        });
+      }
+      return err(queuedErr);
+    }
+    if (catalogMode === "malformed") return ok({ broken: true });
+    return ok({ tracks: catalogMode === "empty" ? [] : [CATALOG_TRACK_DETAIL] });
+  };
+
   return {
     request,
     getPlaybackState,
@@ -1464,6 +1579,10 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     saveLibraryItems,
     removeLibraryItems,
     lookupCatalogItemSummary,
+    getCurrentUser,
+    getTopItems,
+    getAudioFeatures,
+    getRecommendations,
     queueStatus: (status, retryAfter) => {
       queue.push(retryAfter === undefined ? { kind: "status", status } : { kind: "status", status, retryAfter });
     },

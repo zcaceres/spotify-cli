@@ -6,9 +6,11 @@ import {
   formatArtistLines,
   formatAudiobookChaptersLines,
   formatAudiobookLines,
+  formatAudioFeaturesLines,
   formatEpisodeLines,
   formatFollowedArtistsLines,
   formatLibraryMutationLines,
+  formatRecommendationsLines,
   formatSavedAlbumsLines,
   formatSavedAudiobooksLines,
   formatSavedEpisodesLines,
@@ -17,7 +19,9 @@ import {
   formatSearchResultsLines,
   formatShowEpisodesLines,
   formatShowLines,
+  formatTopItemsLines,
   formatTrackLines,
+  formatUserProfileLines,
 } from "../../src/catalog/format.ts";
 import {
   CATALOG_MAX_PAGE_LIMIT,
@@ -36,9 +40,11 @@ import {
   parseArtistAlbums,
   parseAudiobook,
   parseAudiobookChapters,
+  parseAudioFeatures,
   parseCatalogBatchLines,
   parseEpisode,
   parseFollowedArtists,
+  parseRecommendations,
   parseSavedAlbums,
   parseSavedAudiobooks,
   parseSavedEpisodes,
@@ -47,13 +53,17 @@ import {
   parseSearchResults,
   parseShow,
   parseShowEpisodes,
+  parseTopItems,
   parseTrack,
+  parseUserProfile,
   validateArtistAlbumGroups,
   validateCatalogPagination,
   validateCatalogTarget,
   validateFollowingPagination,
   validateLibraryInputs,
+  validateRecommendationsInput,
   validateSearchInput,
+  validateTopInput,
   validateTrackFindInput,
 } from "../../src/catalog/verbs.ts";
 import type { ItemSummary, ResolvedMatch } from "../../src/shared/entity.ts";
@@ -812,3 +822,115 @@ export const audiobookRemoveCmd: Command = makeLibraryMutationCommand("audiobook
 export const artistFollowCmd: Command = makeLibraryMutationCommand("artist", "follow", "followed");
 /** Domain command: `artist-unfollow`. */
 export const artistUnfollowCmd: Command = makeLibraryMutationCommand("artist", "unfollow", "unfollowed");
+
+/** Domain command: `user-me [--text]`. */
+export const userMeCmd: Command = {
+  kind: "domain",
+  usage: "user-me [--text[=true|false]]",
+  summary: "get the current authenticated user's profile (CL-10)",
+  run: async (args, world) => {
+    const parsedArgs = parseCommandArgs(args, new Set());
+    if (!parsedArgs.ok) return parsedArgs;
+    const { positionals, mode } = parsedArgs.value;
+    if (positionals.length > 0) {
+      return err(`[1/INVALID_ARGUMENT] Unexpected argument: ${positionals[0]}`);
+    }
+
+    const fetched = await world.spotifyApi.getCurrentUser();
+    if (!fetched.ok) return err(formatCatalogError(fetched.error));
+
+    const parsed = parseUserProfile(fetched.value);
+    if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    return ok(formatUserProfileLines(parsed.value, mode));
+  },
+};
+
+/** Domain command: `user-top <artists|tracks> [--time-range <range>] [--limit <1-50>] [--offset <n>] [--text]`. */
+export const userTopCmd: Command = {
+  kind: "domain",
+  usage:
+    "user-top <artists|tracks> [--time-range short|medium|long] [--limit <1-50>] [--offset <n>] [--text[=true|false]]",
+  summary: "list current user's top artists or tracks (CL-10)",
+  run: async (args, world) => {
+    const parsedArgs = parseCommandArgs(args, new Set(["time-range", "limit", "offset"]));
+    if (!parsedArgs.ok) return parsedArgs;
+    const { positionals, flags, mode } = parsedArgs.value;
+    if (positionals.length > 1) {
+      return err(`[1/INVALID_ARGUMENT] Unexpected argument: ${positionals[1]}`);
+    }
+
+    const validated = validateTopInput({
+      ...(positionals[0] !== undefined ? { type: positionals[0] } : {}),
+      ...(flags["time-range"] !== undefined ? { timeRange: flags["time-range"] } : {}),
+      ...(flags.limit !== undefined ? { limit: flags.limit } : {}),
+      ...(flags.offset !== undefined ? { offset: flags.offset } : {}),
+    });
+    if (!validated.ok) return err(formatCatalogError(validated.error));
+
+    const fetched = await world.spotifyApi.getTopItems(validated.value);
+    if (!fetched.ok) return err(formatCatalogError(fetched.error));
+
+    const parsed = parseTopItems(fetched.value, validated.value.type);
+    if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    return ok(formatTopItemsLines(parsed.value, mode));
+  },
+};
+
+/** Domain command: `track-features <target> [--text]`. */
+export const trackFeaturesCmd: Command = {
+  kind: "domain",
+  usage: "track-features <id|uri|url|query> [--text[=true|false]]",
+  summary: "get deprecated track audio features (403/404 -> DEPRECATED) (CL-11)",
+  run: async (args, world) => {
+    const parsedArgs = parseCommandArgs(args, new Set());
+    if (!parsedArgs.ok) return parsedArgs;
+    const { positionals, mode } = parsedArgs.value;
+    if (positionals.length > 1) {
+      return err(`[1/INVALID_ARGUMENT] Unexpected argument: ${positionals[1]}`);
+    }
+
+    const target = validateCatalogTarget(positionals[0], "track", "Usage: spotify track features <id|uri|url|query>");
+    if (!target.ok) return err(formatCatalogError(target.error));
+
+    const resolved = await resolveCatalogTarget(target.value, "track", world);
+    if (!resolved.ok) return resolved;
+
+    const fetched = await world.spotifyApi.getAudioFeatures(resolved.value.id);
+    if (!fetched.ok) return err(formatCatalogError(fetched.error));
+
+    const parsed = parseAudioFeatures(fetched.value, resolved.value.searched);
+    if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    return ok(formatAudioFeaturesLines(parsed.value, mode));
+  },
+};
+
+/** Domain command: `track-recommendations [--seed-tracks <ids>] [--seed-artists <ids>] [--seed-genres <genres>] [--limit <1-100>] [--text]`. */
+export const trackRecommendationsCmd: Command = {
+  kind: "domain",
+  usage:
+    "track-recommendations [--seed-tracks <ids>] [--seed-artists <ids>] [--seed-genres <genres>] [--limit <1-100>] [--text[=true|false]]",
+  summary: "get deprecated track recommendations (403/404 -> DEPRECATED) (CL-11)",
+  run: async (args, world) => {
+    const parsedArgs = parseCommandArgs(args, new Set(["seed-tracks", "seed-artists", "seed-genres", "limit"]));
+    if (!parsedArgs.ok) return parsedArgs;
+    const { positionals, flags, mode } = parsedArgs.value;
+    if (positionals.length > 0) {
+      return err(`[1/INVALID_ARGUMENT] Unexpected argument: ${positionals[0]}`);
+    }
+
+    const validated = validateRecommendationsInput({
+      ...(flags["seed-tracks"] !== undefined ? { seedTracks: flags["seed-tracks"] } : {}),
+      ...(flags["seed-artists"] !== undefined ? { seedArtists: flags["seed-artists"] } : {}),
+      ...(flags["seed-genres"] !== undefined ? { seedGenres: flags["seed-genres"] } : {}),
+      ...(flags.limit !== undefined ? { limit: flags.limit } : {}),
+    });
+    if (!validated.ok) return err(formatCatalogError(validated.error));
+
+    const fetched = await world.spotifyApi.getRecommendations(validated.value);
+    if (!fetched.ok) return err(formatCatalogError(fetched.error));
+
+    const parsed = parseRecommendations(fetched.value);
+    if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    return ok(formatRecommendationsLines(parsed.value, mode));
+  },
+};

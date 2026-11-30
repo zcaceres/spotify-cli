@@ -20,6 +20,7 @@ Every external system is mocked in memory and starts from its fixtures; `reset` 
 | `scenarios/catalog-library/01-search-and-core-reads.txt` | `search` (multi-type + null-slot removal), `track`, `track-find`, `album`, `album-tracks`, `artist`, and `artist-albums` (`--include-groups`), search-then-act `searched`, strict validation, error mapping, and JSON/`--text` parity [CL-1, CL-2, CL-3, CL-4, CL-12] |
 | `scenarios/catalog-library/02-shows-episodes-and-audiobooks.txt` | `search --type audiobook`, `show`, `show-episodes`, `episode`, `audiobook`, and `audiobook-chapters`, search-then-act, pagination, empty/malformed/404 handling, and JSON/`--text` parity [CL-1, CL-5, CL-6, CL-7, CL-12] |
 | `scenarios/catalog-library/03-library-and-follow-management.txt` | `track\|album\|show\|episode\|audiobook-saved\|save\|remove` and `artist-following\|follow\|unfollow` across `--uris-file`/stdin `-`, deduplication, 40-URI `/me/library` chunking, cursor pagination, best-effort enrichment, and fail-fast validation [CL-8, CL-9, CL-12] |
+| `scenarios/catalog-library/04-user-and-deprecated.txt` | `user-me`, `user-top` (with shorthand `--time-range` normalization), `track-features`, and `track-recommendations` (`403`/`404` → `DEPRECATED`), empty/malformed/timeout handling, and JSON/`--text` parity [CL-10, CL-11, CL-12] |
 
 ```bash
 bun run harness run scenarios/catalog-library

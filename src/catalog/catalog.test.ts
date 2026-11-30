@@ -6,9 +6,11 @@ import {
   formatArtistLines,
   formatAudiobookChaptersLines,
   formatAudiobookLines,
+  formatAudioFeaturesLines,
   formatEpisodeLines,
   formatFollowedArtistsLines,
   formatLibraryMutationLines,
+  formatRecommendationsLines,
   formatSavedAlbumsLines,
   formatSavedAudiobooksLines,
   formatSavedEpisodesLines,
@@ -17,7 +19,9 @@ import {
   formatSearchResultsLines,
   formatShowEpisodesLines,
   formatShowLines,
+  formatTopItemsLines,
   formatTrackLines,
+  formatUserProfileLines,
 } from "./format.ts";
 import {
   chunkLibraryUris,
@@ -28,9 +32,11 @@ import {
   parseArtistAlbums,
   parseAudiobook,
   parseAudiobookChapters,
+  parseAudioFeatures,
   parseCatalogBatchLines,
   parseEpisode,
   parseFollowedArtists,
+  parseRecommendations,
   parseSavedAlbums,
   parseSavedAudiobooks,
   parseSavedEpisodes,
@@ -39,13 +45,17 @@ import {
   parseSearchResults,
   parseShow,
   parseShowEpisodes,
+  parseTopItems,
   parseTrack,
+  parseUserProfile,
   validateArtistAlbumGroups,
   validateCatalogPagination,
   validateCatalogTarget,
   validateFollowingPagination,
   validateLibraryInputs,
+  validateRecommendationsInput,
   validateSearchInput,
+  validateTopInput,
   validateTrackFindInput,
 } from "./verbs.ts";
 
@@ -755,5 +765,162 @@ describe("Slice 03: library saved lists, followed artists, and 40-URI mutations 
     expect(parseSavedEpisodes({ broken: true }).ok).toBe(false);
     expect(parseSavedAudiobooks({ broken: true }).ok).toBe(false);
     expect(parseFollowedArtists({ broken: true }).ok).toBe(false);
+  });
+});
+
+describe("Slice 04: user profile, top items, audio features, and recommendations (CL-10, CL-11, CL-12, D3, D41, D44, D45)", () => {
+  it("validates user top inputs with shorthand --time-range normalization and recommendations seeds", () => {
+    expect(validateTopInput({ type: "tracks", timeRange: "short", limit: "10", offset: "0" })).toEqual({
+      ok: true,
+      value: { type: "tracks", timeRange: "short_term", limit: 10, offset: 0 },
+    });
+    expect(validateTopInput({ type: "artists", timeRange: "medium" })).toEqual({
+      ok: true,
+      value: { type: "artists", timeRange: "medium_term" },
+    });
+    expect(validateTopInput({ type: "artists", timeRange: "long_term" })).toEqual({
+      ok: true,
+      value: { type: "artists", timeRange: "long_term" },
+    });
+    expect(validateTopInput({ type: "albums" })).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: "Usage: spotify user top <artists|tracks> [--time-range short|medium|long] [--limit N] [--offset N]",
+      },
+    });
+    expect(validateTopInput({ type: "tracks", timeRange: "yearly" })).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message: 'Invalid --time-range "yearly". Must be short, medium, long, short_term, medium_term, or long_term',
+      },
+    });
+
+    expect(validateRecommendationsInput({ seedTracks: "id1, id2", seedGenres: "pop", limit: "25" })).toEqual({
+      ok: true,
+      value: { seedTracks: ["id1", "id2"], seedGenres: ["pop"], limit: 25 },
+    });
+    expect(validateRecommendationsInput({})).toEqual({
+      ok: false,
+      error: {
+        exitCode: 1,
+        code: "INVALID_ARGUMENT",
+        message:
+          "Usage: spotify track recommendations [--seed-tracks <ids>] [--seed-artists <ids>] [--seed-genres <genres>] [--limit <1-100>]",
+      },
+    });
+    expect(validateRecommendationsInput({ seedGenres: "pop", limit: "101" })).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "--limit must be an integer between 1 and 100" },
+    });
+  });
+
+  it("parses and formats user profile, top items, audio features, and recommendations with full parity", () => {
+    const profile = parseUserProfile({
+      id: "jane_listener",
+      uri: "spotify:user:jane_listener",
+      display_name: "Jane Listener",
+      email: "jane@example.com",
+      country: "US",
+      product: "premium",
+      followers: { total: 42 },
+    });
+    expect(profile.ok).toBe(true);
+    if (profile.ok) {
+      expect(formatUserProfileLines(profile.value, "text")).toEqual([
+        "Jane Listener (id=jane_listener)",
+        "Product: premium | Country: US | Followers: 42",
+        "Email: jane@example.com",
+        "URI: spotify:user:jane_listener",
+      ]);
+    }
+
+    const topTracks = parseTopItems(
+      {
+        items: [
+          null,
+          {
+            id: "4cOdK2wGLETKBW3PvgPWqT",
+            uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+            name: "Never Gonna Give You Up",
+            artists: [{ name: "Rick Astley" }],
+            album: { name: "Whenever You Need Somebody" },
+            duration_ms: 213573,
+            explicit: false,
+          },
+        ],
+        total: 1,
+        limit: 5,
+        offset: 0,
+      },
+      "tracks",
+    );
+    expect(topTracks.ok).toBe(true);
+    if (topTracks.ok) {
+      expect(formatTopItemsLines(topTracks.value, "text")).toEqual([
+        "Top tracks (1-1 of 1):",
+        "1. Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody, 3:34) [id=4cOdK2wGLETKBW3PvgPWqT]",
+      ]);
+    }
+
+    const features = parseAudioFeatures({
+      id: "4cOdK2wGLETKBW3PvgPWqT",
+      uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+      danceability: 0.72,
+      energy: 0.94,
+      valence: 0.91,
+      tempo: 113.3,
+      loudness: -11.9,
+      key: 1,
+      mode: 1,
+      acousticness: 0.12,
+      instrumentalness: 0,
+      liveness: 0.15,
+      speechiness: 0.04,
+      duration_ms: 213573,
+      time_signature: 4,
+    });
+    expect(features.ok).toBe(true);
+    if (features.ok) {
+      expect(formatAudioFeaturesLines(features.value, "text")).toEqual([
+        "Audio features (id=4cOdK2wGLETKBW3PvgPWqT):",
+        "Tempo: 113.3 BPM | Key: 1 | Mode: 1 | Time signature: 4 | Duration: 3:34",
+        "Danceability: 0.72 | Energy: 0.94 | Valence: 0.91 | Loudness: -11.9 dB",
+        "Acousticness: 0.12 | Instrumentalness: 0.00 | Liveness: 0.15 | Speechiness: 0.04",
+        "URI: spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+      ]);
+    }
+
+    const recs = parseRecommendations({
+      tracks: [
+        null,
+        {
+          id: "4cOdK2wGLETKBW3PvgPWqT",
+          uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+          name: "Never Gonna Give You Up",
+          artists: [{ name: "Rick Astley" }],
+          album: { name: "Whenever You Need Somebody" },
+          duration_ms: 213573,
+          explicit: false,
+        },
+      ],
+    });
+    expect(recs.ok).toBe(true);
+    if (recs.ok) {
+      expect(formatRecommendationsLines(recs.value, "text")).toEqual([
+        "Recommendations (1 tracks):",
+        "1. Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody, 3:34) [id=4cOdK2wGLETKBW3PvgPWqT]",
+      ]);
+    }
+  });
+
+  it("rejects malformed user profile, top items, audio features, and recommendations payloads with API_ERROR", () => {
+    expect(parseUserProfile({ broken: true }).ok).toBe(false);
+    expect(parseTopItems({ broken: true }, "tracks").ok).toBe(false);
+    expect(parseAudioFeatures({ broken: true }).ok).toBe(false);
+    expect(parseRecommendations({ broken: true }).ok).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import type { ItemSummary, ResolvedMatch } from "../shared/entity.ts";
 import type {
+  AudioFeatures,
   CatalogAlbum,
   CatalogAlbumTrack,
   CatalogArtist,
@@ -12,8 +13,11 @@ import type {
   Chapter,
   FollowedArtistsPage,
   LibraryMutationResult,
+  Recommendations,
   SavedItem,
   SearchResults,
+  TopItemsPage,
+  UserProfile,
 } from "./nouns.ts";
 
 /** Output rendering mode for catalog formatters (D1, I1). */
@@ -624,5 +628,116 @@ export function formatLibraryMutationLines(result: LibraryMutationResult, mode: 
     lines.push(`${result.uris.length} URIs`);
   }
   appendSearchedLines(lines, result.searched);
+  return lines;
+}
+
+/**
+ * Format {@link UserProfile} in JSON or `--text` mode with full field parity (CL-10, D1, D41, I1).
+ *
+ * @param profile - Normalized user profile.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Rendered output lines.
+ */
+export function formatUserProfileLines(profile: UserProfile, mode: CatalogOutputMode): readonly string[] {
+  if (mode === "json") return [JSON.stringify(profile)];
+  const metaParts: string[] = [];
+  if (profile.product !== undefined) metaParts.push(`Product: ${profile.product}`);
+  if (profile.country !== undefined) metaParts.push(`Country: ${profile.country}`);
+  metaParts.push(`Followers: ${profile.followers}`);
+  const lines = [`${profile.display_name} (id=${profile.id})`, metaParts.join(" | ")];
+  if (profile.email !== undefined) {
+    lines.push(`Email: ${profile.email}`);
+  }
+  lines.push(`URI: ${profile.uri}`);
+  return lines;
+}
+
+/**
+ * Format {@link TopItemsPage} (`tracks` or `artists`) in JSON or `--text` mode (CL-10, D1, D41, I1).
+ *
+ * @param page - Normalized top items page.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Rendered output lines.
+ */
+export function formatTopItemsLines(page: TopItemsPage, mode: CatalogOutputMode): readonly string[] {
+  if (mode === "json") return [JSON.stringify(page)];
+  switch (page.type) {
+    case "tracks": {
+      if (page.total === 0) return ["No top tracks"];
+      if (page.items.length === 0) {
+        return [`No top tracks on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`];
+      }
+      const start = page.offset + 1;
+      const end = page.offset + page.items.length;
+      const lines = [`Top tracks (${start}-${end} of ${page.total}):`];
+      page.items.forEach((track, index) => {
+        const artists = track.artists.join(", ");
+        const duration = formatDurationMs(track.duration_ms);
+        lines.push(
+          `${page.offset + index + 1}. ${track.name} - ${artists} (${track.album}, ${duration}) [id=${track.id}]`,
+        );
+      });
+      return lines;
+    }
+    case "artists": {
+      if (page.total === 0) return ["No top artists"];
+      if (page.items.length === 0) {
+        return [`No top artists on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`];
+      }
+      const start = page.offset + 1;
+      const end = page.offset + page.items.length;
+      const lines = [`Top artists (${start}-${end} of ${page.total}):`];
+      page.items.forEach((artist, index) => {
+        const genres = artist.genres.length > 0 ? artist.genres.join(", ") : "none";
+        lines.push(
+          `${page.offset + index + 1}. ${artist.name} (genres=${genres}, followers=${artist.followers}) [id=${artist.id}]`,
+        );
+      });
+      return lines;
+    }
+    default:
+      return page satisfies never;
+  }
+}
+
+/**
+ * Format {@link AudioFeatures} in JSON or `--text` mode with full field parity (CL-11, D1, D3, D45, I1).
+ *
+ * @param features - Normalized audio features.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Rendered output lines.
+ */
+export function formatAudioFeaturesLines(features: AudioFeatures, mode: CatalogOutputMode): readonly string[] {
+  if (mode === "json") return [JSON.stringify(features)];
+  const lines = [
+    `Audio features (id=${features.id}):`,
+    `Tempo: ${features.tempo.toFixed(1)} BPM | Key: ${features.key} | Mode: ${features.mode} | Time signature: ${features.time_signature} | Duration: ${formatDurationMs(features.duration_ms)}`,
+    `Danceability: ${features.danceability.toFixed(2)} | Energy: ${features.energy.toFixed(2)} | Valence: ${features.valence.toFixed(2)} | Loudness: ${features.loudness.toFixed(1)} dB`,
+    `Acousticness: ${features.acousticness.toFixed(2)} | Instrumentalness: ${features.instrumentalness.toFixed(2)} | Liveness: ${features.liveness.toFixed(2)} | Speechiness: ${features.speechiness.toFixed(2)}`,
+    `URI: ${features.uri}`,
+  ];
+  appendSearchedLines(lines, features.searched);
+  return lines;
+}
+
+/**
+ * Format {@link Recommendations} in JSON or `--text` mode with full field parity (CL-11, D1, D3, D45, I1).
+ *
+ * @param recommendations - Normalized recommendations list.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Rendered output lines.
+ */
+export function formatRecommendationsLines(
+  recommendations: Recommendations,
+  mode: CatalogOutputMode,
+): readonly string[] {
+  if (mode === "json") return [JSON.stringify(recommendations)];
+  if (recommendations.tracks.length === 0) return ["No recommendations"];
+  const lines = [`Recommendations (${recommendations.tracks.length} tracks):`];
+  recommendations.tracks.forEach((track, index) => {
+    const artists = track.artists.join(", ");
+    const duration = formatDurationMs(track.duration_ms);
+    lines.push(`${index + 1}. ${track.name} - ${artists} (${track.album}, ${duration}) [id=${track.id}]`);
+  });
   return lines;
 }

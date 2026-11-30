@@ -28,10 +28,14 @@ import {
   showSaveCmd,
   showSavedCmd,
   trackCmd,
+  trackFeaturesCmd,
   trackFindCmd,
+  trackRecommendationsCmd,
   trackRemoveCmd,
   trackSaveCmd,
   trackSavedCmd,
+  userMeCmd,
+  userTopCmd,
 } from "./catalog.ts";
 import { clock } from "./clock.ts";
 import { oauth } from "./oauth.ts";
@@ -128,10 +132,14 @@ export const commands: Readonly<Record<string, Command>> = {
   store,
   terminal,
   track: trackCmd,
+  "track-features": trackFeaturesCmd,
   "track-find": trackFindCmd,
+  "track-recommendations": trackRecommendationsCmd,
   "track-remove": trackRemoveCmd,
   "track-save": trackSaveCmd,
   "track-saved": trackSavedCmd,
   transfer: transferCmd,
+  "user-me": userMeCmd,
+  "user-top": userTopCmd,
   volume: volumeCmd,
 };
