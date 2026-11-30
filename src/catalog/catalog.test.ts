@@ -4,7 +4,12 @@ import {
   formatAlbumTracksLines,
   formatArtistAlbumsLines,
   formatArtistLines,
+  formatAudiobookChaptersLines,
+  formatAudiobookLines,
+  formatEpisodeLines,
   formatSearchResultsLines,
+  formatShowEpisodesLines,
+  formatShowLines,
   formatTrackLines,
 } from "./format.ts";
 import {
@@ -12,7 +17,12 @@ import {
   parseAlbumTracks,
   parseArtist,
   parseArtistAlbums,
+  parseAudiobook,
+  parseAudiobookChapters,
+  parseEpisode,
   parseSearchResults,
+  parseShow,
+  parseShowEpisodes,
   parseTrack,
   validateArtistAlbumGroups,
   validateCatalogPagination,
@@ -368,5 +378,140 @@ describe("parseSearchResults, parseTrack, parseAlbum, parseAlbumTracks, parseArt
     expect(parseAlbumTracks({}).ok).toBe(false);
     expect(parseArtist({}).ok).toBe(false);
     expect(parseArtistAlbums({}).ok).toBe(false);
+  });
+});
+
+describe("Slice 02: shows, episodes, audiobooks, and chapters (CL-5..CL-7, CL-12, D40, D42, D45)", () => {
+  it("normalizes and formats show, show episodes, episode, audiobook, and audiobook chapters with null-slot safety", () => {
+    const show = parseShow(
+      {
+        id: "4rOoJ6Egrf8K2IrywzwOMk",
+        uri: "spotify:show:4rOoJ6Egrf8K2IrywzwOMk",
+        name: "Systems Podcast",
+        publisher: "Systems Media",
+        description: "Deep dives into distributed systems",
+        total_episodes: 10,
+        explicit: false,
+      },
+      [
+        {
+          query: "Systems Podcast",
+          match: { type: "show", id: "4rOoJ6Egrf8K2IrywzwOMk", name: "Systems Podcast", publisher: "Systems Media" },
+        },
+      ],
+    );
+    expect(show.ok).toBe(true);
+    if (show.ok) {
+      expect(formatShowLines(show.value, "text")).toEqual([
+        "Systems Podcast - Systems Media",
+        "Episodes: 10 | Explicit: no",
+        "Description: Deep dives into distributed systems",
+        "URI: spotify:show:4rOoJ6Egrf8K2IrywzwOMk",
+        'Searched: "Systems Podcast" -> Systems Podcast (4rOoJ6Egrf8K2IrywzwOMk)',
+      ]);
+    }
+
+    const episodes = parseShowEpisodes({
+      items: [
+        null,
+        {
+          id: "512ojhOuo1ktJprKbVcKyQ",
+          uri: "spotify:episode:512ojhOuo1ktJprKbVcKyQ",
+          name: "Episode 1: Distributed Systems",
+          description: "Consensus protocols explained",
+          duration_ms: 1800000,
+          release_date: "2026-01-10",
+          explicit: false,
+        },
+      ],
+      total: 1,
+      limit: 20,
+      offset: 0,
+    });
+    expect(episodes.ok).toBe(true);
+    if (episodes.ok) {
+      expect(episodes.value.items).toHaveLength(1);
+      expect(formatShowEpisodesLines(episodes.value, "text")).toEqual([
+        "Show episodes (1-1 of 1):",
+        "1. Episode 1: Distributed Systems (2026-01-10, 30:00) [id=512ojhOuo1ktJprKbVcKyQ]",
+      ]);
+    }
+
+    const episode = parseEpisode({
+      id: "512ojhOuo1ktJprKbVcKyQ",
+      uri: "spotify:episode:512ojhOuo1ktJprKbVcKyQ",
+      name: "Episode 1: Distributed Systems",
+      show: { name: "Systems Podcast" },
+      description: "Consensus protocols explained",
+      duration_ms: 1800000,
+      release_date: "2026-01-10",
+      explicit: false,
+    });
+    expect(episode.ok).toBe(true);
+    if (episode.ok) {
+      expect(formatEpisodeLines(episode.value, "text")).toEqual([
+        "Episode 1: Distributed Systems - Systems Podcast",
+        "Released: 2026-01-10 | Duration: 30:00 | Explicit: no",
+        "Description: Consensus protocols explained",
+        "URI: spotify:episode:512ojhOuo1ktJprKbVcKyQ",
+      ]);
+    }
+
+    const audiobook = parseAudiobook({
+      id: "7iHfbu1YPACw6oZPAFJtqe",
+      uri: "spotify:audiobook:7iHfbu1YPACw6oZPAFJtqe",
+      name: "Designing Data-Intensive Applications",
+      authors: [{ name: "Martin Kleppmann" }],
+      narrators: [{ name: "Alex Reader" }],
+      publisher: "O'Reilly Media",
+      description: "Reliable, scalable, and maintainable systems",
+      total_chapters: 12,
+      explicit: false,
+    });
+    expect(audiobook.ok).toBe(true);
+    if (audiobook.ok) {
+      expect(formatAudiobookLines(audiobook.value, "text")).toEqual([
+        "Designing Data-Intensive Applications - Martin Kleppmann",
+        "Narrators: Alex Reader | Publisher: O'Reilly Media",
+        "Chapters: 12 | Explicit: no",
+        "Description: Reliable, scalable, and maintainable systems",
+        "URI: spotify:audiobook:7iHfbu1YPACw6oZPAFJtqe",
+      ]);
+    }
+
+    const chapters = parseAudiobookChapters({
+      items: [
+        null,
+        {
+          id: "0D5wENdkdwbqlrHoaJ9g29",
+          uri: "spotify:chapter:0D5wENdkdwbqlrHoaJ9g29",
+          name: "Chapter 1: Reliable, Scalable, and Maintainable Applications",
+          chapter_number: 1,
+          description: "Overview",
+          duration_ms: 2700000,
+          release_date: "2017-03-16",
+          explicit: false,
+        },
+      ],
+      total: 1,
+      limit: 20,
+      offset: 0,
+    });
+    expect(chapters.ok).toBe(true);
+    if (chapters.ok) {
+      expect(chapters.value.items).toHaveLength(1);
+      expect(formatAudiobookChaptersLines(chapters.value, "text")).toEqual([
+        "Audiobook chapters (1-1 of 1):",
+        "1. Chapter 1: Reliable, Scalable, and Maintainable Applications (45:00) [id=0D5wENdkdwbqlrHoaJ9g29]",
+      ]);
+    }
+  });
+
+  it("rejects malformed show, episode, audiobook, and chapter payloads with API_ERROR", () => {
+    expect(parseShow({ broken: true }).ok).toBe(false);
+    expect(parseShowEpisodes({ broken: true }).ok).toBe(false);
+    expect(parseEpisode({ broken: true }).ok).toBe(false);
+    expect(parseAudiobook({ broken: true }).ok).toBe(false);
+    expect(parseAudiobookChapters({ broken: true }).ok).toBe(false);
   });
 });

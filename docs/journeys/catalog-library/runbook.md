@@ -18,6 +18,7 @@ Every external system is mocked in memory and starts from its fixtures; `reset` 
 | Scenario | Shows |
 |---|---|
 | `scenarios/catalog-library/01-search-and-core-reads.txt` | `search` (multi-type + null-slot removal), `track`, `track-find`, `album`, `album-tracks`, `artist`, and `artist-albums` (`--include-groups`), search-then-act `searched`, strict validation, error mapping, and JSON/`--text` parity [CL-1, CL-2, CL-3, CL-4, CL-12] |
+| `scenarios/catalog-library/02-shows-episodes-and-audiobooks.txt` | `search --type audiobook`, `show`, `show-episodes`, `episode`, `audiobook`, and `audiobook-chapters`, search-then-act, pagination, empty/malformed/404 handling, and JSON/`--text` parity [CL-1, CL-5, CL-6, CL-7, CL-12] |
 
 ```bash
 bun run harness run scenarios/catalog-library

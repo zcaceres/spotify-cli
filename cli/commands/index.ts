@@ -1,7 +1,20 @@
 import type { Command } from "../command.ts";
 import { apiRequest, authLogin, authLogout, authStatusCmd } from "./auth.ts";
 import { browser } from "./browser.ts";
-import { albumCmd, albumTracksCmd, artistAlbumsCmd, artistCmd, searchCmd, trackCmd, trackFindCmd } from "./catalog.ts";
+import {
+  albumCmd,
+  albumTracksCmd,
+  artistAlbumsCmd,
+  artistCmd,
+  audiobookChaptersCmd,
+  audiobookCmd,
+  episodeCmd,
+  searchCmd,
+  showCmd,
+  showEpisodesCmd,
+  trackCmd,
+  trackFindCmd,
+} from "./catalog.ts";
 import { clock } from "./clock.ts";
 import { oauth } from "./oauth.ts";
 import {
@@ -45,12 +58,15 @@ export const commands: Readonly<Record<string, Command>> = {
   "api-request": apiRequest,
   artist: artistCmd,
   "artist-albums": artistAlbumsCmd,
+  audiobook: audiobookCmd,
+  "audiobook-chapters": audiobookChaptersCmd,
   "auth-login": authLogin,
   "auth-status": authStatusCmd,
   "auth-logout": authLogout,
   browser,
   clock,
   devices: devicesCmd,
+  episode: episodeCmd,
   next: nextCmd,
   now: nowCmd,
   oauth,
@@ -72,6 +88,8 @@ export const commands: Readonly<Record<string, Command>> = {
   repeat: repeatCmd,
   search: searchCmd,
   seek: seekCmd,
+  show: showCmd,
+  "show-episodes": showEpisodesCmd,
   shuffle: shuffleCmd,
   spotify,
   store,

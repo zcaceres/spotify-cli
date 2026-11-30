@@ -28,7 +28,8 @@ export type ItemSummary =
   | { readonly type: "album"; readonly id: string; readonly name: string; readonly artist: string }
   | { readonly type: "artist"; readonly id: string; readonly name: string }
   | { readonly type: "playlist"; readonly id: string; readonly name: string; readonly owner: string }
-  | { readonly type: "show"; readonly id: string; readonly name: string; readonly publisher: string };
+  | { readonly type: "show"; readonly id: string; readonly name: string; readonly publisher: string }
+  | { readonly type: "audiobook"; readonly id: string; readonly name: string; readonly authors: string };
 
 /** Top catalog match resolved via search-then-act (D7, D10, D12). */
 export type ResolvedMatch = {

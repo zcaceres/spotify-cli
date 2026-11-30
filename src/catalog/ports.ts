@@ -26,6 +26,24 @@ export type ListArtistAlbumsOptions = CatalogPagination & {
 /** Fetch raw Spotify JSON for `GET /artists/{id}/albums`. */
 export type ListArtistAlbums = (id: string, options: ListArtistAlbumsOptions) => Promise<Result<unknown, CatalogError>>;
 
+/** Fetch raw Spotify JSON for `GET /shows/{id}`. */
+export type GetShow = (id: string) => Promise<Result<unknown, CatalogError>>;
+
+/** Fetch raw Spotify JSON for `GET /shows/{id}/episodes`. */
+export type ListShowEpisodes = (id: string, pagination: CatalogPagination) => Promise<Result<unknown, CatalogError>>;
+
+/** Fetch raw Spotify JSON for `GET /episodes/{id}`. */
+export type GetEpisode = (id: string) => Promise<Result<unknown, CatalogError>>;
+
+/** Fetch raw Spotify JSON for `GET /audiobooks/{id}`. */
+export type GetAudiobook = (id: string) => Promise<Result<unknown, CatalogError>>;
+
+/** Fetch raw Spotify JSON for `GET /audiobooks/{id}/chapters`. */
+export type ListAudiobookChapters = (
+  id: string,
+  pagination: CatalogPagination,
+) => Promise<Result<unknown, CatalogError>>;
+
 /** Search Spotify for the top non-null catalog item matching a query and type (D42). */
 export type SearchTopCatalogItem = (
   query: string,

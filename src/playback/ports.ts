@@ -68,7 +68,7 @@ export type AddToQueue = (request: QueueAddRequest) => Promise<Result<void, Play
 export type SearchTopItem = (
   query: string,
   type: PlayTargetType,
-) => Promise<Result<ItemSummary | undefined, PlaybackError>>;
+) => Promise<Result<Extract<ItemSummary, { readonly type: PlayTargetType }> | undefined, PlaybackError>>;
 
 /** Port to fetch a normalized {@link ItemSummary} for best-effort enrichment (D12, D27, I8). */
 export type LookupItemSummary = (

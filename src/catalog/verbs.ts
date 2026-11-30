@@ -8,12 +8,16 @@ import {
   type CatalogAlbumTrack,
   type CatalogArtist,
   type CatalogArtistAlbum,
+  type CatalogAudiobook,
   type CatalogEntityType,
+  type CatalogEpisode,
   type CatalogError,
   type CatalogPage,
   type CatalogPagination,
+  type CatalogShow,
   type CatalogTarget,
   type CatalogTrack,
+  type Chapter,
   type RawCatalogPagination,
   type RawSearchInput,
   type RawTrackFindInput,
@@ -133,6 +137,50 @@ const RawSearchAudiobookSchema = z.object({
   name: z.string(),
   authors: z.array(z.object({ name: z.string() })).optional(),
   total_chapters: z.number().optional(),
+});
+
+const RawShowSchema = z.object({
+  id: z.string(),
+  uri: z.string().optional(),
+  name: z.string(),
+  publisher: z.string().optional(),
+  description: z.string().nullable().optional(),
+  total_episodes: z.number().optional(),
+  explicit: z.boolean().optional(),
+});
+
+const RawEpisodeSchema = z.object({
+  id: z.string(),
+  uri: z.string().optional(),
+  name: z.string(),
+  show: z.object({ name: z.string() }).nullable().optional(),
+  description: z.string().nullable().optional(),
+  duration_ms: z.number(),
+  release_date: z.string().optional(),
+  explicit: z.boolean().optional(),
+});
+
+const RawAudiobookSchema = z.object({
+  id: z.string(),
+  uri: z.string().optional(),
+  name: z.string(),
+  authors: z.array(z.object({ name: z.string() })).optional(),
+  narrators: z.array(z.object({ name: z.string() })).optional(),
+  publisher: z.string().optional(),
+  description: z.string().nullable().optional(),
+  total_chapters: z.number().optional(),
+  explicit: z.boolean().optional(),
+});
+
+const RawChapterSchema = z.object({
+  id: z.string(),
+  uri: z.string().optional(),
+  name: z.string(),
+  chapter_number: z.number().optional(),
+  description: z.string().nullable().optional(),
+  duration_ms: z.number(),
+  release_date: z.string().optional(),
+  explicit: z.boolean().optional(),
 });
 
 const RawPageEnvelopeSchema = z.object({
@@ -698,6 +746,173 @@ export function parseArtistAlbums(
       album_type: parsed.data.album_type ?? "album",
       release_date: parsed.data.release_date ?? "",
       total_tracks: parsed.data.total_tracks ?? 0,
+    });
+  }
+  return ok({
+    items,
+    total: envelope.data.total,
+    limit: envelope.data.limit,
+    offset: envelope.data.offset,
+    ...(searched !== undefined && searched.length > 0 ? { searched } : {}),
+  });
+}
+
+/**
+ * Validate and normalize a raw Spotify `GET /shows/{id}` object into {@link CatalogShow} (CL-5, D5, D40, I2).
+ *
+ * @param raw - Untrusted JSON body from Spotify.
+ * @param searched - Optional search-then-act trace.
+ * @returns Normalized {@link CatalogShow} or `API_ERROR`.
+ */
+export function parseShow(raw: unknown, searched?: readonly ResolvedMatch[]): Result<CatalogShow, CatalogError> {
+  const parsed = RawShowSchema.safeParse(raw);
+  if (!parsed.success) {
+    return err(apiErrorResult("Invalid show response from Spotify"));
+  }
+  const data = parsed.data;
+  return ok({
+    id: data.id,
+    uri: data.uri ?? `spotify:show:${data.id}`,
+    name: data.name,
+    publisher: data.publisher ?? "unknown",
+    description: data.description ?? "",
+    total_episodes: data.total_episodes ?? 0,
+    explicit: data.explicit ?? false,
+    ...(searched !== undefined && searched.length > 0 ? { searched } : {}),
+  });
+}
+
+/**
+ * Validate and normalize a raw Spotify `GET /shows/{id}/episodes` page, dropping `null` slots cleanly (CL-5, D5, D40, I2).
+ *
+ * @param raw - Untrusted JSON body from Spotify.
+ * @param searched - Optional search-then-act trace.
+ * @returns Normalized {@link CatalogPage} of {@link CatalogEpisode} or `API_ERROR`.
+ */
+export function parseShowEpisodes(
+  raw: unknown,
+  searched?: readonly ResolvedMatch[],
+): Result<CatalogPage<CatalogEpisode>, CatalogError> {
+  const envelope = RawPageEnvelopeSchema.safeParse(raw);
+  if (!envelope.success) {
+    return err(apiErrorResult("Invalid show episodes response from Spotify"));
+  }
+  const items: CatalogEpisode[] = [];
+  for (const rawItem of envelope.data.items) {
+    if (rawItem === null || rawItem === undefined) continue;
+    const parsed = RawEpisodeSchema.safeParse(rawItem);
+    if (!parsed.success) {
+      return err(apiErrorResult("Invalid show episodes response from Spotify"));
+    }
+    const data = parsed.data;
+    items.push({
+      id: data.id,
+      uri: data.uri ?? `spotify:episode:${data.id}`,
+      name: data.name,
+      ...(data.show?.name !== undefined ? { show: data.show.name } : {}),
+      description: data.description ?? "",
+      duration_ms: data.duration_ms,
+      release_date: data.release_date ?? "",
+      explicit: data.explicit ?? false,
+    });
+  }
+  return ok({
+    items,
+    total: envelope.data.total,
+    limit: envelope.data.limit,
+    offset: envelope.data.offset,
+    ...(searched !== undefined && searched.length > 0 ? { searched } : {}),
+  });
+}
+
+/**
+ * Validate and normalize a raw Spotify `GET /episodes/{id}` object into {@link CatalogEpisode} (CL-6, D5, D40, I2).
+ *
+ * @param raw - Untrusted JSON body from Spotify.
+ * @param searched - Optional search-then-act trace.
+ * @returns Normalized {@link CatalogEpisode} or `API_ERROR`.
+ */
+export function parseEpisode(raw: unknown, searched?: readonly ResolvedMatch[]): Result<CatalogEpisode, CatalogError> {
+  const parsed = RawEpisodeSchema.safeParse(raw);
+  if (!parsed.success) {
+    return err(apiErrorResult("Invalid episode response from Spotify"));
+  }
+  const data = parsed.data;
+  return ok({
+    id: data.id,
+    uri: data.uri ?? `spotify:episode:${data.id}`,
+    name: data.name,
+    ...(data.show?.name !== undefined ? { show: data.show.name } : {}),
+    description: data.description ?? "",
+    duration_ms: data.duration_ms,
+    release_date: data.release_date ?? "",
+    explicit: data.explicit ?? false,
+    ...(searched !== undefined && searched.length > 0 ? { searched } : {}),
+  });
+}
+
+/**
+ * Validate and normalize a raw Spotify `GET /audiobooks/{id}` object into {@link CatalogAudiobook} (CL-7, D5, D40, I2).
+ *
+ * @param raw - Untrusted JSON body from Spotify.
+ * @param searched - Optional search-then-act trace.
+ * @returns Normalized {@link CatalogAudiobook} or `API_ERROR`.
+ */
+export function parseAudiobook(
+  raw: unknown,
+  searched?: readonly ResolvedMatch[],
+): Result<CatalogAudiobook, CatalogError> {
+  const parsed = RawAudiobookSchema.safeParse(raw);
+  if (!parsed.success) {
+    return err(apiErrorResult("Invalid audiobook response from Spotify"));
+  }
+  const data = parsed.data;
+  return ok({
+    id: data.id,
+    uri: data.uri ?? `spotify:audiobook:${data.id}`,
+    name: data.name,
+    authors: data.authors?.map((author) => author.name) ?? [],
+    narrators: data.narrators?.map((narrator) => narrator.name) ?? [],
+    publisher: data.publisher ?? "unknown",
+    description: data.description ?? "",
+    total_chapters: data.total_chapters ?? 0,
+    explicit: data.explicit ?? false,
+    ...(searched !== undefined && searched.length > 0 ? { searched } : {}),
+  });
+}
+
+/**
+ * Validate and normalize a raw Spotify `GET /audiobooks/{id}/chapters` page, dropping `null` slots cleanly (CL-7, D5, D40, D45, I2).
+ *
+ * @param raw - Untrusted JSON body from Spotify.
+ * @param searched - Optional search-then-act trace.
+ * @returns Normalized {@link CatalogPage} of {@link Chapter} or `API_ERROR`.
+ */
+export function parseAudiobookChapters(
+  raw: unknown,
+  searched?: readonly ResolvedMatch[],
+): Result<CatalogPage<Chapter>, CatalogError> {
+  const envelope = RawPageEnvelopeSchema.safeParse(raw);
+  if (!envelope.success) {
+    return err(apiErrorResult("Invalid audiobook chapters response from Spotify"));
+  }
+  const items: Chapter[] = [];
+  for (const rawItem of envelope.data.items) {
+    if (rawItem === null || rawItem === undefined) continue;
+    const parsed = RawChapterSchema.safeParse(rawItem);
+    if (!parsed.success) {
+      return err(apiErrorResult("Invalid audiobook chapters response from Spotify"));
+    }
+    const data = parsed.data;
+    items.push({
+      id: data.id,
+      uri: data.uri ?? `spotify:chapter:${data.id}`,
+      name: data.name,
+      chapter_number: data.chapter_number ?? items.length + 1,
+      description: data.description ?? "",
+      duration_ms: data.duration_ms,
+      release_date: data.release_date ?? "",
+      explicit: data.explicit ?? false,
     });
   }
   return ok({

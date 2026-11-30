@@ -4,7 +4,12 @@ import {
   formatAlbumTracksLines,
   formatArtistAlbumsLines,
   formatArtistLines,
+  formatAudiobookChaptersLines,
+  formatAudiobookLines,
+  formatEpisodeLines,
   formatSearchResultsLines,
+  formatShowEpisodesLines,
+  formatShowLines,
   formatTrackLines,
 } from "../../src/catalog/format.ts";
 import {
@@ -18,7 +23,12 @@ import {
   parseAlbumTracks,
   parseArtist,
   parseArtistAlbums,
+  parseAudiobook,
+  parseAudiobookChapters,
+  parseEpisode,
   parseSearchResults,
+  parseShow,
+  parseShowEpisodes,
   parseTrack,
   validateArtistAlbumGroups,
   validateCatalogPagination,
@@ -353,5 +363,167 @@ export const artistAlbumsCmd: Command = {
     const parsed = parseArtistAlbums(fetched.value, resolved.value.searched);
     if (!parsed.ok) return err(formatCatalogError(parsed.error));
     return ok(formatArtistAlbumsLines(parsed.value, mode));
+  },
+};
+
+/** Domain command: `show <target> [--text]`. */
+export const showCmd: Command = {
+  kind: "domain",
+  usage: "show <id|uri|url|query> [--text[=true|false]]",
+  summary: "get normalized podcast show details by URI, URL, ID, or search query (CL-5)",
+  run: async (args, world) => {
+    const parsedArgs = parseCommandArgs(args, new Set());
+    if (!parsedArgs.ok) return parsedArgs;
+    const { positionals, mode } = parsedArgs.value;
+    if (positionals.length > 1) {
+      return err(`[1/INVALID_ARGUMENT] Unexpected argument: ${positionals[1]}`);
+    }
+
+    const target = validateCatalogTarget(positionals[0], "show", "Usage: spotify show <id|uri|url|query>");
+    if (!target.ok) return err(formatCatalogError(target.error));
+
+    const resolved = await resolveCatalogTarget(target.value, "show", world);
+    if (!resolved.ok) return resolved;
+
+    const fetched = await world.spotifyApi.getShow(resolved.value.id);
+    if (!fetched.ok) return err(formatCatalogError(fetched.error));
+
+    const parsed = parseShow(fetched.value, resolved.value.searched);
+    if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    return ok(formatShowLines(parsed.value, mode));
+  },
+};
+
+/** Domain command: `show-episodes <target> [--limit <1-50>] [--offset <n>] [--text]`. */
+export const showEpisodesCmd: Command = {
+  kind: "domain",
+  usage: "show-episodes <id|uri|url|query> [--limit <1-50>] [--offset <n>] [--text[=true|false]]",
+  summary: "list episodes for a podcast show with pagination (CL-5)",
+  run: async (args, world) => {
+    const parsedArgs = parseCommandArgs(args, new Set(["limit", "offset"]));
+    if (!parsedArgs.ok) return parsedArgs;
+    const { positionals, flags, mode } = parsedArgs.value;
+    if (positionals.length > 1) {
+      return err(`[1/INVALID_ARGUMENT] Unexpected argument: ${positionals[1]}`);
+    }
+
+    const target = validateCatalogTarget(positionals[0], "show", "Usage: spotify show episodes <id|uri|url|query>");
+    if (!target.ok) return err(formatCatalogError(target.error));
+
+    const pagination = validateCatalogPagination(
+      {
+        ...(flags.limit !== undefined ? { limit: flags.limit } : {}),
+        ...(flags.offset !== undefined ? { offset: flags.offset } : {}),
+      },
+      CATALOG_MAX_PAGE_LIMIT,
+    );
+    if (!pagination.ok) return err(formatCatalogError(pagination.error));
+
+    const resolved = await resolveCatalogTarget(target.value, "show", world);
+    if (!resolved.ok) return resolved;
+
+    const fetched = await world.spotifyApi.listShowEpisodes(resolved.value.id, pagination.value);
+    if (!fetched.ok) return err(formatCatalogError(fetched.error));
+
+    const parsed = parseShowEpisodes(fetched.value, resolved.value.searched);
+    if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    return ok(formatShowEpisodesLines(parsed.value, mode));
+  },
+};
+
+/** Domain command: `episode <target> [--text]`. */
+export const episodeCmd: Command = {
+  kind: "domain",
+  usage: "episode <id|uri|url|query> [--text[=true|false]]",
+  summary: "get normalized podcast episode details by URI, URL, ID, or search query (CL-6)",
+  run: async (args, world) => {
+    const parsedArgs = parseCommandArgs(args, new Set());
+    if (!parsedArgs.ok) return parsedArgs;
+    const { positionals, mode } = parsedArgs.value;
+    if (positionals.length > 1) {
+      return err(`[1/INVALID_ARGUMENT] Unexpected argument: ${positionals[1]}`);
+    }
+
+    const target = validateCatalogTarget(positionals[0], "episode", "Usage: spotify episode <id|uri|url|query>");
+    if (!target.ok) return err(formatCatalogError(target.error));
+
+    const resolved = await resolveCatalogTarget(target.value, "episode", world);
+    if (!resolved.ok) return resolved;
+
+    const fetched = await world.spotifyApi.getEpisode(resolved.value.id);
+    if (!fetched.ok) return err(formatCatalogError(fetched.error));
+
+    const parsed = parseEpisode(fetched.value, resolved.value.searched);
+    if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    return ok(formatEpisodeLines(parsed.value, mode));
+  },
+};
+
+/** Domain command: `audiobook <target> [--text]`. */
+export const audiobookCmd: Command = {
+  kind: "domain",
+  usage: "audiobook <id|uri|url|query> [--text[=true|false]]",
+  summary: "get normalized audiobook details by URI, URL, ID, or search query (CL-7)",
+  run: async (args, world) => {
+    const parsedArgs = parseCommandArgs(args, new Set());
+    if (!parsedArgs.ok) return parsedArgs;
+    const { positionals, mode } = parsedArgs.value;
+    if (positionals.length > 1) {
+      return err(`[1/INVALID_ARGUMENT] Unexpected argument: ${positionals[1]}`);
+    }
+
+    const target = validateCatalogTarget(positionals[0], "audiobook", "Usage: spotify audiobook <id|uri|url|query>");
+    if (!target.ok) return err(formatCatalogError(target.error));
+
+    const resolved = await resolveCatalogTarget(target.value, "audiobook", world);
+    if (!resolved.ok) return resolved;
+
+    const fetched = await world.spotifyApi.getAudiobook(resolved.value.id);
+    if (!fetched.ok) return err(formatCatalogError(fetched.error));
+
+    const parsed = parseAudiobook(fetched.value, resolved.value.searched);
+    if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    return ok(formatAudiobookLines(parsed.value, mode));
+  },
+};
+
+/** Domain command: `audiobook-chapters <target> [--limit <1-50>] [--offset <n>] [--text]`. */
+export const audiobookChaptersCmd: Command = {
+  kind: "domain",
+  usage: "audiobook-chapters <id|uri|url|query> [--limit <1-50>] [--offset <n>] [--text[=true|false]]",
+  summary: "list chapters for an audiobook with pagination (CL-7)",
+  run: async (args, world) => {
+    const parsedArgs = parseCommandArgs(args, new Set(["limit", "offset"]));
+    if (!parsedArgs.ok) return parsedArgs;
+    const { positionals, flags, mode } = parsedArgs.value;
+    if (positionals.length > 1) {
+      return err(`[1/INVALID_ARGUMENT] Unexpected argument: ${positionals[1]}`);
+    }
+
+    const target = validateCatalogTarget(
+      positionals[0],
+      "audiobook",
+      "Usage: spotify audiobook chapters <id|uri|url|query>",
+    );
+    if (!target.ok) return err(formatCatalogError(target.error));
+
+    const pagination = validateCatalogPagination(
+      {
+        ...(flags.limit !== undefined ? { limit: flags.limit } : {}),
+        ...(flags.offset !== undefined ? { offset: flags.offset } : {}),
+      },
+      CATALOG_MAX_PAGE_LIMIT,
+    );
+    if (!pagination.ok) return err(formatCatalogError(pagination.error));
+
+    const resolved = await resolveCatalogTarget(target.value, "audiobook", world);
+    if (!resolved.ok) return resolved;
+
+    const fetched = await world.spotifyApi.listAudiobookChapters(resolved.value.id, pagination.value);
+    if (!fetched.ok) return err(formatCatalogError(fetched.error));
+
+    const parsed = parseAudiobookChapters(fetched.value, resolved.value.searched);
+    if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    return ok(formatAudiobookChaptersLines(parsed.value, mode));
   },
 };
