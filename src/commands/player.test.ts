@@ -1,23 +1,44 @@
 import { describe, expect, test } from "bun:test";
 import { ErrorCode, ExitCode, SpotifyCliError } from "../errors.js";
+import { createLocalStoreMock } from "../integrations/local-store/mock.ts";
+import { createCacheSession } from "../integrations/local-store/real-cache.ts";
 import { createSpotifyApiMock } from "../integrations/spotify-api/mock.ts";
 import type { ParsedArgs } from "./index.js";
 import { createPlaybackCommands } from "./player.js";
 
-function args(positional: string[] = [], flags: Record<string, string> = {}): ParsedArgs {
-  return { positional, flags, multiFlags: {} };
+function args(positional: string[] = [], flags: Record<string, string> = {}, noCache = false): ParsedArgs {
+  return { positional, flags, multiFlags: {}, noCache };
 }
 
 function setup() {
   const api = createSpotifyApiMock();
+  const store = createLocalStoreMock();
+  let nowMs = 1_767_603_600_000;
   const outputs: unknown[] = [];
   const handlers = createPlaybackCommands({
     playback: api,
     writeOutput: (data) => {
       outputs.push(data);
     },
+    createCacheSession: (bypass) =>
+      createCacheSession(
+        {
+          readCache: store.readCache,
+          writeCache: store.writeCache,
+          now: () => nowMs,
+        },
+        bypass,
+      ),
   });
-  return { api, outputs, handlers };
+  return {
+    api,
+    store,
+    outputs,
+    handlers,
+    advanceMs: (delta: number) => {
+      nowMs += delta;
+    },
+  };
 }
 
 describe("player state & now commands (PB-1, PB-12, D24, D26, D28)", () => {
@@ -225,5 +246,22 @@ describe("queue, queue add, devices, and recent commands (PB-2, PB-3, PB-4, PB-1
       /Cannot specify both/,
     );
     await expect(handlers.recentCommand(args([], { limit: "51" }))).rejects.toThrow(/between 1 and 50/);
+  });
+
+  test("reuses warm Metadata Cache on playback enrichment and skips cache I/O with --no-cache (CA-5, CA-6)", async () => {
+    const { api, store, handlers } = setup();
+    await handlers.playCommand(args(["spotify:track:4cOdK2wGLETKBW3PvgPWqT"]));
+    expect(api.callCount()).toBe(2); // startPlayback + lookupItemSummary
+    expect(store.cacheWriteCount()).toBe(1);
+
+    await handlers.queueAddCommand(args(["spotify:track:4cOdK2wGLETKBW3PvgPWqT"]));
+    expect(api.callCount()).toBe(3); // addToQueue only (0 lookup)
+
+    const readsBefore = store.cacheReadCount();
+    const writesBefore = store.cacheWriteCount();
+    await handlers.queueAddCommand(args(["spotify:track:4cOdK2wGLETKBW3PvgPWqT"], {}, true));
+    expect(api.callCount()).toBe(5); // addToQueue + live lookup
+    expect(store.cacheReadCount()).toBe(readsBefore);
+    expect(store.cacheWriteCount()).toBe(writesBefore);
   });
 });

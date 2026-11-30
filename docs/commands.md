@@ -31,6 +31,14 @@ The flag can appear anywhere in the command. Text errors include the error code:
 Error: Unknown command: foo [UNKNOWN_COMMAND]
 ```
 
+### `--no-cache` flag <Badge type="info" text="GLOBAL" />
+
+Add `--no-cache` (or `--no-cache=true` / `--no-cache=false`) to any command to perform a pure zero-I/O bypass of the local metadata cache (`~/.spotify-cli/cache.json`), skipping both cache reads and cache writes. Invalid values (e.g. `--no-cache=bogus`) fail fast with exit code `1` (`INVALID_ARGUMENT`).
+
+```sh
+$ spotify track save spotify:track:4cOdK2wGLETKBW3PvgPWqT --no-cache
+```
+
 ## Authentication <Badge type="tip" text="3 commands" />
 
 Manage OAuth tokens and sessions. Auth data stays local (`~/.spotify-cli/tokens.json`, `0o600`).
@@ -804,6 +812,45 @@ $ spotify unfollow [<id|uri|url|query>...] [--uris-file <path>] [-]
 ```
 
 </div>
+
+## Metadata Cache <Badge type="tip" text="2 commands" />
+
+`spotify-cli` caches normalized item summaries locally at `~/.spotify-cli/cache.json` (`version: 2`, `<type>:<id>` keys, 500-entry sliding LRU, fixed 30-day TTL, `0o600` atomic writes) from direct single-item reads, search-then-act, and mutation enrichment so repeated mutations skip redundant Spotify metadata lookups. Pass global `--no-cache` to bypass both reads and writes.
+
+### cache status <Badge type="info" text="CACHE" />
+
+Inspect local metadata cache state (`ready`, `empty`, or `corrupted`), entry and expired counts, capacity, TTL, and path. Always exits `0`.
+
+```sh
+$ spotify cache status
+```
+
+**OUTPUT**
+
+```json
+{
+  "status": "ready",
+  "entries": 42,
+  "expired_entries": 2,
+  "max_entries": 500,
+  "ttl_days": 30,
+  "path": "~/.spotify-cli/cache.json"
+}
+```
+
+### cache clear <Badge type="info" text="CACHE" />
+
+Delete `~/.spotify-cli/cache.json` idempotently. Exits `0` with `cleared_entries: 0` when already missing or corrupted, and fails with `API_ERROR` (exit code `3`) only if deleting an existing file fails at the OS level.
+
+```sh
+$ spotify cache clear
+```
+
+**OUTPUT**
+
+```json
+{ "status": "cleared", "cleared_entries": 42 }
+```
 
 ## Exit Codes
 

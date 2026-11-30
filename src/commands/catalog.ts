@@ -53,6 +53,11 @@ import {
   validateTrackFindInput,
 } from "../catalog/verbs.ts";
 import { apiError, argsError, ErrorCode, networkError, type SpotifyCliError } from "../errors.js";
+import {
+  type CreateCacheSession,
+  createRealCacheSessionFactory,
+  rememberCacheSummaries,
+} from "../integrations/local-store/real-cache.ts";
 import { createRealSpotifyCatalog, type RealSpotifyCatalog } from "../integrations/spotify-api/real-catalog.ts";
 import { output as defaultOutput } from "../output.js";
 import type { ItemSummary, ResolvedMatch } from "../shared/entity.ts";
@@ -68,6 +73,8 @@ export interface CatalogCommandDeps {
   readonly readStdin: () => string;
   /** Structured CLI output sink (defaults to {@link defaultOutput}). */
   readonly writeOutput: (data: unknown) => void;
+  /** Per-command Metadata Cache session factory (defaults to real `~/.spotify-cli/cache.json`). */
+  readonly createCacheSession: CreateCacheSession;
 }
 
 /** Complete set of catalog, library, follow, user, and deprecated CLI handlers produced by {@link createCatalogCommands}. */
@@ -190,6 +197,7 @@ function defaultDeps(): CatalogCommandDeps {
     readFile: (path) => readFileSync(path, "utf8"),
     readStdin: () => readFileSync(0, "utf8"),
     writeOutput: defaultOutput,
+    createCacheSession: createRealCacheSessionFactory(),
   };
 }
 
@@ -258,24 +266,36 @@ async function resolveCatalogTarget(
 async function enrichLibraryItems(
   items: readonly ResolvedLibraryItem[],
   deps: CatalogCommandDeps,
+  noCache: boolean,
 ): Promise<readonly ItemSummary[] | undefined> {
   if (items.length === 0) return undefined;
+  const cache = deps.createCacheSession(noCache);
   const summaries: ItemSummary[] = [];
   for (const item of items) {
     if (item.summary !== undefined) {
+      await cache.put(item.summary);
       summaries.push(item.summary);
+      continue;
+    }
+    const cached = await cache.get(item.type, item.id);
+    if (cached !== undefined) {
+      summaries.push(cached);
       continue;
     }
     try {
       const looked = await deps.catalog.lookupCatalogItemSummary(item.type, item.id);
       if (!looked.ok || looked.value === undefined) {
+        await cache.flush();
         return undefined;
       }
+      await cache.put(looked.value);
       summaries.push(looked.value);
     } catch {
+      await cache.flush();
       return undefined;
     }
   }
+  await cache.flush();
   return summaries;
 }
 
@@ -323,6 +343,15 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
 
     const parsed = parseTrack(fetched.value, resolved.searched);
     if (!parsed.ok) throw catalogErrorToCli(parsed.error);
+    await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [
+      {
+        type: "track",
+        id: parsed.value.id,
+        name: parsed.value.name,
+        artist: parsed.value.artists.join(", "),
+        album: parsed.value.album,
+      },
+    ]);
     deps.writeOutput(parsed.value);
   };
 
@@ -358,6 +387,15 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
 
     const parsed = parseTrack(fetched.value);
     if (!parsed.ok) throw catalogErrorToCli(parsed.error);
+    await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [
+      {
+        type: "track",
+        id: parsed.value.id,
+        name: parsed.value.name,
+        artist: parsed.value.artists.join(", "),
+        album: parsed.value.album,
+      },
+    ]);
     deps.writeOutput(parsed.value);
   };
 
@@ -374,6 +412,14 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
 
     const parsed = parseAlbum(fetched.value, resolved.searched);
     if (!parsed.ok) throw catalogErrorToCli(parsed.error);
+    await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [
+      {
+        type: "album",
+        id: parsed.value.id,
+        name: parsed.value.name,
+        artist: parsed.value.artists.join(", "),
+      },
+    ]);
     deps.writeOutput(parsed.value);
   };
 
@@ -403,6 +449,13 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
 
     const parsed = parseAlbumTracks(fetched.value, resolved.searched);
     if (!parsed.ok) throw catalogErrorToCli(parsed.error);
+    if (resolved.searched !== undefined) {
+      await rememberCacheSummaries(
+        deps.createCacheSession,
+        args.noCache === true,
+        resolved.searched.map((entry) => entry.match),
+      );
+    }
     deps.writeOutput(parsed.value);
   };
 
@@ -419,6 +472,9 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
 
     const parsed = parseArtist(fetched.value, resolved.searched);
     if (!parsed.ok) throw catalogErrorToCli(parsed.error);
+    await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [
+      { type: "artist", id: parsed.value.id, name: parsed.value.name },
+    ]);
     deps.writeOutput(parsed.value);
   };
 
@@ -454,6 +510,13 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
 
     const parsed = parseArtistAlbums(fetched.value, resolved.searched);
     if (!parsed.ok) throw catalogErrorToCli(parsed.error);
+    if (resolved.searched !== undefined) {
+      await rememberCacheSummaries(
+        deps.createCacheSession,
+        args.noCache === true,
+        resolved.searched.map((entry) => entry.match),
+      );
+    }
     deps.writeOutput(parsed.value);
   };
 
@@ -470,6 +533,9 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
 
     const parsed = parseShow(fetched.value, resolved.searched);
     if (!parsed.ok) throw catalogErrorToCli(parsed.error);
+    await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [
+      { type: "show", id: parsed.value.id, name: parsed.value.name, publisher: parsed.value.publisher },
+    ]);
     deps.writeOutput(parsed.value);
   };
 
@@ -499,6 +565,13 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
 
     const parsed = parseShowEpisodes(fetched.value, resolved.searched);
     if (!parsed.ok) throw catalogErrorToCli(parsed.error);
+    if (resolved.searched !== undefined) {
+      await rememberCacheSummaries(
+        deps.createCacheSession,
+        args.noCache === true,
+        resolved.searched.map((entry) => entry.match),
+      );
+    }
     deps.writeOutput(parsed.value);
   };
 
@@ -515,6 +588,9 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
 
     const parsed = parseEpisode(fetched.value, resolved.searched);
     if (!parsed.ok) throw catalogErrorToCli(parsed.error);
+    await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [
+      { type: "episode", id: parsed.value.id, name: parsed.value.name, show: parsed.value.show ?? "" },
+    ]);
     deps.writeOutput(parsed.value);
   };
 
@@ -535,6 +611,14 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
 
     const parsed = parseAudiobook(fetched.value, resolved.searched);
     if (!parsed.ok) throw catalogErrorToCli(parsed.error);
+    await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [
+      {
+        type: "audiobook",
+        id: parsed.value.id,
+        name: parsed.value.name,
+        authors: parsed.value.authors.join(", "),
+      },
+    ]);
     deps.writeOutput(parsed.value);
   };
 
@@ -564,6 +648,13 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
 
     const parsed = parseAudiobookChapters(fetched.value, resolved.searched);
     if (!parsed.ok) throw catalogErrorToCli(parsed.error);
+    if (resolved.searched !== undefined) {
+      await rememberCacheSummaries(
+        deps.createCacheSession,
+        args.noCache === true,
+        resolved.searched.map((entry) => entry.match),
+      );
+    }
     deps.writeOutput(parsed.value);
   };
 
@@ -675,7 +766,7 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
         if (!step.ok) throw catalogErrorToCli(step.error);
       }
 
-      const enriched = await enrichLibraryItems(deduped, deps);
+      const enriched = await enrichLibraryItems(deduped, deps, args.noCache === true);
       deps.writeOutput({
         status,
         uris,

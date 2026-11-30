@@ -16,6 +16,8 @@ export interface ParsedArgs {
   flags: Record<string, string>;
   /** Flags that appeared more than once. All values collected in order. */
   multiFlags: Record<string, string[]>;
+  /** Global `--no-cache` bypass state set by `src/cli.ts` before dispatch (CA-6, D47). */
+  noCache?: boolean;
 }
 
 /** A function that handles a CLI command. */
@@ -32,6 +34,7 @@ export interface CommandDef {
 
 import * as fmt from "../formatters.js";
 import { authStatusCommand, loginCommand, logoutCommand } from "./auth.js";
+import { cacheClearCommand, cacheStatusCommand } from "./cache.ts";
 import {
   albumCommand,
   albumTracksCommand,
@@ -819,6 +822,26 @@ export const commands = new Map<string, CommandDef>([
       description: "Unfollow artists",
       usage: "spotify unfollow [<id|uri|url|query>...] [--uris-file <path>] [-]",
       textFormat: fmt.formatUnfollow,
+    },
+  ],
+
+  // Metadata Cache (CA-3, CA-4, D6, D8, D47, D48)
+  [
+    "cache status",
+    {
+      handler: cacheStatusCommand,
+      description: "Show local metadata cache status, entry counts, TTL, and path",
+      usage: "spotify cache status",
+      textFormat: fmt.formatCacheStatus,
+    },
+  ],
+  [
+    "cache clear",
+    {
+      handler: cacheClearCommand,
+      description: "Clear the local metadata cache",
+      usage: "spotify cache clear",
+      textFormat: fmt.formatCacheClear,
     },
   ],
 ]);

@@ -14,6 +14,7 @@ import {
   formatLogout as formatLogoutLines,
 } from "./auth/format.ts";
 import type { AuthStatus, LoginResult, LogoutResult } from "./auth/nouns.ts";
+import { formatCacheClearLines, formatCacheStatusLines } from "./cache/format.ts";
 import {
   formatAlbumLines,
   formatAlbumTracksLines,
@@ -1468,6 +1469,40 @@ export function formatAuthStatus(data: unknown): string {
     status = { status: "not_logged_in" };
   }
   return formatAuthStatusLines(status, "text").join("\n");
+}
+
+// ── Metadata Cache ──
+
+const NormalizedCacheStatusSchema = z.object({
+  status: z.enum(["ready", "empty", "corrupted"]),
+  entries: z.number(),
+  expired_entries: z.number(),
+  max_entries: z.number(),
+  ttl_days: z.number(),
+  path: z.string(),
+});
+
+const NormalizedCacheClearSchema = z.object({
+  status: z.literal("cleared"),
+  cleared_entries: z.number(),
+});
+
+/** Formats `spotify cache status` via `src/cache/format.ts` with JSON/`--text` parity (CA-3, D1, D47, D49, I1). */
+export function formatCacheStatus(data: unknown): string {
+  const parsed = NormalizedCacheStatusSchema.safeParse(data);
+  if (parsed.success) {
+    return formatCacheStatusLines(parsed.data, "text").join("\n");
+  }
+  return str(data);
+}
+
+/** Formats `spotify cache clear` via `src/cache/format.ts` with JSON/`--text` parity (CA-4, D1, D8, D48, I1). */
+export function formatCacheClear(data: unknown): string {
+  const parsed = NormalizedCacheClearSchema.safeParse(data);
+  if (parsed.success) {
+    return formatCacheClearLines(parsed.data, "text").join("\n");
+  }
+  return str(data);
 }
 
 // ── Help / Version ──

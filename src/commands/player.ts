@@ -8,6 +8,7 @@
  */
 
 import { apiError, argsError, ErrorCode, type SpotifyCliError } from "../errors.js";
+import { type CreateCacheSession, createRealCacheSessionFactory } from "../integrations/local-store/real-cache.ts";
 import { createRealSpotifyPlayback, type RealSpotifyPlayback } from "../integrations/spotify-api/real-playback.ts";
 import { output as defaultOutput } from "../output.js";
 import type { PlaybackError, PlayTargetType } from "../playback/nouns.ts";
@@ -36,6 +37,8 @@ export interface PlaybackCommandDeps {
   readonly playback: RealSpotifyPlayback;
   /** Structured CLI output sink (defaults to {@link defaultOutput}). */
   readonly writeOutput: (data: unknown) => void;
+  /** Per-command Metadata Cache session factory (defaults to real `~/.spotify-cli/cache.json`). */
+  readonly createCacheSession?: CreateCacheSession;
 }
 
 /** Set of playback CLI command handlers produced by {@link createPlaybackCommands}. */
@@ -111,6 +114,7 @@ function optionalDevice(flags: Record<string, string>): string | undefined {
  * @returns Bound {@link PlaybackCommands}.
  */
 export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackCommands {
+  const makeCacheSession: CreateCacheSession = deps.createCacheSession ?? createRealCacheSessionFactory();
   const playerStateCommand: CommandHandler = async () => {
     const fetched = await deps.playback.getPlaybackState();
     if (!fetched.ok) throw playbackErrorToCli(fetched.error);
@@ -194,16 +198,26 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
     const started = await deps.playback.startPlayback(request);
     if (!started.ok) throw playbackErrorToCli(started.error);
 
-    if (items === undefined && lookupId !== undefined) {
-      try {
-        const lookedUp = await deps.playback.lookupItemSummary(resolvedType, lookupId);
-        if (lookedUp.ok && lookedUp.value !== undefined) {
-          items = [lookedUp.value];
+    const cache = makeCacheSession(args.noCache === true);
+    if (items !== undefined) {
+      await cache.putMany(items);
+    } else if (lookupId !== undefined) {
+      const cached = await cache.get(resolvedType, lookupId);
+      if (cached !== undefined) {
+        items = [cached];
+      } else {
+        try {
+          const lookedUp = await deps.playback.lookupItemSummary(resolvedType, lookupId);
+          if (lookedUp.ok && lookedUp.value !== undefined) {
+            items = [lookedUp.value];
+            await cache.put(lookedUp.value);
+          }
+        } catch {
+          // Best-effort enrichment (D27) — never fail an already-succeeded playback mutation.
         }
-      } catch {
-        // Best-effort enrichment (D27) — never fail an already-succeeded playback mutation.
       }
     }
+    await cache.flush();
 
     deps.writeOutput({
       status: "playing",
@@ -361,16 +375,26 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
     });
     if (!added.ok) throw playbackErrorToCli(added.error);
 
-    if (items === undefined && lookupId !== undefined) {
-      try {
-        const lookedUp = await deps.playback.lookupItemSummary(resolvedType, lookupId);
-        if (lookedUp.ok && lookedUp.value !== undefined) {
-          items = [lookedUp.value];
+    const cache = makeCacheSession(args.noCache === true);
+    if (items !== undefined) {
+      await cache.putMany(items);
+    } else if (lookupId !== undefined) {
+      const cached = await cache.get(resolvedType, lookupId);
+      if (cached !== undefined) {
+        items = [cached];
+      } else {
+        try {
+          const lookedUp = await deps.playback.lookupItemSummary(resolvedType, lookupId);
+          if (lookedUp.ok && lookedUp.value !== undefined) {
+            items = [lookedUp.value];
+            await cache.put(lookedUp.value);
+          }
+        } catch {
+          // Best-effort enrichment (D27).
         }
-      } catch {
-        // Best-effort enrichment (D27).
       }
     }
+    await cache.flush();
 
     deps.writeOutput({
       status: "added_to_queue",
