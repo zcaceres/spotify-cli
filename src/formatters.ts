@@ -493,6 +493,7 @@ const NormalizedItemSummarySchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("artist"), id: z.string(), name: z.string() }),
   z.object({ type: z.literal("playlist"), id: z.string(), name: z.string(), owner: z.string() }),
   z.object({ type: z.literal("show"), id: z.string(), name: z.string(), publisher: z.string() }),
+  z.object({ type: z.literal("audiobook"), id: z.string(), name: z.string(), authors: z.string() }),
 ]);
 
 const NormalizedResolvedMatchSchema = z.object({

@@ -98,7 +98,9 @@ const ShowSummaryRaw = z.object({
   publisher: z.string().optional(),
 });
 
-function parseItemSummary(type: PlayTargetType, raw: unknown): ItemSummary | undefined {
+type PlayableItemSummary = Extract<ItemSummary, { readonly type: PlayTargetType }>;
+
+function parseItemSummary(type: PlayTargetType, raw: unknown): PlayableItemSummary | undefined {
   switch (type) {
     case "track": {
       const p = TrackSummaryRaw.safeParse(raw);
@@ -164,7 +166,7 @@ const SearchBucketSchema = z.object({
   items: z.array(z.unknown()),
 });
 
-function extractTopSearchItem(type: PlayTargetType, raw: unknown): ItemSummary | undefined {
+function extractTopSearchItem(type: PlayTargetType, raw: unknown): PlayableItemSummary | undefined {
   if (typeof raw !== "object" || raw === null) return undefined;
   const key = PLURAL_PATH[type];
   const bucketRaw = Reflect.get(raw, key);

@@ -30,6 +30,8 @@ function formatSummaryMatch(summary: ItemSummary): string {
       return `${summary.name} - ${summary.owner}`;
     case "show":
       return `${summary.name} - ${summary.publisher}`;
+    case "audiobook":
+      return `${summary.name} - ${summary.authors}`;
     default:
       return summary satisfies never;
   }

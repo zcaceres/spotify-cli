@@ -41,10 +41,10 @@ slice adds one capability.
 ### Done
 
 1. **01: Search & Core Catalog Reads** *(tracer bullet)* — `search` (with null-slot removal), `track`, `track find`, `album`, `album tracks`, `artist`, and `artist albums` (`--include-groups`), including search-then-act resolution, strict pagination, malformed/API/network error mapping, and JSON/`--text` parity. Covers `CL-1`, `CL-2`, `CL-3`, `CL-4`, `CL-12`. ([spec](specs/01-search-and-core-reads/spec.md))
+2. **02: Shows, Episodes & Audiobooks** — `show`, `show episodes`, `episode`, `audiobook`, `audiobook chapters`, plus `audiobook` bucket support in `search`. Covers `CL-1` (`audiobook`), `CL-5`, `CL-6`, `CL-7`, `CL-12`. ([spec](specs/02-shows-episodes-and-audiobooks/spec.md))
 
 ### Next
 
-2. **02: Shows, Episodes & Audiobooks** — `show`, `show episodes`, `episode`, `audiobook`, `audiobook chapters`, plus `audiobook` bucket support in `search`. Covers `CL-1` (`audiobook`), `CL-5`, `CL-6`, `CL-7`, `CL-12`.
 3. **03: Library & Follow Management** — `track|album|show|episode|audiobook saved|save|remove` and `artist following|follow|unfollow` with `--uris-file`, stdin `-`, deduplication, 40-URI `/me/library` chunking (`I5`), cursor pagination (`--after`), and best-effort enrichment (`I8`). Covers `CL-8`, `CL-9`, `CL-12`.
 4. **04: User Profile, Top Items & Deprecated Endpoints** — `user me` (`me`), `user top` (`top <artists|tracks>` with shorthand `--time-range` normalization), `track features`, and `track recommendations` (`403`/`404` → `DEPRECATED`). Covers `CL-10`, `CL-11`, `CL-12`.
 5. **05: Production CLI Wiring & Docs** — Wire `src/integrations/spotify-api/real-catalog.ts`, `src/commands/{search,tracks,albums,artists,shows,episodes,audiobooks,user,index}.ts`, `src/formatters.ts`, and `docs/commands.md` onto `src/catalog/` with canonical groups and top-level `me`/`top`/`follow`/`unfollow`/`following` shortcuts. Covers `CL-1`–`CL-12`.

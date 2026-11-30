@@ -2,9 +2,14 @@ import type { CatalogEntityType, CatalogError } from "../../catalog/nouns.ts";
 import type {
   GetAlbum,
   GetArtist,
+  GetAudiobook,
+  GetEpisode,
+  GetShow,
   GetTrack,
   ListAlbumTracks,
   ListArtistAlbums,
+  ListAudiobookChapters,
+  ListShowEpisodes,
   SearchCatalog,
   SearchTopCatalogItem,
 } from "../../catalog/ports.ts";
@@ -132,7 +137,7 @@ const FIXTURE_DEVICE_PHONE = {
   volume_percent: null,
 } as const;
 
-const FIXTURE_CATALOG: Readonly<Record<PlayTargetType, ItemSummary>> = {
+const FIXTURE_CATALOG: Readonly<Record<PlayTargetType, Extract<ItemSummary, { readonly type: PlayTargetType }>>> = {
   track: {
     type: "track",
     id: "4cOdK2wGLETKBW3PvgPWqT",
@@ -243,6 +248,16 @@ export type SpotifyApiMock = {
   readonly getArtist: GetArtist;
   /** Execute mocked `GET /artists/{id}/albums` for catalog artist albums. */
   readonly listArtistAlbums: ListArtistAlbums;
+  /** Execute mocked `GET /shows/{id}` for catalog show lookup. */
+  readonly getShow: GetShow;
+  /** Execute mocked `GET /shows/{id}/episodes` for show episodes. */
+  readonly listShowEpisodes: ListShowEpisodes;
+  /** Execute mocked `GET /episodes/{id}` for catalog episode lookup. */
+  readonly getEpisode: GetEpisode;
+  /** Execute mocked `GET /audiobooks/{id}` for catalog audiobook lookup. */
+  readonly getAudiobook: GetAudiobook;
+  /** Execute mocked `GET /audiobooks/{id}/chapters` for audiobook chapters. */
+  readonly listAudiobookChapters: ListAudiobookChapters;
   /** Execute mocked `GET /search` returning top catalog item for search-then-act. */
   readonly searchTopCatalogItem: SearchTopCatalogItem;
   /** Queue an HTTP status code (with optional `Retry-After` header value) for the next request. */
@@ -1047,6 +1062,139 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     return ok({ items: filtered.slice(offset, offset + limit), total: filtered.length, limit, offset });
   };
 
+  const CATALOG_SHOW_DETAIL = {
+    id: "4rOoJ6Egrf8K2IrywzwOMk",
+    uri: "spotify:show:4rOoJ6Egrf8K2IrywzwOMk",
+    name: "Systems Podcast",
+    publisher: "Systems Media",
+    description: "Deep dives into distributed systems",
+    total_episodes: 10,
+    explicit: false,
+  } as const;
+
+  const CATALOG_EPISODE_DETAIL = {
+    id: "512ojhOuo1ktJprKbVcKyQ",
+    uri: "spotify:episode:512ojhOuo1ktJprKbVcKyQ",
+    name: "Episode 1: Distributed Systems",
+    show: { name: "Systems Podcast" },
+    description: "Consensus protocols explained",
+    duration_ms: 1800000,
+    release_date: "2026-01-10",
+    explicit: false,
+  } as const;
+
+  const CATALOG_SHOW_EPISODES = [
+    {
+      id: "512ojhOuo1ktJprKbVcKyQ",
+      uri: "spotify:episode:512ojhOuo1ktJprKbVcKyQ",
+      name: "Episode 1: Distributed Systems",
+      description: "Consensus protocols explained",
+      duration_ms: 1800000,
+      release_date: "2026-01-10",
+      explicit: false,
+    },
+    {
+      id: "6b7c8d9e0f1a2b3c4d5e6f",
+      uri: "spotify:episode:6b7c8d9e0f1a2b3c4d5e6f",
+      name: "Episode 2: Storage Engines",
+      description: "LSM trees and B-trees",
+      duration_ms: 2100000,
+      release_date: "2026-01-17",
+      explicit: false,
+    },
+  ] as const;
+
+  const CATALOG_AUDIOBOOK_DETAIL = {
+    id: "7iHfbu1YPACw6oZPAFJtqe",
+    uri: "spotify:audiobook:7iHfbu1YPACw6oZPAFJtqe",
+    name: "Designing Data-Intensive Applications",
+    authors: [{ name: "Martin Kleppmann" }],
+    narrators: [{ name: "Alex Reader" }],
+    publisher: "O'Reilly Media",
+    description: "Reliable, scalable, and maintainable systems",
+    total_chapters: 12,
+    explicit: false,
+  } as const;
+
+  const CATALOG_AUDIOBOOK_CHAPTERS = [
+    {
+      id: "0D5wENdkdwbqlrHoaJ9g29",
+      uri: "spotify:chapter:0D5wENdkdwbqlrHoaJ9g29",
+      name: "Chapter 1: Reliable, Scalable, and Maintainable Applications",
+      chapter_number: 1,
+      description: "Overview",
+      duration_ms: 2700000,
+      release_date: "2017-03-16",
+      explicit: false,
+    },
+    {
+      id: "1E6xFOelecxrmsIpbK0h30",
+      uri: "spotify:chapter:1E6xFOelecxrmsIpbK0h30",
+      name: "Chapter 2: Data Models and Query Languages",
+      chapter_number: 2,
+      description: "Relational vs document models",
+      duration_ms: 3000000,
+      release_date: "2017-03-16",
+      explicit: false,
+    },
+  ] as const;
+
+  const getShow: GetShow = async (id) => {
+    calls += 1;
+    const path = `/shows/${id}`;
+    recordedLastQuery = `GET ${path}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    return ok({ ...CATALOG_SHOW_DETAIL, id, uri: `spotify:show:${id}` });
+  };
+
+  const listShowEpisodes: ListShowEpisodes = async (id, pagination) => {
+    calls += 1;
+    const path = `/shows/${id}/episodes`;
+    recordedLastQuery = `GET ${path}${buildPaginationParams(pagination)}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    const limit = pagination.limit ?? 20;
+    const offset = pagination.offset ?? 0;
+    const source = catalogMode === "empty" ? [] : CATALOG_SHOW_EPISODES;
+    return ok({ items: source.slice(offset, offset + limit), total: source.length, limit, offset });
+  };
+
+  const getEpisode: GetEpisode = async (id) => {
+    calls += 1;
+    const path = `/episodes/${id}`;
+    recordedLastQuery = `GET ${path}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    return ok({ ...CATALOG_EPISODE_DETAIL, id, uri: `spotify:episode:${id}` });
+  };
+
+  const getAudiobook: GetAudiobook = async (id) => {
+    calls += 1;
+    const path = `/audiobooks/${id}`;
+    recordedLastQuery = `GET ${path}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    return ok({ ...CATALOG_AUDIOBOOK_DETAIL, id, uri: `spotify:audiobook:${id}` });
+  };
+
+  const listAudiobookChapters: ListAudiobookChapters = async (id, pagination) => {
+    calls += 1;
+    const path = `/audiobooks/${id}/chapters`;
+    recordedLastQuery = `GET ${path}${buildPaginationParams(pagination)}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    const limit = pagination.limit ?? 20;
+    const offset = pagination.offset ?? 0;
+    const source = catalogMode === "empty" ? [] : CATALOG_AUDIOBOOK_CHAPTERS;
+    return ok({ items: source.slice(offset, offset + limit), total: source.length, limit, offset });
+  };
+
   const searchTopCatalogItem: SearchTopCatalogItem = async (_query, type: CatalogEntityType) => {
     calls += 1;
     const queuedErr = nextCatalogHttpError("/search");
@@ -1072,7 +1220,12 @@ export function createSpotifyApiMock(): SpotifyApiMock {
       case "episode":
         return ok(FIXTURE_CATALOG.episode);
       case "audiobook":
-        return ok(undefined);
+        return ok({
+          type: "audiobook",
+          id: "7iHfbu1YPACw6oZPAFJtqe",
+          name: "Designing Data-Intensive Applications",
+          authors: "Martin Kleppmann",
+        });
       default:
         return type satisfies never;
     }
@@ -1114,6 +1267,11 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     listAlbumTracks,
     getArtist,
     listArtistAlbums,
+    getShow,
+    listShowEpisodes,
+    getEpisode,
+    getAudiobook,
+    listAudiobookChapters,
     searchTopCatalogItem,
     queueStatus: (status, retryAfter) => {
       queue.push(retryAfter === undefined ? { kind: "status", status } : { kind: "status", status, retryAfter });

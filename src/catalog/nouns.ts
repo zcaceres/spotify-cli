@@ -214,6 +214,92 @@ export type CatalogArtistAlbum = {
   readonly total_tracks: number;
 };
 
+/** Normalized Show returned by `GET /shows/{id}` (D2, D5, D40, D42). */
+export type CatalogShow = {
+  /** Spotify show ID. */
+  readonly id: string;
+  /** Canonical Spotify show URI. */
+  readonly uri: string;
+  /** Show title. */
+  readonly name: string;
+  /** Show publisher name. */
+  readonly publisher: string;
+  /** Show description (empty string when unset). */
+  readonly description: string;
+  /** Total episodes published in the show. */
+  readonly total_episodes: number;
+  /** Whether the show contains explicit content. */
+  readonly explicit: boolean;
+  /** Search-then-act trace when resolved from a query (D10, D42, I8). */
+  readonly searched?: readonly ResolvedMatch[];
+};
+
+/** Normalized Episode returned by `GET /episodes/{id}` or `GET /shows/{id}/episodes` (D2, D5, D40, D42). */
+export type CatalogEpisode = {
+  /** Spotify episode ID. */
+  readonly id: string;
+  /** Canonical Spotify episode URI. */
+  readonly uri: string;
+  /** Episode title. */
+  readonly name: string;
+  /** Parent show name (present on `GET /episodes/{id}`, omitted on simplified show episode lists). */
+  readonly show?: string;
+  /** Episode description (empty string when unset). */
+  readonly description: string;
+  /** Episode duration in milliseconds. */
+  readonly duration_ms: number;
+  /** Release date string (`YYYY`, `YYYY-MM`, or `YYYY-MM-DD`). */
+  readonly release_date: string;
+  /** Whether the episode contains explicit content. */
+  readonly explicit: boolean;
+  /** Search-then-act trace when resolved from a query (D10, D42, I8). */
+  readonly searched?: readonly ResolvedMatch[];
+};
+
+/** Normalized Audiobook returned by `GET /audiobooks/{id}` (D2, D5, D40, D42). */
+export type CatalogAudiobook = {
+  /** Spotify audiobook ID. */
+  readonly id: string;
+  /** Canonical Spotify audiobook URI. */
+  readonly uri: string;
+  /** Audiobook title. */
+  readonly name: string;
+  /** Ordered author names. */
+  readonly authors: readonly string[];
+  /** Ordered narrator names. */
+  readonly narrators: readonly string[];
+  /** Publisher name. */
+  readonly publisher: string;
+  /** Audiobook description (empty string when unset). */
+  readonly description: string;
+  /** Total chapters in the audiobook. */
+  readonly total_chapters: number;
+  /** Whether the audiobook contains explicit content. */
+  readonly explicit: boolean;
+  /** Search-then-act trace when resolved from a query (D10, D42, I8). */
+  readonly searched?: readonly ResolvedMatch[];
+};
+
+/** Ordered Chapter of an Audiobook returned by `GET /audiobooks/{id}/chapters` (D2, D5, D40, D45). */
+export type Chapter = {
+  /** Spotify chapter ID. */
+  readonly id: string;
+  /** Canonical Spotify chapter URI. */
+  readonly uri: string;
+  /** Chapter title. */
+  readonly name: string;
+  /** 1-based chapter number. */
+  readonly chapter_number: number;
+  /** Chapter description (empty string when unset). */
+  readonly description: string;
+  /** Chapter duration in milliseconds. */
+  readonly duration_ms: number;
+  /** Release date string (`YYYY`, `YYYY-MM`, or `YYYY-MM-DD`). */
+  readonly release_date: string;
+  /** Whether the chapter contains explicit content. */
+  readonly explicit: boolean;
+};
+
 /** Track match inside {@link SearchResults} (D45). */
 export type SearchTrack = {
   /** Spotify track ID. */

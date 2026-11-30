@@ -4,8 +4,12 @@ import type {
   CatalogAlbumTrack,
   CatalogArtist,
   CatalogArtistAlbum,
+  CatalogAudiobook,
+  CatalogEpisode,
   CatalogPage,
+  CatalogShow,
   CatalogTrack,
+  Chapter,
   SearchResults,
 } from "./nouns.ts";
 
@@ -239,6 +243,149 @@ export function formatArtistAlbumsLines(
     lines.push(
       `${page.offset + index + 1}. ${album.name} (${album.album_type}, ${album.release_date}, ${album.total_tracks} tracks) [id=${album.id}]`,
     );
+  });
+  appendSearchedLines(lines, page.searched);
+  return lines;
+}
+
+/**
+ * Format a {@link CatalogShow} in JSON or `--text` mode with full field parity (CL-5, D1, I1).
+ *
+ * @param show - Normalized show details.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Rendered output lines.
+ */
+export function formatShowLines(show: CatalogShow, mode: CatalogOutputMode): readonly string[] {
+  if (mode === "json") {
+    return [JSON.stringify(show)];
+  }
+  const lines = [
+    `${show.name} - ${show.publisher}`,
+    `Episodes: ${show.total_episodes} | Explicit: ${show.explicit ? "yes" : "no"}`,
+  ];
+  if (show.description.length > 0) {
+    lines.push(`Description: ${show.description}`);
+  }
+  lines.push(`URI: ${show.uri}`);
+  appendSearchedLines(lines, show.searched);
+  return lines;
+}
+
+/**
+ * Format a paginated list of {@link CatalogEpisode} items for `show episodes` (CL-5, D1, I1).
+ *
+ * @param page - Normalized show episodes page.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Rendered output lines.
+ */
+export function formatShowEpisodesLines(page: CatalogPage<CatalogEpisode>, mode: CatalogOutputMode): readonly string[] {
+  if (mode === "json") {
+    return [JSON.stringify(page)];
+  }
+  if (page.total === 0) {
+    const emptyLines = ["No episodes in show"];
+    appendSearchedLines(emptyLines, page.searched);
+    return emptyLines;
+  }
+  if (page.items.length === 0) {
+    const emptyPageLines = [
+      `No episodes on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`,
+    ];
+    appendSearchedLines(emptyPageLines, page.searched);
+    return emptyPageLines;
+  }
+  const start = page.offset + 1;
+  const end = page.offset + page.items.length;
+  const lines = [`Show episodes (${start}-${end} of ${page.total}):`];
+  page.items.forEach((episode, index) => {
+    const duration = formatDurationMs(episode.duration_ms);
+    const meta = episode.release_date.length > 0 ? `${episode.release_date}, ${duration}` : duration;
+    lines.push(`${page.offset + index + 1}. ${episode.name} (${meta}) [id=${episode.id}]`);
+  });
+  appendSearchedLines(lines, page.searched);
+  return lines;
+}
+
+/**
+ * Format a {@link CatalogEpisode} in JSON or `--text` mode with full field parity (CL-6, D1, I1).
+ *
+ * @param episode - Normalized episode details.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Rendered output lines.
+ */
+export function formatEpisodeLines(episode: CatalogEpisode, mode: CatalogOutputMode): readonly string[] {
+  if (mode === "json") {
+    return [JSON.stringify(episode)];
+  }
+  const heading = episode.show !== undefined ? `${episode.name} - ${episode.show}` : episode.name;
+  const metaParts: string[] = [];
+  if (episode.release_date.length > 0) metaParts.push(`Released: ${episode.release_date}`);
+  metaParts.push(`Duration: ${formatDurationMs(episode.duration_ms)}`);
+  metaParts.push(`Explicit: ${episode.explicit ? "yes" : "no"}`);
+  const lines = [heading, metaParts.join(" | ")];
+  if (episode.description.length > 0) {
+    lines.push(`Description: ${episode.description}`);
+  }
+  lines.push(`URI: ${episode.uri}`);
+  appendSearchedLines(lines, episode.searched);
+  return lines;
+}
+
+/**
+ * Format a {@link CatalogAudiobook} in JSON or `--text` mode with full field parity (CL-7, D1, I1).
+ *
+ * @param audiobook - Normalized audiobook details.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Rendered output lines.
+ */
+export function formatAudiobookLines(audiobook: CatalogAudiobook, mode: CatalogOutputMode): readonly string[] {
+  if (mode === "json") {
+    return [JSON.stringify(audiobook)];
+  }
+  const authors = audiobook.authors.length > 0 ? audiobook.authors.join(", ") : "unknown";
+  const narrators = audiobook.narrators.length > 0 ? audiobook.narrators.join(", ") : "none";
+  const lines = [
+    `${audiobook.name} - ${authors}`,
+    `Narrators: ${narrators} | Publisher: ${audiobook.publisher}`,
+    `Chapters: ${audiobook.total_chapters} | Explicit: ${audiobook.explicit ? "yes" : "no"}`,
+  ];
+  if (audiobook.description.length > 0) {
+    lines.push(`Description: ${audiobook.description}`);
+  }
+  lines.push(`URI: ${audiobook.uri}`);
+  appendSearchedLines(lines, audiobook.searched);
+  return lines;
+}
+
+/**
+ * Format a paginated list of {@link Chapter} items for `audiobook chapters` (CL-7, D1, D45, I1).
+ *
+ * @param page - Normalized audiobook chapters page.
+ * @param mode - Output mode (`"json"` or `"text"`).
+ * @returns Rendered output lines.
+ */
+export function formatAudiobookChaptersLines(page: CatalogPage<Chapter>, mode: CatalogOutputMode): readonly string[] {
+  if (mode === "json") {
+    return [JSON.stringify(page)];
+  }
+  if (page.total === 0) {
+    const emptyLines = ["No chapters in audiobook"];
+    appendSearchedLines(emptyLines, page.searched);
+    return emptyLines;
+  }
+  if (page.items.length === 0) {
+    const emptyPageLines = [
+      `No chapters on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`,
+    ];
+    appendSearchedLines(emptyPageLines, page.searched);
+    return emptyPageLines;
+  }
+  const start = page.offset + 1;
+  const end = page.offset + page.items.length;
+  const lines = [`Audiobook chapters (${start}-${end} of ${page.total}):`];
+  page.items.forEach((chapter, index) => {
+    const duration = formatDurationMs(chapter.duration_ms);
+    lines.push(`${page.offset + index + 1}. ${chapter.name} (${duration}) [id=${chapter.id}]`);
   });
   appendSearchedLines(lines, page.searched);
   return lines;
