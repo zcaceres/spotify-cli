@@ -1,7 +1,7 @@
 /**
  * CLI command handlers for user profile, top items, and follow operations.
  *
- * Delegates to the functional-DDD catalog handlers in {@link ./catalog.ts}.
+ * Delegates to the functional-DDD catalog handlers in `src/commands/catalog.ts`.
  *
  * @module
  */

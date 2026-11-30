@@ -97,18 +97,21 @@ Commands write JSON to stdout by default, so you can pipe it into other tools:
 
 ```bash
 spotify now | jq '.item.name'
-spotify track saved --limit 50 | jq '[.items[].track.name]'
+spotify track saved --limit 50 | jq '[.items[].item.name]'
 ```
 
 Use `--text` for plain text:
 
 ```bash
 spotify now --text
-# Now playing: Thunderstruck - AC/DC
+# Playing: Thunderstruck - AC/DC (The Razors Edge)
+# Progress: 42000 / 292000 ms
 
 spotify volume 80 --text
 # Volume set to 80
 ```
+
+Pass `--no-cache` on any command to bypass reading and writing the local metadata cache (`~/.spotify-cli/cache.json`), or inspect and clear it with `spotify cache status` and `spotify cache clear`.
 
 Errors go to stderr as JSON, or plain text with `--text`. Each includes an [error code](/commands#exit-codes).
 

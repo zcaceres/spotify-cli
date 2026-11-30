@@ -1,5 +1,6 @@
 {
   "entryPoints": ["./src/**/*.ts"],
+  "exclude": ["**/*.test.ts", "**/src/test/**"],
   "out": "./docs/api",
   "plugin": ["typedoc-plugin-markdown"],
   "outputFileStrategy": "modules",
