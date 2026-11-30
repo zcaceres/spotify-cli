@@ -12,7 +12,8 @@ import type { OutputMode } from "./shared/types.ts";
 
 export type { OutputMode };
 
-type TextFormatter = (data: unknown) => string;
+/** Function converting structured command output data into `--text` plaintext. */
+export type TextFormatter = (data: unknown) => string;
 
 let outputMode: OutputMode = "json";
 let textFormatter: TextFormatter | undefined;

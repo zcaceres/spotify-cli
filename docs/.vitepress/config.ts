@@ -47,6 +47,10 @@ export default defineConfig({
             { text: 'Search', link: '/commands#search' },
             { text: 'Tracks', link: '/commands#tracks' },
             { text: 'Albums', link: '/commands#albums' },
+            { text: 'Artists', link: '/commands#artists' },
+            { text: 'Shows', link: '/commands#shows' },
+            { text: 'Episodes', link: '/commands#episodes' },
+            { text: 'Audiobooks', link: '/commands#audiobooks' },
             { text: 'Playlists', link: '/commands#playlists' },
             { text: 'User', link: '/commands#user' },
             { text: 'Metadata Cache', link: '/commands#metadata-cache' },
@@ -95,6 +99,37 @@ export default defineConfig({
             { text: 'playback/ports', link: '/api/playback/ports' },
             { text: 'playback/format', link: '/api/playback/format' },
             { text: 'shared/entity', link: '/api/shared/entity' },
+          ],
+        },
+        {
+          text: 'Playlists',
+          collapsed: false,
+          items: [
+            { text: 'playlists/nouns', link: '/api/playlists/nouns' },
+            { text: 'playlists/verbs', link: '/api/playlists/verbs' },
+            { text: 'playlists/ports', link: '/api/playlists/ports' },
+            { text: 'playlists/format', link: '/api/playlists/format' },
+          ],
+        },
+        {
+          text: 'Catalog & Library',
+          collapsed: false,
+          items: [
+            { text: 'catalog/nouns', link: '/api/catalog/nouns' },
+            { text: 'catalog/verbs', link: '/api/catalog/verbs' },
+            { text: 'catalog/ports', link: '/api/catalog/ports' },
+            { text: 'catalog/format', link: '/api/catalog/format' },
+          ],
+        },
+        {
+          text: 'Metadata Cache',
+          collapsed: false,
+          items: [
+            { text: 'cache/nouns', link: '/api/cache/nouns' },
+            { text: 'cache/queries', link: '/api/cache/queries' },
+            { text: 'cache/verbs', link: '/api/cache/verbs' },
+            { text: 'cache/ports', link: '/api/cache/ports' },
+            { text: 'cache/format', link: '/api/cache/format' },
           ],
         },
         {

@@ -153,7 +153,7 @@ export function parseCallbackUrl(rawInput: string): Result<OAuthCallback, AuthEr
  *
  * @param callback - Raw callback query parameters.
  * @param expectedState - CSRF state sent in the authorize URL.
- * @returns {@link ValidatedCallback} or an `OAUTH_FAILED` {@link AuthError}.
+ * @returns Validated callback (`ValidatedCallback`) or an `OAUTH_FAILED` {@link AuthError}.
  */
 export function validateCallback(callback: OAuthCallback, expectedState: string): Result<ValidatedCallback, AuthError> {
   if (callback.error !== undefined && callback.error !== "") {
