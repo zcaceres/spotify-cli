@@ -5,7 +5,7 @@ import type { Command } from "../command.ts";
 export const store: Command = {
   kind: "world",
   usage:
-    "store inspect | store writes | store corrupt-tokens | store env-client-id <id|clear> | store write-file <path> <content...> | store write-bulk-uris <path> <count> | store remove-file <path> | store inspect-cache | store corrupt-cache | store cache-write-fail | store cache-delete-fail | store seed-cache-lru <count>",
+    "store inspect | store writes | store corrupt-tokens | store env-client-id <id|clear> | store write-file <path> <content...> | store write-bulk-uris <path> <count> | store remove-file <path> | store inspect-cache | store cache-io | store corrupt-cache | store cache-write-fail | store cache-delete-fail | store seed-cache-lru <count>",
   summary: "inspect or mutate the mock local store, cache.json, batch files, and SPOTIFY_CLIENT_ID env",
   run: async ([sub, value, ...rest], world) => {
     switch (sub) {
@@ -45,6 +45,8 @@ export const store: Command = {
       }
       case "inspect-cache":
         return ok([world.store.inspectCache()]);
+      case "cache-io":
+        return ok([`reads=${world.store.cacheReadCount()} writes=${world.store.cacheWriteCount()}`]);
       case "corrupt-cache":
         world.store.corruptCache();
         return ok(["corrupted cache.json"]);

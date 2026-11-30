@@ -28,6 +28,7 @@ import {
 } from "../../src/playback/verbs.ts";
 import type { ItemSummary, ResolvedMatch } from "../../src/shared/entity.ts";
 import { err, type OutputMode, ok, type Result } from "../../src/shared/types.ts";
+import { createHarnessCacheSession } from "../cache-session.ts";
 import type { Command } from "../command.ts";
 
 function parseTextMode(args: readonly string[]): Result<OutputMode, string> {
@@ -753,12 +754,22 @@ export const playCmd: Command = {
     const started = await world.spotifyApi.startPlayback(request);
     if (!started.ok) return err(formatPlaybackError(started.error));
 
-    if (items === undefined && lookupId !== undefined) {
-      const lookedUp = await world.spotifyApi.lookupItemSummary(resolvedType, lookupId);
-      if (lookedUp.ok && lookedUp.value !== undefined) {
-        items = [lookedUp.value];
+    const cache = createHarnessCacheSession(world);
+    if (items !== undefined) {
+      await cache.putMany(items);
+    } else if (lookupId !== undefined) {
+      const cached = await cache.get(resolvedType, lookupId);
+      if (cached !== undefined) {
+        items = [cached];
+      } else {
+        const lookedUp = await world.spotifyApi.lookupItemSummary(resolvedType, lookupId);
+        if (lookedUp.ok && lookedUp.value !== undefined) {
+          items = [lookedUp.value];
+          await cache.put(lookedUp.value);
+        }
       }
     }
+    await cache.flush();
 
     return ok(
       formatPlayResult(
@@ -832,12 +843,22 @@ export const queueAddCmd: Command = {
     });
     if (!added.ok) return err(formatPlaybackError(added.error));
 
-    if (items === undefined && lookupId !== undefined) {
-      const lookedUp = await world.spotifyApi.lookupItemSummary(resolvedType, lookupId);
-      if (lookedUp.ok && lookedUp.value !== undefined) {
-        items = [lookedUp.value];
+    const cache = createHarnessCacheSession(world);
+    if (items !== undefined) {
+      await cache.putMany(items);
+    } else if (lookupId !== undefined) {
+      const cached = await cache.get(resolvedType, lookupId);
+      if (cached !== undefined) {
+        items = [cached];
+      } else {
+        const lookedUp = await world.spotifyApi.lookupItemSummary(resolvedType, lookupId);
+        if (lookedUp.ok && lookedUp.value !== undefined) {
+          items = [lookedUp.value];
+          await cache.put(lookedUp.value);
+        }
       }
     }
+    await cache.flush();
 
     return ok(
       formatQueueAddResult(

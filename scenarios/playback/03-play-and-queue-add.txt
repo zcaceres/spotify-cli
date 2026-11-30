@@ -106,7 +106,7 @@ POST /me/player/queue?uri=spotify%3Aepisode%3A512ojhOuo1ktJprKbVcKyQ&device_id=d
 > spotify lookup-fail
 next metadata lookup will fail
 
-> queue-add spotify:track:4cOdK2wGLETKBW3PvgPWqT --text
+> queue-add spotify:track:4cOdK2wGLETKBW3PvgPWqT --no-cache --text
 Added to queue: spotify:track:4cOdK2wGLETKBW3PvgPWqT
 
 # PB-11 & D7 & D26 & I3: queue-add rejects malformed URIs, incompatible container types, invalid --type, and 0-match queries

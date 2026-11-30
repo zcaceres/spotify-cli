@@ -1,3 +1,4 @@
+import { extractNoCacheFlag } from "../src/cache/verbs.ts";
 import type { Command } from "./command.ts";
 import { commands as allCommands } from "./commands/index.ts";
 import { createWorld, type World } from "./world.ts";
@@ -72,6 +73,15 @@ export const createSession = ({
       const command = Object.hasOwn(commands, name) ? commands[name] : undefined;
       if (!command) return [`error: unknown command "${name}"; try help`];
       const emitted: string[] = [];
+      if (command.kind === "domain") {
+        const parsed = extractNoCacheFlag(args);
+        if (!parsed.ok) {
+          return [`error: [${parsed.error.exitCode}/${parsed.error.code}] ${parsed.error.message}`];
+        }
+        const commandWorld: World = { ...world, noCache: parsed.value.noCache };
+        const result = await command.run(parsed.value.args, commandWorld, (out) => emitted.push(out));
+        return result.ok ? [...emitted, ...result.value] : [...emitted, `error: ${result.error}`];
+      }
       const result = await command.run(args, world, (out) => emitted.push(out));
       return result.ok ? [...emitted, ...result.value] : [...emitted, `error: ${result.error}`];
     },
