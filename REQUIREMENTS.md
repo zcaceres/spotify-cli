@@ -11,6 +11,7 @@ What each journey's users can do and see is in its acceptance criteria, which ci
 - **Auth:** Human Listener or Agent / Script authenticates via PKCE, checks Auth Status, runs resilient authenticated requests with refresh, and logs out ([acceptance criteria](docs/journeys/auth/acceptance-criteria.md)).
 - **Playback:** Human Listener or Agent / Script inspects active playback, devices, queue, and history, controls transport and device transfer, starts playback via URIs/URLs/IDs/search, and queues tracks or episodes ([acceptance criteria](docs/journeys/playback/acceptance-criteria.md)).
 - **Playlists:** Human Listener or Agent / Script inspects playlists and items (tracks, episodes, local, unavailable), creates and updates playlists, and adds, removes, or replaces items with 100-URI chunking, `--uris-file`/stdin, and enrichment ([acceptance criteria](docs/journeys/playlists/acceptance-criteria.md)).
+- **Catalog & Library:** Human Listener or Agent / Script searches the Spotify catalog, inspects tracks, albums, artists, shows, episodes, and audiobooks, manages saved library items and followed artists with 40-URI chunking and batch inputs, and inspects user profile, top items, and deprecated track endpoints ([acceptance criteria](docs/journeys/catalog-library/acceptance-criteria.md)).
 
 ## Sources
 
@@ -45,7 +46,11 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **Playlist Summary:** a trimmed Playlist projection returned by `list playlists` (`GET /me/playlists`) containing `id`, `uri`, `name`, `description`, `owner`, `public`, `collaborative`, `total`, and `snapshot_id` (omitting `followers`), distinct from full Playlist and enrichment Item Summary (D2, D6, D39).
 - **Playlist Item:** an ordered 1-based slot in a playlist (`position`, `added_at`, `added_by`, `is_local`, and `entry`) referencing a Playlist Item Entry (D2, D6, D32, D33, D39).
 - **Playlist Item Entry:** the 4-variant discriminated payload (`track`, `episode`, `local`, or `unavailable`) nested inside a Playlist Item slot's `entry` field, distinct from Playable Item (`Track | Episode` on playback endpoints) (D2, D32, D33, D39).
-- **Show / Episode / Audiobook:** non-music audio catalog entities exposed by the Spotify Web API (D2, U6).
+- **Show / Episode / Audiobook:** non-music audio catalog entities exposed by the Spotify Web API (D2, D40).
+- **Chapter:** an ordered chapter of an Audiobook returned by `audiobook chapters` (`GET /audiobooks/{id}/chapters`) (D2, D40, D45).
+- **Search Results:** typed multi-bucket catalog matches returned by `search` (`tracks`, `albums`, `artists`, `playlists`, `shows`, `episodes`, `audiobooks`) with Spotify `null` slots removed (D2, D5, D40, D44, D45).
+- **Audio Features:** deprecated per-track audio analysis metrics (`danceability`, `energy`, `tempo`, etc.) returned by `track features` for extended-quota apps (D3, D44, D45).
+- **Recommendations:** deprecated seed-based track recommendations returned by `track recommendations` for extended-quota apps (D3, D44, D45).
 - **Device:** a Spotify Connect playback target (desktop, mobile, speaker, web player) (D2, D6).
 - **Playback State:** the active playback session — device, playing/paused status, progress, shuffle, repeat, Playback Context, and currently playing Playable Item (D2, D3, D6, D28, D31).
 - **Currently Playing:** the currently-playing snapshot returned by `now` (`GET /me/player/currently-playing`) — playing/paused/not-playing status, progress, Playback Context, and Playable Item, omitting device, shuffle, and repeat (D2, D28, D31).
@@ -116,7 +121,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 
 ### Playback, Catalog, Playlists & Library
 - Playback commands cover active state (`player state`), currently playing (`now`), transport (`play`, `pause`, `next`, `prev`, `seek`, `volume`, `shuffle`, `repeat`), `queue` / `queue add`, `devices`, `transfer`, and `recent` under both `player <subcommand>` and top-level shortcuts, handling idle (`204`), paused, tracks, episodes, and ads without crashing, enforcing strict client-side numeric/flag validation, and surfacing `NO_ACTIVE_DEVICE` / `PREMIUM_REQUIRED` cleanly (D2, D3, D6, D24–D30, I2, I7).
-- Catalog and library commands provide maximum Spotify Web API parity across tracks, albums, artists, shows, episodes, and audiobooks, including `search`, `track find`, `artist` lookup, library save/remove/saved, and artist follow/unfollow/following (D2, D3, D6, U6).
+- Catalog and library commands provide maximum Spotify Web API parity across tracks, albums, artists, shows, episodes, and audiobooks, including `search`, `track find`, `artist` lookup/albums/follow, `user` profile/top (with top-level shortcuts), and library saved/save/remove (D2, D3, D6, D40–D42).
 - Deprecated commands (`track features`, `track recommendations`) remain available for extended-quota apps and translate `403`/`404` into `ErrorCode.DEPRECATED` (D3).
 - Playlist commands (`playlist` get/list/items/add/remove/replace/create/update) align with Spotify's Feb 2026 `/items` contract, drop redundant `playlist rename`, pass `additional_types=track,episode`, count raw 1-based slots for `null`/unavailable entries, support track + episode mutations, enforce safe target playlist resolution, validate pagination/create/update/batch inputs strictly, and chunk mutations at 100 URIs (D2, D3, D4, D6, D32–D38, I2, I5, I7).
 
@@ -320,11 +325,33 @@ for an undecided rule and will change with it.
 
 - **Decided (2026-11-29):** Add playlist domain vocabulary to Terminology — Nouns: **Playlist Summary** (`PlaylistSummary`, trimmed `Playlist` projection returned by `list playlists` omitting `followers`, distinct from full `Playlist` and enrichment `Item Summary`) and **Playlist Item Entry** (`PlaylistItemEntry`, the 4-variant discriminated union `{ kind: "track" | "episode" | "local" | "unavailable" }` carried in `PlaylistItem.entry`, distinct from playback's `Playable Item`) (D2, D6, D32, D33).
 
+### D40. `show`, `episode`, and `audiobook` command parity
+
+- **Decided (2026-11-29):** Provide full catalog and library parity for non-music audio entities: `show` (`show <target>`, `show episodes <target>`, `show saved`, `show save`, `show remove`), `episode` (`episode <target>`, `episode saved`, `episode save`, `episode remove`), and `audiobook` (`audiobook <target>`, `audiobook chapters <target>`, `audiobook saved`, `audiobook save`, `audiobook remove`), and include `audiobook` in `search --type` alongside `track,album,artist,playlist,show,episode` (D2, D3, D6). Resolves U6.
+
+### D41. `artist` and `user` command groups with top-level shortcuts
+
+- **Decided (2026-11-29):** Add canonical `artist` (`artist <target>`, `artist albums <target>`, `artist follow`, `artist unfollow`, `artist following`) and `user` (`user me`, `user top <artists|tracks>`) command groups while keeping top-level `me`, `top`, `follow`, `unfollow`, and `following` as ergonomic shortcuts (D4, D6, D24). Omit Spotify's removed Feb 2026 dev-mode `/artists/{id}/top-tracks` and `/artists/{id}/related-artists` endpoints (D3).
+
+### D42. Search-then-act on catalog read lookups
+
+- **Decided (2026-11-29):** All catalog read lookups (`track`, `album`, `album tracks`, `artist`, `artist albums`, `show`, `show episodes`, `episode`, `audiobook`, `audiobook chapters`) accept a Spotify URI, `open.spotify.com` share URL, 22-character base-62 ID, or search-then-act query (reporting `searched` when resolved by query and failing with `NOT_FOUND` on 0 matches), and reject incompatible URI types client-side with `ExitCode.ARGS` (1) and `ErrorCode.INVALID_ARGUMENT` (D7, D10, D34, I3).
+
+### D43. Unified library & follow mutation contract and 40-URI chunking
+
+- **Decided (2026-11-29):** Library and follow mutations (`track|album|show|episode|audiobook save|remove`, `artist follow|unfollow`, and top-level `follow`/`unfollow`) accept positional inputs, `--uris-file <path>`, and stdin `-` (ignoring blank lines and `#` comments; failing with `ExitCode.ARGS` 1 on missing/unreadable files or empty effective inputs), resolve URIs, share URLs, 22-character IDs, and search-then-act queries while rejecting incompatible URI types client-side (`I3`), deduplicate resolved URIs preserving first-seen order, send sequential `PUT`/`DELETE /me/library?uris=...` requests chunked at 40 URIs (`I5`), perform best-effort metadata enrichment (`I8`), and emit `{ status: "saved" | "removed" | "followed" | "unfollowed", uris, ids, items?, searched? }` (D3, D7, D9, D10, D12, D13, I3, I5, I7, I8).
+
+### D44. Strict catalog, search, user, and deprecated endpoint validation
+
+- **Decided (2026-11-29):** Validate catalog, search, user, and deprecated endpoint inputs strictly client-side with `ExitCode.ARGS` (1) and `ErrorCode.INVALID_ARGUMENT`: strict base-10 integer parsing on `--limit` and `--offset`; `1..50` on `search`, `saved`, `album tracks`, `artist albums`, `show episodes`, `audiobook chapters`, `top`, and `following`; `1..100` on `track recommendations --limit`; `--offset >= 0`; `search --type` limited to comma-separated values from `track,album,artist,playlist,show,episode,audiobook` (defaulting to `track`) while dropping Spotify `null` search slots cleanly (`I2`); `artist albums --include-groups` limited to `album,single,appears_on,compilation`; `top <artists|tracks> --time-range` accepting both `short|medium|long` and `short_term|medium_term|long_term` (normalized to Spotify's `*_term` values); `track find --title <title> --artist <artist>` requiring non-empty trimmed flags and returning a normalized `Track` or `NOT_FOUND`; and `track features` / `track recommendations` validating target/seed presence client-side and translating Spotify `403`/`404` into `ErrorCode.DEPRECATED` (`ExitCode.API`, 3) (D3, D5, D13, I2, I7).
+
+### D45. Catalog & Library domain Terminology
+
+- **Decided (2026-11-29):** Add catalog & library domain vocabulary to Terminology — Nouns: **Chapter** (`Chapter`, an ordered chapter of an Audiobook returned by `audiobook chapters`), **Search Results** (`SearchResults`, typed multi-bucket results from `search` with Spotify `null` slots removed), **Audio Features** (`AudioFeatures`, deprecated track analysis record from `track features`), and **Recommendations** (`Recommendations`, deprecated seed-based track list from `track recommendations`) (D2, D3, D5, D40, D44).
+
 ## Undecided Questions
 
-| # | Question | Meanwhile |
-|---|---|---|
-| U6 | **Catalog & Library:** What exact subcommands should `show`, `episode`, and `audiobook` expose? (Playback episode parity is decided by D26; Playlist episode parity is decided by D33.) | Mirror `track`/`album` subcommands for `show`/`episode`/`audiobook`; decide in `/dd-journey catalog-library`. |
+*(None — all open questions are resolved.)*
 
 ### Resolved questions
 
@@ -337,3 +364,4 @@ Pointers only, so an old reference to a U# still leads somewhere. The decision s
 | U3 | [D16](#d16-http-429-only-retry-policy-with-60s-retry-after-cap) |
 | U4 | [D25](#d25-play-input-resolution---type-default-and-context-auto-routing) |
 | U5 | [D32](#d32-raw-1-based-playlist-slot-indexing-and-unavailablelocal-slots) |
+| U6 | [D40](#d40-show-episode-and-audiobook-command-parity) |

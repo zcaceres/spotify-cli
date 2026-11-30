@@ -1,4 +1,5 @@
 import type {
+  CatalogFixtureMode,
   DevicesFixtureMode,
   PlaybackFixtureMode,
   PlaylistFixtureMode,
@@ -15,6 +16,7 @@ const QUEUE_MODES: readonly QueueFixtureMode[] = ["default", "episode", "empty"]
 const RECENT_MODES: readonly RecentFixtureMode[] = ["default", "empty"];
 const PLAYLIST_MODES: readonly PlaylistFixtureMode[] = ["default", "mixed", "empty", "malformed"];
 const PLAYLISTS_LIST_MODES: readonly PlaylistsListFixtureMode[] = ["default", "empty", "malformed"];
+const CATALOG_MODES: readonly CatalogFixtureMode[] = ["default", "empty", "malformed"];
 
 function isOneOf<T extends string>(value: string | undefined, allowed: readonly T[]): value is T {
   return value !== undefined && allowed.some((item) => item === value);
@@ -24,7 +26,7 @@ function isOneOf<T extends string>(value: string | undefined, allowed: readonly 
 export const spotify: Command = {
   kind: "world",
   usage:
-    "spotify next-status <status> [retry-after] | spotify next-reason <status> <reason> [message...] | spotify next-timeout | spotify next-network-error | spotify search-empty | spotify lookup-fail | spotify calls | spotify playback <track|paused|episode|ad|idle|malformed> | spotify devices <default|empty> | spotify queue <default|episode|empty> | spotify recent <default|empty> | spotify playlist <default|mixed|empty|malformed> | spotify playlists <default|empty|malformed> | spotify last-query | spotify queries | spotify clear-queries",
+    "spotify next-status <status> [retry-after] | spotify next-reason <status> <reason> [message...] | spotify next-timeout | spotify next-network-error | spotify search-empty | spotify lookup-fail | spotify calls | spotify playback <track|paused|episode|ad|idle|malformed> | spotify devices <default|empty> | spotify queue <default|episode|empty> | spotify recent <default|empty> | spotify playlist <default|mixed|empty|malformed> | spotify playlists <default|empty|malformed> | spotify catalog <default|empty|malformed> | spotify last-query | spotify queries | spotify clear-queries",
   summary: "script Spotify Web API responses, playback fixtures, and inspect queries/call count",
   run: async ([sub, arg1, arg2, ...rest], world) => {
     switch (sub) {
@@ -108,6 +110,13 @@ export const spotify: Command = {
         }
         world.spotifyApi.setPlaylistsListMode(arg1);
         return ok([`spotify playlists=${arg1}`]);
+      }
+      case "catalog": {
+        if (!isOneOf(arg1, CATALOG_MODES)) {
+          return err(`invalid catalog fixture: "${arg1 ?? ""}"`);
+        }
+        world.spotifyApi.setCatalogMode(arg1);
+        return ok([`spotify catalog=${arg1}`]);
       }
       case "last-query":
         return ok([world.spotifyApi.lastQuery()]);

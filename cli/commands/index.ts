@@ -1,6 +1,7 @@
 import type { Command } from "../command.ts";
 import { apiRequest, authLogin, authLogout, authStatusCmd } from "./auth.ts";
 import { browser } from "./browser.ts";
+import { albumCmd, albumTracksCmd, artistAlbumsCmd, artistCmd, searchCmd, trackCmd, trackFindCmd } from "./catalog.ts";
 import { clock } from "./clock.ts";
 import { oauth } from "./oauth.ts";
 import {
@@ -39,7 +40,11 @@ import { terminal } from "./terminal.ts";
  * external system's world commands in `./<system>.ts`. `help` and `reset` belong to the session.
  */
 export const commands: Readonly<Record<string, Command>> = {
+  album: albumCmd,
+  "album-tracks": albumTracksCmd,
   "api-request": apiRequest,
+  artist: artistCmd,
+  "artist-albums": artistAlbumsCmd,
   "auth-login": authLogin,
   "auth-status": authStatusCmd,
   "auth-logout": authLogout,
@@ -65,11 +70,14 @@ export const commands: Readonly<Record<string, Command>> = {
   "queue-add": queueAddCmd,
   recent: recentCmd,
   repeat: repeatCmd,
+  search: searchCmd,
   seek: seekCmd,
   shuffle: shuffleCmd,
   spotify,
   store,
   terminal,
+  track: trackCmd,
+  "track-find": trackFindCmd,
   transfer: transferCmd,
   volume: volumeCmd,
 };

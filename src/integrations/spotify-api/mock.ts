@@ -1,3 +1,13 @@
+import type { CatalogEntityType, CatalogError } from "../../catalog/nouns.ts";
+import type {
+  GetAlbum,
+  GetArtist,
+  GetTrack,
+  ListAlbumTracks,
+  ListArtistAlbums,
+  SearchCatalog,
+  SearchTopCatalogItem,
+} from "../../catalog/ports.ts";
 import { HTTP_TIMEOUT_MS, type HttpError, type RawHttpResponse } from "../../http/nouns.ts";
 import type { SendHttpRequest } from "../../http/ports.ts";
 import { PLAYBACK_ADDITIONAL_TYPES, type PlayTargetType, type RecentQuery } from "../../playback/nouns.ts";
@@ -71,6 +81,9 @@ export type PlaylistFixtureMode = "default" | "mixed" | "empty" | "malformed";
 
 /** Scriptable user-playlists list fixture state for {@link SpotifyApiMock}. */
 export type PlaylistsListFixtureMode = "default" | "empty" | "malformed";
+
+/** Scriptable catalog read/search fixture state for {@link SpotifyApiMock}. */
+export type CatalogFixtureMode = "default" | "empty" | "malformed";
 
 const FIXTURE_TRACK_1 = {
   type: "track",
@@ -218,6 +231,20 @@ export type SpotifyApiMock = {
   readonly searchTopPlaylistItem: SearchTopPlaylistItem;
   /** Execute mocked best-effort metadata lookup for playlist item enrichment. */
   readonly lookupPlaylistItemSummary: LookupPlaylistItemSummary;
+  /** Execute mocked `GET /search` for catalog search. */
+  readonly searchCatalog: SearchCatalog;
+  /** Execute mocked `GET /tracks/{id}` for catalog track lookup. */
+  readonly getTrack: GetTrack;
+  /** Execute mocked `GET /albums/{id}` for catalog album lookup. */
+  readonly getAlbum: GetAlbum;
+  /** Execute mocked `GET /albums/{id}/tracks` for catalog album tracks. */
+  readonly listAlbumTracks: ListAlbumTracks;
+  /** Execute mocked `GET /artists/{id}` for catalog artist lookup. */
+  readonly getArtist: GetArtist;
+  /** Execute mocked `GET /artists/{id}/albums` for catalog artist albums. */
+  readonly listArtistAlbums: ListArtistAlbums;
+  /** Execute mocked `GET /search` returning top catalog item for search-then-act. */
+  readonly searchTopCatalogItem: SearchTopCatalogItem;
   /** Queue an HTTP status code (with optional `Retry-After` header value) for the next request. */
   readonly queueStatus: (status: number, retryAfter?: string) => void;
   /** Queue a Spotify playback error with status, optional reason, and optional message. */
@@ -242,7 +269,9 @@ export type SpotifyApiMock = {
   readonly setPlaylistMode: (mode: PlaylistFixtureMode) => void;
   /** Switch the mocked user-playlists list fixture mode. */
   readonly setPlaylistsListMode: (mode: PlaylistsListFixtureMode) => void;
-  /** Return the last `METHOD <path>` recorded by playback or playlist endpoints. */
+  /** Switch the mocked catalog fixture mode. */
+  readonly setCatalogMode: (mode: CatalogFixtureMode) => void;
+  /** Return the last `METHOD <path>` recorded by playback, playlist, or catalog endpoints. */
   readonly lastQuery: () => string;
   /** Return the log of outbound playlist item mutation queries since last clear. */
   readonly queries: () => readonly string[];
@@ -298,6 +327,7 @@ export function createSpotifyApiMock(): SpotifyApiMock {
   let recentMode: RecentFixtureMode = "default";
   let playlistMode: PlaylistFixtureMode = "default";
   let playlistsListMode: PlaylistsListFixtureMode = "default";
+  let catalogMode: CatalogFixtureMode = "default";
   let recordedLastQuery = "none";
   const recordedQueries: string[] = [];
   let addSeq = 0;
@@ -781,6 +811,273 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     return ok(candidate.id === id ? candidate : undefined);
   };
 
+  const nextCatalogHttpError = (path: string): CatalogError | undefined => {
+    const playlistErr = nextPlaylistHttpError(path);
+    if (playlistErr === undefined) return undefined;
+    return playlistErr;
+  };
+
+  const CATALOG_TRACK_DETAIL = {
+    id: "4cOdK2wGLETKBW3PvgPWqT",
+    uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+    name: "Never Gonna Give You Up",
+    artists: [{ name: "Rick Astley" }],
+    album: { name: "Whenever You Need Somebody" },
+    duration_ms: 213573,
+    explicit: false,
+    track_number: 1,
+    disc_number: 1,
+  } as const;
+
+  const CATALOG_ALBUM_DETAIL = {
+    id: "4aawyAB9vmqN3uQ7FjRGTy",
+    uri: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy",
+    name: "Whenever You Need Somebody",
+    artists: [{ name: "Rick Astley" }],
+    album_type: "album",
+    release_date: "1987-11-16",
+    total_tracks: 10,
+  } as const;
+
+  const CATALOG_ALBUM_TRACKS = [
+    {
+      id: "4cOdK2wGLETKBW3PvgPWqT",
+      uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+      name: "Never Gonna Give You Up",
+      artists: [{ name: "Rick Astley" }],
+      duration_ms: 213573,
+      track_number: 1,
+      disc_number: 1,
+      explicit: false,
+    },
+    {
+      id: "6rqhFgbbKwnb9MLmUQDhG6",
+      uri: "spotify:track:6rqhFgbbKwnb9MLmUQDhG6",
+      name: "Together Forever",
+      artists: [{ name: "Rick Astley" }],
+      duration_ms: 205000,
+      track_number: 2,
+      disc_number: 1,
+      explicit: false,
+    },
+  ] as const;
+
+  const CATALOG_ARTIST_DETAIL = {
+    id: "0gxyHStUsqpMadRV0Di1Qt",
+    uri: "spotify:artist:0gxyHStUsqpMadRV0Di1Qt",
+    name: "Rick Astley",
+    genres: ["pop", "synth-pop"],
+    followers: { total: 5100000 },
+  } as const;
+
+  const CATALOG_ARTIST_ALBUMS = [
+    CATALOG_ALBUM_DETAIL,
+    {
+      id: "2noRn2Aes5aoNVsU6iWThc",
+      uri: "spotify:album:2noRn2Aes5aoNVsU6iWThc",
+      name: "Together Forever",
+      artists: [{ name: "Rick Astley" }],
+      album_type: "single",
+      release_date: "1988-02-01",
+      total_tracks: 2,
+    },
+  ] as const;
+
+  const CATALOG_SEARCH_PLAYLIST = {
+    id: "37i9dQZF1DXcBWIGoYBM5M",
+    uri: "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M",
+    name: "Today's Top Hits",
+    owner: { display_name: "Spotify" },
+    items: { total: 2 },
+  } as const;
+
+  const searchCatalog: SearchCatalog = async (input) => {
+    calls += 1;
+    const queryParts: string[] = [
+      `q=${encodeURIComponent(input.query).replace(/%20/g, "+")}`,
+      `type=${input.types.join(",")}`,
+    ];
+    if (input.limit !== undefined) queryParts.push(`limit=${input.limit}`);
+    if (input.offset !== undefined) queryParts.push(`offset=${input.offset}`);
+    recordedLastQuery = `GET /search?${queryParts.join("&")}`;
+    const queuedErr = nextCatalogHttpError("/search");
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    if (nextSearchEmpty) {
+      nextSearchEmpty = false;
+      const emptyEnvelope: Record<string, unknown> = {};
+      for (const searchType of input.types) {
+        const key = `${searchType}s`;
+        emptyEnvelope[key] = { items: [], total: 0, limit: input.limit ?? 20, offset: input.offset ?? 0 };
+      }
+      return ok(emptyEnvelope);
+    }
+
+    const limit = input.limit ?? 20;
+    const offset = input.offset ?? 0;
+    const envelope: Record<string, unknown> = {};
+    for (const searchType of input.types) {
+      if (catalogMode === "empty") {
+        envelope[`${searchType}s`] = { items: [], total: 0, limit, offset };
+        continue;
+      }
+      switch (searchType) {
+        case "track":
+          envelope.tracks = { items: [null, CATALOG_TRACK_DETAIL], total: 1, limit, offset };
+          break;
+        case "album":
+          envelope.albums = { items: [CATALOG_ALBUM_DETAIL], total: 1, limit, offset };
+          break;
+        case "artist":
+          envelope.artists = { items: [CATALOG_ARTIST_DETAIL], total: 1, limit, offset };
+          break;
+        case "playlist":
+          envelope.playlists = { items: [null, CATALOG_SEARCH_PLAYLIST], total: 2, limit, offset };
+          break;
+        case "show":
+          envelope.shows = {
+            items: [
+              {
+                id: "4rOoJ6Egrf8K2IrywzwOMk",
+                uri: "spotify:show:4rOoJ6Egrf8K2IrywzwOMk",
+                name: "Systems Podcast",
+                publisher: "Systems Media",
+                total_episodes: 10,
+              },
+            ],
+            total: 1,
+            limit,
+            offset,
+          };
+          break;
+        case "episode":
+          envelope.episodes = {
+            items: [{ ...FIXTURE_EPISODE_1, release_date: "2026-01-10" }],
+            total: 1,
+            limit,
+            offset,
+          };
+          break;
+        case "audiobook":
+          envelope.audiobooks = {
+            items: [
+              {
+                id: "7iHfbu1YPACw6oZPAFJtqe",
+                uri: "spotify:audiobook:7iHfbu1YPACw6oZPAFJtqe",
+                name: "Designing Data-Intensive Applications",
+                authors: [{ name: "Martin Kleppmann" }],
+                total_chapters: 12,
+              },
+            ],
+            total: 1,
+            limit,
+            offset,
+          };
+          break;
+        default:
+          searchType satisfies never;
+      }
+    }
+    return ok(envelope);
+  };
+
+  const getTrack: GetTrack = async (id) => {
+    calls += 1;
+    const path = `/tracks/${id}`;
+    recordedLastQuery = `GET ${path}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    return ok({ ...CATALOG_TRACK_DETAIL, id, uri: `spotify:track:${id}` });
+  };
+
+  const getAlbum: GetAlbum = async (id) => {
+    calls += 1;
+    const path = `/albums/${id}`;
+    recordedLastQuery = `GET ${path}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    return ok({ ...CATALOG_ALBUM_DETAIL, id, uri: `spotify:album:${id}` });
+  };
+
+  const listAlbumTracks: ListAlbumTracks = async (id, pagination) => {
+    calls += 1;
+    const path = `/albums/${id}/tracks`;
+    recordedLastQuery = `GET ${path}${buildPaginationParams(pagination)}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    const limit = pagination.limit ?? 20;
+    const offset = pagination.offset ?? 0;
+    const source = catalogMode === "empty" ? [] : CATALOG_ALBUM_TRACKS;
+    return ok({ items: source.slice(offset, offset + limit), total: source.length, limit, offset });
+  };
+
+  const getArtist: GetArtist = async (id) => {
+    calls += 1;
+    const path = `/artists/${id}`;
+    recordedLastQuery = `GET ${path}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    return ok({ ...CATALOG_ARTIST_DETAIL, id, uri: `spotify:artist:${id}` });
+  };
+
+  const listArtistAlbums: ListArtistAlbums = async (id, options) => {
+    calls += 1;
+    const path = `/artists/${id}/albums`;
+    const queryParts: string[] = [];
+    if (options.includeGroups !== undefined && options.includeGroups.length > 0) {
+      queryParts.push(`include_groups=${options.includeGroups.join(",")}`);
+    }
+    if (options.limit !== undefined) queryParts.push(`limit=${options.limit}`);
+    if (options.offset !== undefined) queryParts.push(`offset=${options.offset}`);
+    recordedLastQuery = `GET ${path}${queryParts.length > 0 ? `?${queryParts.join("&")}` : ""}`;
+    const queuedErr = nextCatalogHttpError(path);
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (catalogMode === "malformed") return ok({ broken: true });
+    const limit = options.limit ?? 20;
+    const offset = options.offset ?? 0;
+    const allAlbums = catalogMode === "empty" ? [] : CATALOG_ARTIST_ALBUMS;
+    const filtered =
+      options.includeGroups !== undefined && options.includeGroups.length > 0
+        ? allAlbums.filter((album) => options.includeGroups?.some((group) => group === album.album_type))
+        : allAlbums;
+    return ok({ items: filtered.slice(offset, offset + limit), total: filtered.length, limit, offset });
+  };
+
+  const searchTopCatalogItem: SearchTopCatalogItem = async (_query, type: CatalogEntityType) => {
+    calls += 1;
+    const queuedErr = nextCatalogHttpError("/search");
+    if (queuedErr !== undefined) return err(queuedErr);
+    if (nextSearchEmpty) {
+      nextSearchEmpty = false;
+      return ok(undefined);
+    }
+    switch (type) {
+      case "track":
+        return ok(FIXTURE_CATALOG.track);
+      case "album":
+        return ok({
+          type: "album",
+          id: "4aawyAB9vmqN3uQ7FjRGTy",
+          name: "Whenever You Need Somebody",
+          artist: "Rick Astley",
+        });
+      case "artist":
+        return ok(FIXTURE_CATALOG.artist);
+      case "show":
+        return ok(FIXTURE_CATALOG.show);
+      case "episode":
+        return ok(FIXTURE_CATALOG.episode);
+      case "audiobook":
+        return ok(undefined);
+      default:
+        return type satisfies never;
+    }
+  };
+
   return {
     request,
     getPlaybackState,
@@ -811,6 +1108,13 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     removePlaylistItems,
     searchTopPlaylistItem,
     lookupPlaylistItemSummary,
+    searchCatalog,
+    getTrack,
+    getAlbum,
+    listAlbumTracks,
+    getArtist,
+    listArtistAlbums,
+    searchTopCatalogItem,
     queueStatus: (status, retryAfter) => {
       queue.push(retryAfter === undefined ? { kind: "status", status } : { kind: "status", status, retryAfter });
     },
@@ -850,6 +1154,9 @@ export function createSpotifyApiMock(): SpotifyApiMock {
     },
     setPlaylistsListMode: (mode) => {
       playlistsListMode = mode;
+    },
+    setCatalogMode: (mode) => {
+      catalogMode = mode;
     },
     lastQuery: () => recordedLastQuery,
     queries: () => [...recordedQueries],
