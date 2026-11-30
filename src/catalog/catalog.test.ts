@@ -7,19 +7,35 @@ import {
   formatAudiobookChaptersLines,
   formatAudiobookLines,
   formatEpisodeLines,
+  formatFollowedArtistsLines,
+  formatLibraryMutationLines,
+  formatSavedAlbumsLines,
+  formatSavedAudiobooksLines,
+  formatSavedEpisodesLines,
+  formatSavedShowsLines,
+  formatSavedTracksLines,
   formatSearchResultsLines,
   formatShowEpisodesLines,
   formatShowLines,
   formatTrackLines,
 } from "./format.ts";
 import {
+  chunkLibraryUris,
+  dedupeLibraryItems,
   parseAlbum,
   parseAlbumTracks,
   parseArtist,
   parseArtistAlbums,
   parseAudiobook,
   parseAudiobookChapters,
+  parseCatalogBatchLines,
   parseEpisode,
+  parseFollowedArtists,
+  parseSavedAlbums,
+  parseSavedAudiobooks,
+  parseSavedEpisodes,
+  parseSavedShows,
+  parseSavedTracks,
   parseSearchResults,
   parseShow,
   parseShowEpisodes,
@@ -27,6 +43,8 @@ import {
   validateArtistAlbumGroups,
   validateCatalogPagination,
   validateCatalogTarget,
+  validateFollowingPagination,
+  validateLibraryInputs,
   validateSearchInput,
   validateTrackFindInput,
 } from "./verbs.ts";
@@ -513,5 +531,229 @@ describe("Slice 02: shows, episodes, audiobooks, and chapters (CL-5..CL-7, CL-12
     expect(parseEpisode({ broken: true }).ok).toBe(false);
     expect(parseAudiobook({ broken: true }).ok).toBe(false);
     expect(parseAudiobookChapters({ broken: true }).ok).toBe(false);
+  });
+});
+
+describe("Slice 03: library saved lists, followed artists, and 40-URI mutations (CL-8, CL-9, CL-12, D43, I5)", () => {
+  it("validates following cursor pagination, batch lines, library inputs, deduplication, and 40-URI chunking", () => {
+    expect(validateFollowingPagination({ limit: "20", after: "0gxyHStUsqpMadRV0Di1Qt" })).toEqual({
+      ok: true,
+      value: { limit: 20, after: "0gxyHStUsqpMadRV0Di1Qt" },
+    });
+    expect(validateFollowingPagination({ after: "   " })).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "--after cannot be empty" },
+    });
+
+    expect(parseCatalogBatchLines("# comment\n\n  spotify:track:4cOdK2wGLETKBW3PvgPWqT \n")).toEqual([
+      "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+    ]);
+
+    expect(
+      validateLibraryInputs(
+        ["spotify:track:4cOdK2wGLETKBW3PvgPWqT", "4cOdK2wGLETKBW3PvgPWqT", "Never Gonna Give You Up"],
+        "track",
+        "Usage: spotify track save",
+      ),
+    ).toEqual({
+      ok: true,
+      value: [
+        { kind: "id", id: "4cOdK2wGLETKBW3PvgPWqT", uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT" },
+        { kind: "id", id: "4cOdK2wGLETKBW3PvgPWqT", uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT" },
+        { kind: "query", query: "Never Gonna Give You Up" },
+      ],
+    });
+    expect(validateLibraryInputs([], "track", "Usage: spotify track save")).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "Usage: spotify track save" },
+    });
+    expect(
+      validateLibraryInputs(["spotify:album:4aawyAB9vmqN3uQ7FjRGTy"], "track", "Usage: spotify track save"),
+    ).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "Expected a track URI, got album" },
+    });
+
+    const deduped = dedupeLibraryItems([
+      { type: "track", id: "a", uri: "spotify:track:a" },
+      {
+        type: "track",
+        id: "a",
+        uri: "spotify:track:a",
+        summary: { type: "track", id: "a", name: "Song A", artist: "Art", album: "Alb" },
+      },
+      { type: "track", id: "b", uri: "spotify:track:b" },
+    ]);
+    expect(deduped).toHaveLength(2);
+    expect(deduped[0]?.summary?.name).toBe("Song A");
+
+    const uris = Array.from({ length: 45 }, (_, index) => `spotify:track:id${index}`);
+    const chunks = chunkLibraryUris(uris);
+    expect(chunks.map((chunk) => chunk.length)).toEqual([40, 5]);
+  });
+
+  it("parses and formats saved tracks, albums, shows, episodes, audiobooks, followed artists, and mutations", () => {
+    const savedTracks = parseSavedTracks({
+      items: [
+        null,
+        {
+          added_at: "2026-01-05T08:45:00Z",
+          track: {
+            id: "4cOdK2wGLETKBW3PvgPWqT",
+            uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+            name: "Never Gonna Give You Up",
+            artists: [{ name: "Rick Astley" }],
+            album: { name: "Whenever You Need Somebody" },
+            duration_ms: 213573,
+            explicit: false,
+          },
+        },
+      ],
+      total: 1,
+      limit: 20,
+      offset: 0,
+    });
+    expect(savedTracks.ok).toBe(true);
+    if (savedTracks.ok) {
+      expect(formatSavedTracksLines(savedTracks.value, "text")).toEqual([
+        "Saved tracks (1-1 of 1):",
+        "1. Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody, 3:34) [added=2026-01-05T08:45:00Z] [id=4cOdK2wGLETKBW3PvgPWqT]",
+      ]);
+    }
+
+    const savedAlbums = parseSavedAlbums({
+      items: [
+        {
+          added_at: "2026-01-05T08:45:00Z",
+          album: {
+            id: "4aawyAB9vmqN3uQ7FjRGTy",
+            uri: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy",
+            name: "Whenever You Need Somebody",
+            artists: [{ name: "Rick Astley" }],
+            album_type: "album",
+            release_date: "1987-11-16",
+            total_tracks: 10,
+          },
+        },
+      ],
+      total: 1,
+      limit: 20,
+      offset: 0,
+    });
+    expect(savedAlbums.ok).toBe(true);
+    if (savedAlbums.ok) {
+      expect(formatSavedAlbumsLines(savedAlbums.value, "text")[1]).toContain("[added=2026-01-05T08:45:00Z]");
+    }
+
+    const savedShows = parseSavedShows({
+      items: [
+        {
+          added_at: "2026-01-05T08:45:00Z",
+          show: {
+            id: "4rOoJ6Egrf8K2IrywzwOMk",
+            uri: "spotify:show:4rOoJ6Egrf8K2IrywzwOMk",
+            name: "Systems Podcast",
+            publisher: "Systems Media",
+            total_episodes: 10,
+          },
+        },
+      ],
+      total: 1,
+      limit: 20,
+      offset: 0,
+    });
+    expect(savedShows.ok).toBe(true);
+    if (savedShows.ok) {
+      expect(formatSavedShowsLines(savedShows.value, "text")[1]).toContain("Systems Podcast - Systems Media");
+    }
+
+    const savedEpisodes = parseSavedEpisodes({
+      items: [
+        {
+          added_at: "2026-01-05T08:45:00Z",
+          episode: {
+            id: "512ojhOuo1ktJprKbVcKyQ",
+            uri: "spotify:episode:512ojhOuo1ktJprKbVcKyQ",
+            name: "Episode 1: Distributed Systems",
+            show: { name: "Systems Podcast" },
+            duration_ms: 1800000,
+            release_date: "2026-01-10",
+          },
+        },
+      ],
+      total: 1,
+      limit: 20,
+      offset: 0,
+    });
+    expect(savedEpisodes.ok).toBe(true);
+    if (savedEpisodes.ok) {
+      expect(formatSavedEpisodesLines(savedEpisodes.value, "text")[1]).toContain("Episode 1: Distributed Systems");
+    }
+
+    const savedAudiobooks = parseSavedAudiobooks({
+      items: [
+        {
+          id: "7iHfbu1YPACw6oZPAFJtqe",
+          uri: "spotify:audiobook:7iHfbu1YPACw6oZPAFJtqe",
+          name: "Designing Data-Intensive Applications",
+          authors: [{ name: "Martin Kleppmann" }],
+          total_chapters: 12,
+        },
+      ],
+      total: 1,
+      limit: 20,
+      offset: 0,
+    });
+    expect(savedAudiobooks.ok).toBe(true);
+    if (savedAudiobooks.ok) {
+      expect(formatSavedAudiobooksLines(savedAudiobooks.value, "text")[1]).toContain(
+        "Designing Data-Intensive Applications - Martin Kleppmann",
+      );
+    }
+
+    const following = parseFollowedArtists({
+      artists: {
+        items: [
+          {
+            id: "0gxyHStUsqpMadRV0Di1Qt",
+            uri: "spotify:artist:0gxyHStUsqpMadRV0Di1Qt",
+            name: "Rick Astley",
+            genres: ["pop", "synth-pop"],
+            followers: { total: 5100000 },
+          },
+        ],
+        total: 2,
+        limit: 1,
+        cursors: { after: "0gxyHStUsqpMadRV0Di1Qt" },
+      },
+    });
+    expect(following.ok).toBe(true);
+    if (following.ok) {
+      expect(formatFollowedArtistsLines(following.value, "text")).toEqual([
+        "Followed artists (1 of 2, next_after=0gxyHStUsqpMadRV0Di1Qt):",
+        "1. Rick Astley (genres=pop, synth-pop, followers=5100000) [id=0gxyHStUsqpMadRV0Di1Qt]",
+      ]);
+    }
+
+    expect(
+      formatLibraryMutationLines(
+        {
+          status: "followed",
+          uris: ["spotify:artist:0gxyHStUsqpMadRV0Di1Qt"],
+          ids: ["0gxyHStUsqpMadRV0Di1Qt"],
+          items: [{ type: "artist", id: "0gxyHStUsqpMadRV0Di1Qt", name: "Rick Astley" }],
+        },
+        "text",
+      ),
+    ).toEqual(["Followed (1 artists):", "1. Rick Astley"]);
+  });
+
+  it("rejects malformed saved and following payloads with API_ERROR", () => {
+    expect(parseSavedTracks({ broken: true }).ok).toBe(false);
+    expect(parseSavedAlbums({ broken: true }).ok).toBe(false);
+    expect(parseSavedShows({ broken: true }).ok).toBe(false);
+    expect(parseSavedEpisodes({ broken: true }).ok).toBe(false);
+    expect(parseSavedAudiobooks({ broken: true }).ok).toBe(false);
+    expect(parseFollowedArtists({ broken: true }).ok).toBe(false);
   });
 });
