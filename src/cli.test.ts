@@ -205,6 +205,41 @@ describe("--help flag", () => {
     expect(qa.args.positional).toEqual(["spotify:track:4cOdK2wGLETKBW3PvgPWqT"]);
     expect(qa.args.flags.device).toBe("d1");
   });
+
+  test("resolves canonical artist, show, episode, audiobook, and user subcommands (D40, D41)", () => {
+    expect(parseArgs(argv("artist", "0OdUWJ0sBjDrqHygGUXeCF")).command).toBe("artist");
+    expect(parseArgs(argv("artist", "albums", "AC/DC", "--include-groups", "album,single")).command).toBe(
+      "artist albums",
+    );
+    expect(parseArgs(argv("artist", "follow", "-")).args.positional).toEqual(["-"]);
+    expect(parseArgs(argv("artist", "unfollow", "spotify:artist:0OdUWJ0sBjDrqHygGUXeCF")).command).toBe(
+      "artist unfollow",
+    );
+    expect(parseArgs(argv("artist", "following", "--limit", "10")).command).toBe("artist following");
+
+    expect(parseArgs(argv("show", "Science")).command).toBe("show");
+    expect(parseArgs(argv("show", "episodes", "Science", "--limit", "5")).command).toBe("show episodes");
+    expect(parseArgs(argv("show", "saved")).command).toBe("show saved");
+    expect(parseArgs(argv("show", "save", "spotify:show:4rOoJ6Egrf8K2IrywzwOMk")).command).toBe("show save");
+    expect(parseArgs(argv("show", "remove", "spotify:show:4rOoJ6Egrf8K2IrywzwOMk")).command).toBe("show remove");
+
+    expect(parseArgs(argv("episode", "How Sound Works")).command).toBe("episode");
+    expect(parseArgs(argv("episode", "saved")).command).toBe("episode saved");
+    expect(parseArgs(argv("episode", "save", "-")).command).toBe("episode save");
+    expect(parseArgs(argv("episode", "remove", "-")).command).toBe("episode remove");
+
+    expect(parseArgs(argv("audiobook", "Dune")).command).toBe("audiobook");
+    expect(parseArgs(argv("audiobook", "chapters", "Dune", "--offset", "1")).command).toBe("audiobook chapters");
+    expect(parseArgs(argv("audiobook", "saved")).command).toBe("audiobook saved");
+    expect(parseArgs(argv("audiobook", "save", "Dune")).command).toBe("audiobook save");
+    expect(parseArgs(argv("audiobook", "remove", "Dune")).command).toBe("audiobook remove");
+
+    expect(parseArgs(argv("user", "me")).command).toBe("user me");
+    const topParsed = parseArgs(argv("user", "top", "tracks", "--time-range", "short"));
+    expect(topParsed.command).toBe("user top");
+    expect(topParsed.args.positional).toEqual(["tracks"]);
+    expect(topParsed.args.flags["time-range"]).toBe("short");
+  });
 });
 
 // --- error cases ---

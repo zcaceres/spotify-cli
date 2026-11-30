@@ -749,6 +749,7 @@ export function parseAlbumTracks(
   }
   const items: CatalogAlbumTrack[] = [];
   for (const rawItem of envelope.data.items) {
+    if (rawItem === null || rawItem === undefined) continue;
     const parsed = RawAlbumTrackSchema.safeParse(rawItem);
     if (!parsed.success) {
       return err(apiErrorResult("Invalid album tracks response from Spotify"));
@@ -814,6 +815,7 @@ export function parseArtistAlbums(
   }
   const items: CatalogArtistAlbum[] = [];
   for (const rawItem of envelope.data.items) {
+    if (rawItem === null || rawItem === undefined) continue;
     const parsed = RawAlbumSchema.safeParse(rawItem);
     if (!parsed.success) {
       return err(apiErrorResult("Invalid artist albums response from Spotify"));

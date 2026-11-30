@@ -31,14 +31,43 @@ export interface CommandDef {
 }
 
 import * as fmt from "../formatters.js";
+import { authStatusCommand, loginCommand, logoutCommand } from "./auth.js";
 import {
   albumCommand,
   albumTracksCommand,
+  artistAlbumsCommand,
+  artistCommand,
+  audiobookChaptersCommand,
+  audiobookCommand,
+  audioFeaturesCommand,
+  episodeCommand,
+  followCommand,
+  followingCommand,
+  meCommand,
+  recommendationsCommand,
   removeAlbumsCommand,
+  removeAudiobooksCommand,
+  removeEpisodesCommand,
+  removeShowsCommand,
+  removeTracksCommand,
   saveAlbumsCommand,
+  saveAudiobooksCommand,
   savedAlbumsCommand,
-} from "./albums.js";
-import { authStatusCommand, loginCommand, logoutCommand } from "./auth.js";
+  savedAudiobooksCommand,
+  savedEpisodesCommand,
+  savedShowsCommand,
+  savedTracksCommand,
+  saveEpisodesCommand,
+  saveShowsCommand,
+  saveTracksCommand,
+  searchCommand,
+  showCommand,
+  showEpisodesCommand,
+  topCommand,
+  trackCommand,
+  trackFindCommand,
+  unfollowCommand,
+} from "./catalog.ts";
 import {
   devicesCommand,
   nextCommand,
@@ -66,17 +95,6 @@ import {
   playlistsCommand,
   playlistUpdateCommand,
 } from "./playlists.js";
-import { searchCommand } from "./search.js";
-import {
-  audioFeaturesCommand,
-  recommendationsCommand,
-  removeTracksCommand,
-  savedTracksCommand,
-  saveTracksCommand,
-  trackCommand,
-  trackFindCommand,
-} from "./tracks.js";
-import { followCommand, followingCommand, meCommand, topCommand, unfollowCommand } from "./user.js";
 
 /** Registry of all CLI commands, keyed by command name (space-separated for subcommands). */
 export const commands = new Map<string, CommandDef>([
@@ -369,24 +387,25 @@ export const commands = new Map<string, CommandDef>([
     },
   ],
 
-  // Search
+  // Search (CL-1, D40, D44)
   [
     "search",
     {
       handler: searchCommand,
-      description: "Search Spotify",
-      usage: "spotify search <query> [--type <type>] [--limit N]",
+      description: "Search Spotify catalog (track, album, artist, playlist, show, episode, audiobook)",
+      usage:
+        "spotify search <query> [--type track,album,artist,playlist,show,episode,audiobook] [--limit <1-50>] [--offset <n>]",
       textFormat: fmt.formatSearch,
     },
   ],
 
-  // Tracks
+  // Tracks (CL-2, CL-8, CL-9, CL-11, D42, D43, D44)
   [
     "track",
     {
       handler: trackCommand,
       description: "Get track details",
-      usage: "spotify track <id>",
+      usage: "spotify track <id|uri|url|query>",
       textFormat: fmt.formatTrack,
     },
   ],
@@ -394,7 +413,7 @@ export const commands = new Map<string, CommandDef>([
     "track find",
     {
       handler: trackFindCommand,
-      description: "Find canonical track URI by title + artist",
+      description: "Find canonical track by title + artist",
       usage: "spotify track find --title <title> --artist <artist>",
       textFormat: fmt.formatTrack,
     },
@@ -404,7 +423,7 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: savedTracksCommand,
       description: "List saved tracks",
-      usage: "spotify track saved [--limit N] [--offset N]",
+      usage: "spotify track saved [--limit <1-50>] [--offset <n>]",
       textFormat: fmt.formatSavedTracks,
     },
   ],
@@ -413,7 +432,7 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: saveTracksCommand,
       description: "Save tracks to library",
-      usage: "spotify track save <id...>",
+      usage: "spotify track save [<id|uri|url|query>...] [--uris-file <path>] [-]",
       textFormat: fmt.formatTrackSave,
     },
   ],
@@ -422,7 +441,7 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: removeTracksCommand,
       description: "Remove saved tracks",
-      usage: "spotify track remove <id...>",
+      usage: "spotify track remove [<id|uri|url|query>...] [--uris-file <path>] [-]",
       textFormat: fmt.formatTrackRemove,
     },
   ],
@@ -430,8 +449,8 @@ export const commands = new Map<string, CommandDef>([
     "track features",
     {
       handler: audioFeaturesCommand,
-      description: "Track audio features",
-      usage: "spotify track features <id>",
+      description: "Track audio features (deprecated by Spotify)",
+      usage: "spotify track features <id|uri|url|query>",
       textFormat: fmt.formatAudioFeatures,
     },
   ],
@@ -439,20 +458,20 @@ export const commands = new Map<string, CommandDef>([
     "track recommendations",
     {
       handler: recommendationsCommand,
-      description: "Get recommendations",
+      description: "Get track recommendations (deprecated by Spotify)",
       usage:
-        "spotify track recommendations [--seed-tracks <ids>] [--seed-artists <ids>] [--seed-genres <genres>] [--limit N]",
+        "spotify track recommendations [--seed-tracks <ids>] [--seed-artists <ids>] [--seed-genres <genres>] [--limit <1-100>]",
       textFormat: fmt.formatRecommendations,
     },
   ],
 
-  // Albums
+  // Albums (CL-3, CL-8, CL-9, D42, D43, D44)
   [
     "album",
     {
       handler: albumCommand,
       description: "Get album details",
-      usage: "spotify album <id>",
+      usage: "spotify album <id|uri|url|query>",
       textFormat: fmt.formatAlbum,
     },
   ],
@@ -461,7 +480,7 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: albumTracksCommand,
       description: "List album tracks",
-      usage: "spotify album tracks <id> [--limit N] [--offset N]",
+      usage: "spotify album tracks <id|uri|url|query> [--limit <1-50>] [--offset <n>]",
       textFormat: fmt.formatAlbumTracks,
     },
   ],
@@ -470,7 +489,7 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: savedAlbumsCommand,
       description: "List saved albums",
-      usage: "spotify album saved [--limit N] [--offset N]",
+      usage: "spotify album saved [--limit <1-50>] [--offset <n>]",
       textFormat: fmt.formatSavedAlbums,
     },
   ],
@@ -479,7 +498,7 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: saveAlbumsCommand,
       description: "Save albums to library",
-      usage: "spotify album save <id...>",
+      usage: "spotify album save [<id|uri|url|query>...] [--uris-file <path>] [-]",
       textFormat: fmt.formatAlbumSave,
     },
   ],
@@ -488,8 +507,188 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: removeAlbumsCommand,
       description: "Remove saved albums",
-      usage: "spotify album remove <id...>",
+      usage: "spotify album remove [<id|uri|url|query>...] [--uris-file <path>] [-]",
       textFormat: fmt.formatAlbumRemove,
+    },
+  ],
+
+  // Artists (CL-4, CL-8, CL-9, D41, D42, D43, D44)
+  [
+    "artist",
+    {
+      handler: artistCommand,
+      description: "Get artist details",
+      usage: "spotify artist <id|uri|url|query>",
+      textFormat: fmt.formatArtist,
+    },
+  ],
+  [
+    "artist albums",
+    {
+      handler: artistAlbumsCommand,
+      description: "List an artist's albums",
+      usage:
+        "spotify artist albums <id|uri|url|query> [--include-groups album,single,appears_on,compilation] [--limit <1-50>] [--offset <n>]",
+      textFormat: fmt.formatArtistAlbums,
+    },
+  ],
+  [
+    "artist following",
+    {
+      handler: followingCommand,
+      description: "List followed artists",
+      usage: "spotify artist following [--limit <1-50>] [--after <artist_id>]",
+      textFormat: fmt.formatFollowing,
+    },
+  ],
+  [
+    "artist follow",
+    {
+      handler: followCommand,
+      description: "Follow artists",
+      usage: "spotify artist follow [<id|uri|url|query>...] [--uris-file <path>] [-]",
+      textFormat: fmt.formatFollow,
+    },
+  ],
+  [
+    "artist unfollow",
+    {
+      handler: unfollowCommand,
+      description: "Unfollow artists",
+      usage: "spotify artist unfollow [<id|uri|url|query>...] [--uris-file <path>] [-]",
+      textFormat: fmt.formatUnfollow,
+    },
+  ],
+
+  // Shows (CL-5, CL-8, CL-9, D40, D42, D43, D44)
+  [
+    "show",
+    {
+      handler: showCommand,
+      description: "Get podcast show details",
+      usage: "spotify show <id|uri|url|query>",
+      textFormat: fmt.formatShow,
+    },
+  ],
+  [
+    "show episodes",
+    {
+      handler: showEpisodesCommand,
+      description: "List episodes of a podcast show",
+      usage: "spotify show episodes <id|uri|url|query> [--limit <1-50>] [--offset <n>]",
+      textFormat: fmt.formatShowEpisodes,
+    },
+  ],
+  [
+    "show saved",
+    {
+      handler: savedShowsCommand,
+      description: "List saved podcast shows",
+      usage: "spotify show saved [--limit <1-50>] [--offset <n>]",
+      textFormat: fmt.formatSavedShows,
+    },
+  ],
+  [
+    "show save",
+    {
+      handler: saveShowsCommand,
+      description: "Save podcast shows to library",
+      usage: "spotify show save [<id|uri|url|query>...] [--uris-file <path>] [-]",
+      textFormat: fmt.formatLibraryMutation,
+    },
+  ],
+  [
+    "show remove",
+    {
+      handler: removeShowsCommand,
+      description: "Remove saved podcast shows",
+      usage: "spotify show remove [<id|uri|url|query>...] [--uris-file <path>] [-]",
+      textFormat: fmt.formatLibraryMutation,
+    },
+  ],
+
+  // Episodes (CL-6, CL-8, CL-9, D40, D42, D43, D44)
+  [
+    "episode",
+    {
+      handler: episodeCommand,
+      description: "Get podcast episode details",
+      usage: "spotify episode <id|uri|url|query>",
+      textFormat: fmt.formatEpisode,
+    },
+  ],
+  [
+    "episode saved",
+    {
+      handler: savedEpisodesCommand,
+      description: "List saved podcast episodes",
+      usage: "spotify episode saved [--limit <1-50>] [--offset <n>]",
+      textFormat: fmt.formatSavedEpisodes,
+    },
+  ],
+  [
+    "episode save",
+    {
+      handler: saveEpisodesCommand,
+      description: "Save podcast episodes to library",
+      usage: "spotify episode save [<id|uri|url|query>...] [--uris-file <path>] [-]",
+      textFormat: fmt.formatLibraryMutation,
+    },
+  ],
+  [
+    "episode remove",
+    {
+      handler: removeEpisodesCommand,
+      description: "Remove saved podcast episodes",
+      usage: "spotify episode remove [<id|uri|url|query>...] [--uris-file <path>] [-]",
+      textFormat: fmt.formatLibraryMutation,
+    },
+  ],
+
+  // Audiobooks (CL-7, CL-8, CL-9, D40, D42, D43, D44)
+  [
+    "audiobook",
+    {
+      handler: audiobookCommand,
+      description: "Get audiobook details",
+      usage: "spotify audiobook <id|uri|url|query>",
+      textFormat: fmt.formatAudiobook,
+    },
+  ],
+  [
+    "audiobook chapters",
+    {
+      handler: audiobookChaptersCommand,
+      description: "List chapters of an audiobook",
+      usage: "spotify audiobook chapters <id|uri|url|query> [--limit <1-50>] [--offset <n>]",
+      textFormat: fmt.formatAudiobookChapters,
+    },
+  ],
+  [
+    "audiobook saved",
+    {
+      handler: savedAudiobooksCommand,
+      description: "List saved audiobooks",
+      usage: "spotify audiobook saved [--limit <1-50>] [--offset <n>]",
+      textFormat: fmt.formatSavedAudiobooks,
+    },
+  ],
+  [
+    "audiobook save",
+    {
+      handler: saveAudiobooksCommand,
+      description: "Save audiobooks to library",
+      usage: "spotify audiobook save [<id|uri|url|query>...] [--uris-file <path>] [-]",
+      textFormat: fmt.formatLibraryMutation,
+    },
+  ],
+  [
+    "audiobook remove",
+    {
+      handler: removeAudiobooksCommand,
+      description: "Remove saved audiobooks",
+      usage: "spotify audiobook remove [<id|uri|url|query>...] [--uris-file <path>] [-]",
+      textFormat: fmt.formatLibraryMutation,
     },
   ],
 
@@ -571,14 +770,27 @@ export const commands = new Map<string, CommandDef>([
     },
   ],
 
-  // User
+  // User — canonical `user <subcommand>` group and top-level shortcuts (CL-10, D41, D43, D44)
+  [
+    "user me",
+    { handler: meCommand, description: "Current user profile", usage: "spotify user me", textFormat: fmt.formatMe },
+  ],
+  [
+    "user top",
+    {
+      handler: topCommand,
+      description: "Top artists or tracks",
+      usage: "spotify user top <artists|tracks> [--time-range short|medium|long] [--limit <1-50>] [--offset <n>]",
+      textFormat: fmt.formatTop,
+    },
+  ],
   ["me", { handler: meCommand, description: "Current user profile", usage: "spotify me", textFormat: fmt.formatMe }],
   [
     "top",
     {
       handler: topCommand,
       description: "Top artists or tracks",
-      usage: "spotify top <artists|tracks> [--limit N] [--time-range <short|medium|long>]",
+      usage: "spotify top <artists|tracks> [--time-range short|medium|long] [--limit <1-50>] [--offset <n>]",
       textFormat: fmt.formatTop,
     },
   ],
@@ -586,8 +798,8 @@ export const commands = new Map<string, CommandDef>([
     "following",
     {
       handler: followingCommand,
-      description: "Followed artists",
-      usage: "spotify following [--limit N]",
+      description: "List followed artists",
+      usage: "spotify following [--limit <1-50>] [--after <artist_id>]",
       textFormat: fmt.formatFollowing,
     },
   ],
@@ -596,7 +808,7 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: followCommand,
       description: "Follow artists",
-      usage: "spotify follow <id...>",
+      usage: "spotify follow [<id|uri|url|query>...] [--uris-file <path>] [-]",
       textFormat: fmt.formatFollow,
     },
   ],
@@ -605,7 +817,7 @@ export const commands = new Map<string, CommandDef>([
     {
       handler: unfollowCommand,
       description: "Unfollow artists",
-      usage: "spotify unfollow <id...>",
+      usage: "spotify unfollow [<id|uri|url|query>...] [--uris-file <path>] [-]",
       textFormat: fmt.formatUnfollow,
     },
   ],

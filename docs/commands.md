@@ -279,33 +279,39 @@ $ spotify recent [--limit <n>] [--after <timestamp>] [--before <timestamp>]
 
 ## Search <Badge type="tip" text="1 command" />
 
-Search Spotify for tracks, albums, artists, or playlists.
+Search Spotify for tracks, albums, artists, playlists, shows, episodes, or audiobooks.
 
 ### search <Badge type="info" text="SEARCH" />
 
-Search Spotify. The default type is `track`.
+Search Spotify. The default type is `track`. Drops Spotify `null` result slots cleanly.
 
 ```sh
-$ spotify search <query> [--type <type>] [--limit <n>] [--offset <n>]
+$ spotify search <query> [--type <type>] [--limit <1-50>] [--offset <n>]
 ```
 
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `<query>` | `string` | | Search query (multiple words joined) |
-| `--type` | `string` | `track` | Comma-separated types: `track`, `album`, `artist`, `playlist`, `show`, `episode` |
-| `--limit` | `integer` | | Number of results to return |
-| `--offset` | `integer` | | Result offset for pagination |
+| `--type` | `string` | `track` | Comma-separated types: `track`, `album`, `artist`, `playlist`, `show`, `episode`, `audiobook` |
+| `--limit` | `integer` | | Number of results to return (`1`–`50`) |
+| `--offset` | `integer` | | Result offset for pagination (`>= 0`) |
 
 ```sh
-$ spotify search "Miles Davis" --type artist --limit 3
+$ spotify search "Dune" --type track,audiobook --limit 3
 ```
 
 ```json
 {
-  "artists": {
+  "query": "Dune",
+  "types": ["track", "audiobook"],
+  "tracks": { "items": [], "total": 0, "limit": 3, "offset": 0 },
+  "audiobooks": {
     "items": [
-      { "name": "Miles Davis", "uri": "spotify:artist:0kbYTNQb1g4...", "popularity": 72 }
-    ]
+      { "id": "7iHfbu1YPACw6oZPAFJtqe", "uri": "spotify:audiobook:7iHfbu1YPACw6oZPAFJtqe", "name": "Dune", "authors": ["Frank Herbert"], "total_chapters": 48 }
+    ],
+    "total": 1,
+    "limit": 3,
+    "offset": 0
   }
 }
 ```
@@ -316,15 +322,15 @@ Look up tracks, get audio features or recommendations, and manage saved tracks.
 
 ### track <Badge type="info" text="TRACKS" />
 
-Get detailed track metadata. Accepts a Spotify ID or full URI.
+Get detailed track metadata. Accepts a Spotify track URI, share URL, 22-character ID, or search-then-act query (reports `searched` when resolved by query; rejects non-track URIs client-side).
 
 ```sh
-$ spotify track <id|uri>
+$ spotify track <id|uri|url|query>
 ```
 
 ### track find <Badge type="info" text="TRACKS" />
 
-Find a track by exact title and artist, then return its canonical URI. Unlike `spotify search`, this uses Spotify's unpersonalized `track:"X" artist:"Y"` filter. It returns the top match in the same shape as `spotify track <id>`, or exits with `NOT_FOUND` (code 3).
+Find a track by exact title and artist, then return its canonical track record. Unlike `spotify search`, this uses Spotify's unpersonalized `track:"X" artist:"Y"` filter. It returns the top match in the same normalized shape as `spotify track <id>`, or exits with `NOT_FOUND` (code 3).
 
 ```sh
 $ spotify track find --title <title> --artist <artist>
@@ -332,8 +338,8 @@ $ spotify track find --title <title> --artist <artist>
 
 | Option | Type | Description |
 |---|---|---|
-| `--title` | `string` | Exact track title |
-| `--artist` | `string` | Exact artist name |
+| `--title` | `string` | Exact track title (non-empty) |
+| `--artist` | `string` | Exact artist name (non-empty) |
 
 ```sh
 $ spotify track find --title "Believer" --artist "Imagine Dragons" | jq -r .uri
@@ -344,25 +350,33 @@ Use `track find` when you know the title and artist and need a consistent URI.
 
 ### track features <Badge type="info" text="TRACKS" />
 
-Get audio analysis features for a track. Accepts a Spotify ID or full URI.
+Get audio analysis features for a track. Accepts a Spotify track URI, share URL, ID, or search query.
 
 ```sh
-$ spotify track features <id|uri>
+$ spotify track features <id|uri|url|query>
 ```
 
 ::: warning Deprecated
-Spotify removed access to the Audio Features API for most apps in November 2024. This command may return a 403 error.
+Spotify removed access to the Audio Features API for most apps in November 2024. HTTP `403` and `404` responses return `ErrorCode.DEPRECATED` (exit code 3).
 :::
 
 ```json
 {
+  "id": "57bgtoPSgt236HzfBOd8kj",
+  "uri": "spotify:track:57bgtoPSgt236HzfBOd8kj",
   "danceability": 0.735,
   "energy": 0.578,
-  "key": 5,
-  "loudness": -5.883,
-  "tempo": 120.08,
   "valence": 0.624,
-  "acousticness": 0.014
+  "tempo": 120.08,
+  "loudness": -5.883,
+  "key": 5,
+  "mode": 1,
+  "acousticness": 0.014,
+  "instrumentalness": 0.0,
+  "liveness": 0.12,
+  "speechiness": 0.04,
+  "duration_ms": 292000,
+  "time_signature": 4
 }
 ```
 
@@ -371,7 +385,7 @@ Spotify removed access to the Audio Features API for most apps in November 2024.
 Get track recommendations based on seed tracks, artists, or genres. At least one seed type is required.
 
 ```sh
-$ spotify track recommendations --seed-tracks <ids> --seed-artists <ids> --seed-genres <genres> [--limit <n>]
+$ spotify track recommendations [--seed-tracks <ids>] [--seed-artists <ids>] [--seed-genres <genres>] [--limit <1-100>]
 ```
 
 | Option | Type | Description |
@@ -379,28 +393,28 @@ $ spotify track recommendations --seed-tracks <ids> --seed-artists <ids> --seed-
 | `--seed-tracks` | `string` | Comma-separated track IDs |
 | `--seed-artists` | `string` | Comma-separated artist IDs |
 | `--seed-genres` | `string` | Comma-separated genre names |
-| `--limit` | `integer` | Number of recommendations |
+| `--limit` | `integer` | Number of recommendations (`1`–`100`) |
 
 ::: warning Deprecated
-Spotify removed access to the Recommendations API for most apps in November 2024. This command may return a 403 or 404 error.
+Spotify removed access to the Recommendations API for most apps in November 2024. HTTP `403` and `404` responses return `ErrorCode.DEPRECATED` (exit code 3).
 :::
 
 <div class="compact-grid">
 
 ### track saved <Badge type="info" text="TRACKS" />
 
-List saved tracks in your library.
+List saved tracks in your library (`--limit` 1–50, `--offset` >= 0).
 
 ```sh
-$ spotify track saved [--limit <n>] [--offset <n>]
+$ spotify track saved [--limit <1-50>] [--offset <n>]
 ```
 
 ### track save <Badge type="info" text="TRACKS" />
 
-Save tracks by ID, URI, or search query.
+Save tracks to your library via `/me/library` (automatically deduplicated and chunked at 40 URIs per request). Accepts positional IDs/URIs/URLs/queries, `--uris-file <path>`, and stdin `-`.
 
 ```sh
-$ spotify track save <id|query...>
+$ spotify track save [<id|uri|url|query>...] [--uris-file <path>] [-]
 ```
 
 ```sh
@@ -410,24 +424,25 @@ $ spotify track save "bohemian rhapsody"
 ```json
 {
   "status": "saved",
+  "uris": ["spotify:track:4uLU6hMCjMI75M1A2tKUQC"],
   "ids": ["4uLU6hMCjMI75M1A2tKUQC"],
   "items": [
     { "type": "track", "id": "4uLU6hMCjMI75M1A2tKUQC", "name": "Bohemian Rhapsody", "artist": "Queen", "album": "A Night at the Opera" }
   ],
   "searched": [
-    { "query": "bohemian rhapsody", "match": { "type": "track", "id": "4uLU6hMCjMI75M1A2tKUQC", "name": "Bohemian Rhapsody", "artist": "Queen" } }
+    { "query": "bohemian rhapsody", "match": { "type": "track", "id": "4uLU6hMCjMI75M1A2tKUQC", "name": "Bohemian Rhapsody", "artist": "Queen", "album": "A Night at the Opera" } }
   ]
 }
 ```
 
-`items` pairs Spotify IDs with track details. `searched` appears only when an input was a search query.
+`items` pairs Spotify URIs/IDs with track details (best-effort). `searched` appears only when an input was a search query.
 
 ### track remove <Badge type="info" text="TRACKS" />
 
-Remove saved tracks by ID, URI, or search query.
+Remove saved tracks via `/me/library` (automatically deduplicated and chunked at 40 URIs). Accepts positional inputs, `--uris-file <path>`, and stdin `-`.
 
 ```sh
-$ spotify track remove <id|query...>
+$ spotify track remove [<id|uri|url|query>...] [--uris-file <path>] [-]
 ```
 
 </div>
@@ -438,47 +453,140 @@ View albums and their tracks, and manage saved albums.
 
 ### album <Badge type="info" text="ALBUMS" />
 
-Get album details and metadata. Accepts a Spotify ID or full URI.
+Get album details and metadata. Accepts a Spotify album URI, share URL, 22-character ID, or search query.
 
 ```sh
-$ spotify album <id|uri>
+$ spotify album <id|uri|url|query>
 ```
 
 ### album tracks <Badge type="info" text="ALBUMS" />
 
-List all tracks in an album. Accepts a Spotify ID or full URI.
+List tracks in an album (`--limit` 1–50, `--offset` >= 0). Accepts a Spotify album URI, share URL, ID, or search query.
 
 ```sh
-$ spotify album tracks <id|uri> [--limit <n>] [--offset <n>]
+$ spotify album tracks <id|uri|url|query> [--limit <1-50>] [--offset <n>]
 ```
 
 <div class="compact-grid">
 
 ### album saved <Badge type="info" text="ALBUMS" />
 
-List saved albums in your library.
+List saved albums in your library (`--limit` 1–50, `--offset` >= 0).
 
 ```sh
-$ spotify album saved [--limit <n>] [--offset <n>]
+$ spotify album saved [--limit <1-50>] [--offset <n>]
 ```
 
 ### album save <Badge type="info" text="ALBUMS" />
 
-Save albums by ID, URI, or search query.
+Save albums via `/me/library` (chunked at 40 URIs). Accepts positional inputs, `--uris-file <path>`, and stdin `-`.
 
 ```sh
-$ spotify album save <id|query...>
+$ spotify album save [<id|uri|url|query>...] [--uris-file <path>] [-]
 ```
 
 ### album remove <Badge type="info" text="ALBUMS" />
 
-Remove saved albums by ID, URI, or search query.
+Remove saved albums via `/me/library` (chunked at 40 URIs). Accepts positional inputs, `--uris-file <path>`, and stdin `-`.
 
 ```sh
-$ spotify album remove <id|query...>
+$ spotify album remove [<id|uri|url|query>...] [--uris-file <path>] [-]
 ```
 
 </div>
+
+## Artists <Badge type="tip" text="5 commands" />
+
+Inspect artist profiles and discographies, and manage followed artists. Follow commands are also available as top-level shortcuts (`spotify follow`, `spotify unfollow`, `spotify following`).
+
+### artist <Badge type="info" text="ARTISTS" />
+
+Get artist details (genres, followers, popularity). Accepts a Spotify artist URI, share URL, ID, or search query.
+
+```sh
+$ spotify artist <id|uri|url|query>
+```
+
+### artist albums <Badge type="info" text="ARTISTS" />
+
+List albums for an artist (`--limit` 1–50, `--offset` >= 0). Filter release types with `--include-groups`.
+
+```sh
+$ spotify artist albums <id|uri|url|query> [--include-groups album,single,appears_on,compilation] [--limit <1-50>] [--offset <n>]
+```
+
+| Option | Type | Description |
+|---|---|---|
+| `--include-groups` | `string` | Comma-separated filter: `album`, `single`, `appears_on`, `compilation` |
+| `--limit` | `integer` | Number of albums (`1`–`50`) |
+| `--offset` | `integer` | Result offset (`>= 0`) |
+
+### artist following <Badge type="info" text="ARTISTS" />
+
+List followed artists with cursor pagination (`--limit` 1–50). Also available as `spotify following`.
+
+```sh
+$ spotify artist following [--limit <1-50>] [--after <artist_id>]
+```
+
+<div class="compact-grid">
+
+### artist follow <Badge type="info" text="ARTISTS" />
+
+Follow artists via `/me/library` (chunked at 40 URIs). Accepts positional inputs, `--uris-file <path>`, and stdin `-`. Also available as `spotify follow`.
+
+```sh
+$ spotify artist follow [<id|uri|url|query>...] [--uris-file <path>] [-]
+```
+
+### artist unfollow <Badge type="info" text="ARTISTS" />
+
+Unfollow artists via `/me/library` (chunked at 40 URIs). Accepts positional inputs, `--uris-file <path>`, and stdin `-`. Also available as `spotify unfollow`.
+
+```sh
+$ spotify artist unfollow [<id|uri|url|query>...] [--uris-file <path>] [-]
+```
+
+</div>
+
+## Shows, Episodes & Audiobooks <Badge type="tip" text="14 commands" />
+
+Full catalog and library parity for podcasts and audiobooks. All read commands support URI, share URL, bare ID, and search-then-act queries; all `save`/`remove` commands support positional inputs, `--uris-file <path>`, and stdin `-` with 40-URI `/me/library` chunking.
+
+### show <Badge type="info" text="SHOWS" />
+
+Get podcast show details, list episodes, or manage saved shows.
+
+```sh
+$ spotify show <id|uri|url|query>
+$ spotify show episodes <id|uri|url|query> [--limit <1-50>] [--offset <n>]
+$ spotify show saved [--limit <1-50>] [--offset <n>]
+$ spotify show save [<id|uri|url|query>...] [--uris-file <path>] [-]
+$ spotify show remove [<id|uri|url|query>...] [--uris-file <path>] [-]
+```
+
+### episode <Badge type="info" text="EPISODES" />
+
+Get podcast episode details or manage saved episodes.
+
+```sh
+$ spotify episode <id|uri|url|query>
+$ spotify episode saved [--limit <1-50>] [--offset <n>]
+$ spotify episode save [<id|uri|url|query>...] [--uris-file <path>] [-]
+$ spotify episode remove [<id|uri|url|query>...] [--uris-file <path>] [-]
+```
+
+### audiobook <Badge type="info" text="AUDIOBOOKS" />
+
+Get audiobook details, list chapters, or manage saved audiobooks.
+
+```sh
+$ spotify audiobook <id|uri|url|query>
+$ spotify audiobook chapters <id|uri|url|query> [--limit <1-50>] [--offset <n>]
+$ spotify audiobook saved [--limit <1-50>] [--offset <n>]
+$ spotify audiobook save [<id|uri|url|query>...] [--uris-file <path>] [-]
+$ spotify audiobook remove [<id|uri|url|query>...] [--uris-file <path>] [-]
+```
 
 ## Playlists <Badge type="tip" text="8 commands" />
 
@@ -623,70 +731,76 @@ $ spotify playlist update 37i9dQZF1DXcBWIGoYBM5M --private
 $ spotify playlist update 37i9dQZF1DXcBWIGoYBM5M --name "New Name" --description ""
 ```
 
-## User <Badge type="tip" text="5 commands" />
+## User <Badge type="tip" text="2 canonical + 5 shortcuts" />
 
-View your profile and top music, or manage followed artists.
+View your profile and top music under the canonical `user` group (`spotify user me`, `spotify user top`) or ergonomic top-level shortcuts (`spotify me`, `spotify top`, `spotify following`, `spotify follow`, `spotify unfollow`).
 
-### me <Badge type="info" text="USER" />
+### user me / me <Badge type="info" text="USER" />
 
 Get the current user's profile.
 
 ```sh
+$ spotify user me
 $ spotify me
 ```
 
-### top <Badge type="info" text="USER" />
+### user top / top <Badge type="info" text="USER" />
 
-Your top artists or tracks over different time ranges.
+Your top artists or tracks over different time ranges (`--limit` 1–50, `--offset` >= 0).
 
 ```sh
-$ spotify top <artists|tracks> [--time-range <range>] [--limit <n>] [--offset <n>]
+$ spotify user top <artists|tracks> [--time-range <range>] [--limit <1-50>] [--offset <n>]
+$ spotify top <artists|tracks> [--time-range <range>] [--limit <1-50>] [--offset <n>]
 ```
 
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `<artists\|tracks>` | `string` | | Item type |
-| `--time-range` | `string` | `medium_term` | `short_term` (4 weeks), `medium_term` (6 months), `long_term` (all time) |
-| `--limit` | `integer` | | Number of items |
-| `--offset` | `integer` | | Result offset |
+| `--time-range` | `string` | `medium_term` | `short` / `short_term` (4 weeks), `medium` / `medium_term` (6 months), `long` / `long_term` (all time) |
+| `--limit` | `integer` | | Number of items (`1`–`50`) |
+| `--offset` | `integer` | | Result offset (`>= 0`) |
 
 ```json
 {
+  "type": "artists",
   "items": [
-    { "name": "Radiohead", "uri": "spotify:artist:4Z8W4fKeB5YxbusRsdQVPb", "popularity": 82 }
-  ]
+    { "id": "4Z8W4fKeB5YxbusRsdQVPb", "uri": "spotify:artist:4Z8W4fKeB5YxbusRsdQVPb", "name": "Radiohead", "genres": ["art rock"], "followers": 10000000 }
+  ],
+  "total": 1,
+  "limit": 20,
+  "offset": 0
 }
 ```
 
 ### following <Badge type="info" text="USER" />
 
-List followed artists.
+Shortcut for `spotify artist following`. List followed artists with cursor pagination (`--limit` 1–50).
 
 ```sh
-$ spotify following [--limit <n>] [--after <artist_id>]
+$ spotify following [--limit <1-50>] [--after <artist_id>]
 ```
 
 | Option | Type | Description |
 |---|---|---|
-| `--limit` | `integer` | Number of items |
+| `--limit` | `integer` | Number of items (`1`–`50`) |
 | `--after` | `string` | Last artist ID from the previous page |
 
 <div class="compact-grid">
 
 ### follow <Badge type="info" text="USER" />
 
-Follow artists by ID, URI, or search query.
+Shortcut for `spotify artist follow`. Follow artists by ID, URI, share URL, search query, `--uris-file <path>`, or stdin `-`.
 
 ```sh
-$ spotify follow <id|query...>
+$ spotify follow [<id|uri|url|query>...] [--uris-file <path>] [-]
 ```
 
 ### unfollow <Badge type="info" text="USER" />
 
-Unfollow artists by ID, URI, or search query.
+Shortcut for `spotify artist unfollow`. Unfollow artists by ID, URI, share URL, search query, `--uris-file <path>`, or stdin `-`.
 
 ```sh
-$ spotify unfollow <id|query...>
+$ spotify unfollow [<id|uri|url|query>...] [--uris-file <path>] [-]
 ```
 
 </div>

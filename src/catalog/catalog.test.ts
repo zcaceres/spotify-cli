@@ -324,6 +324,7 @@ describe("parseSearchResults, parseTrack, parseAlbum, parseAlbumTracks, parseArt
 
     const albumTracks = parseAlbumTracks({
       items: [
+        null,
         {
           id: "4cOdK2wGLETKBW3PvgPWqT",
           uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
@@ -366,6 +367,7 @@ describe("parseSearchResults, parseTrack, parseAlbum, parseAlbumTracks, parseArt
 
     const artistAlbums = parseArtistAlbums({
       items: [
+        null,
         {
           id: "4aawyAB9vmqN3uQ7FjRGTy",
           uri: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy",

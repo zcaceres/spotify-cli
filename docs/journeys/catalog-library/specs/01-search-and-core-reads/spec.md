@@ -70,7 +70,7 @@ No derived queries in Slice 01 (all inspection/parsing functions validate untrus
 |---|---|---|
 | `search <query> [--type <types>] [--limit <1-50>] [--offset <n>] [--text[=true\|false]]` | domain | Validates search input, calls `GET /search`, removes `null` slots via `parseSearchResults`, and prints JSON or `--text`. |
 | `track <target> [--text[=true\|false]]` | domain | Resolves `<target>` (`track` URI/URL/ID/query), calls `GET /tracks/{id}`, validates via `parseTrack`, and prints JSON or `--text`. |
-| `track-find --title <title> --artist <artist> [--text[=true\|false]]` | domain | Validates title/artist, calls `GET /search` (`type=track`, `limit=1`), returns normalized `CatalogTrack` or `NOT_FOUND`. |
+| `track-find --title <title> --artist <artist> [--text[=true\|false]]` | domain | Validates title/artist, calls `GET /search` (`type=track`, `limit=10` to skip leading `null` slots), returns normalized `CatalogTrack` or `NOT_FOUND`. |
 | `album <target> [--text[=true\|false]]` | domain | Resolves `<target>` (`album` URI/URL/ID/query), calls `GET /albums/{id}`, validates via `parseAlbum`, and prints JSON or `--text`. |
 | `album-tracks <target> [--limit <1-50>] [--offset <n>] [--text[=true\|false]]` | domain | Resolves `<target>`, validates pagination, calls `GET /albums/{id}/tracks`, validates via `parseAlbumTracks`, and prints JSON or `--text`. |
 | `artist <target> [--text[=true\|false]]` | domain | Resolves `<target>` (`artist` URI/URL/ID/query), calls `GET /artists/{id}`, validates via `parseArtist`, and prints JSON or `--text`. |
