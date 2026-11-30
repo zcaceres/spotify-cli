@@ -72,6 +72,7 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **Retry Plan:** bounded retry delay or immediate failure outcome for an HTTP `429` response (D9, D16, D23).
 - **HTTP Response Outcome:** classified empty (`204`/non-JSON `2xx`) or JSON result of a Spotify Web API response (D9, D13, D23).
 - **Metadata Cache:** file-backed LRU store at `~/.spotify-cli/cache.json` (`version: 2`, max 500 entries, `<type>:<id>` key, 30-day TTL) holding Cache Entries (D8, D48).
+- **Cache Key** *(derived)*: namespaced `<type>:<id>` identifier (`CacheKey`) computed from `EntityType` and entity ID via `cacheKey` to isolate entity types in Metadata Cache (D8, D50, I4).
 - **Cache Entry:** a single stored record inside Metadata Cache pairing an Item Summary with `cachedAt` (Unix ms when fetched from Spotify) and `accessedAt` (Unix ms of most recent read/write for LRU eviction) (D8, D48, D49).
 - **Cache Status** *(derived)*: `ready`, `empty`, or `corrupted` plus `entries`, `expired_entries`, `max_entries`, `ttl_days`, and `path`, computed from the stored Metadata Cache file and the Clock (D8, D47, D48, D49).
 
@@ -88,7 +89,7 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **get user profile:** fetch the authenticated Spotify user's User Profile (`user me` / `me`) (D2, D6, D41, D46).
 - **get audio features / get recommendations:** fetch deprecated track Audio Features (`track features`) or seed-based track Recommendations (`track recommendations`), mapping Spotify `403`/`404` responses to `DEPRECATED` (D3, D44, D45, D46).
 - **get playlist / list playlists / list playlist items / add playlist items / remove playlist items / replace playlist items / create playlist / update playlist:** read, curate, and update playlists (D3, D6, D10).
-- **check cache status / clear cache:** inspect Cache Status (exiting `0` with `ready`, `empty`, or `corrupted`) or purge the local Metadata Cache idempotently (D8, D47, D48, D49).
+- **check cache status / clear cache / get cache entry / put cache entry:** inspect Cache Status (exiting `0` with `ready`, `empty`, or `corrupted`), purge the local Metadata Cache idempotently, look up a fresh Cache Entry by Cache Key (updating `accessedAt` on hit while keeping `cachedAt` fixed for the 30-day TTL), or store one or more Cache Entries with 500-entry sliding LRU eviction (D8, D47, D48, D49, D50, I4).
 
 ## External Systems
 
@@ -373,6 +374,10 @@ for an undecided rule and will change with it.
 ### D49. Metadata Cache domain Terminology
 
 - **Decided (2026-11-30):** Add Metadata Cache vocabulary to Terminology — Nouns: **Cache Entry** (`CacheEntry`, stored `{ summary, cachedAt, accessedAt }` record) and **Cache Status** *(derived)* (`CacheStatus`, `{ status: "ready" | "empty" | "corrupted", entries, expired_entries, max_entries, ttl_days, path }`); Verb: **check cache status** (`cache status`) alongside existing **clear cache** (`cache clear`) (D8, D47, D48).
+
+### D50. Metadata Cache key and entry verbs Terminology
+
+- **Decided (2026-11-30):** Add **Cache Key** *(derived)* (`CacheKey` / `cacheKey` in `src/cache/queries.ts`) to Terminology → Nouns, and add **get cache entry / put cache entry** (`getCacheEntry`, `putCacheEntry`, `putCacheEntries` in `src/cache/verbs.ts`) to Terminology → Verbs, aligning `getCacheEntry` with harness `cache-get` and `putCacheEntry`/`putCacheEntries` with harness `cache-put` (D8, D48, D49, I4).
 
 ## Undecided Questions
 

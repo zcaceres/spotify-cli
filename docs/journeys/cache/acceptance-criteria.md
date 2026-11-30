@@ -24,7 +24,7 @@ invariants it cites. Scenarios that share an id make up one criterion.
 ## 1. Store, Retrieve & Evict Cache Entries
 
 ```gherkin
-@CA-1 @D5 @D8 @D48 @D49 @I4 @I10
+@CA-1 @D5 @D8 @D48 @D49 @D50 @I4 @I10
 Scenario: Store and retrieve Cache Entries by <type>:<id> with sliding LRU eviction and atomic 0600 writes
   Given a fresh Metadata Cache with zero entries
   When Item Summaries are stored for distinct entity types sharing the same ID and across more than 500 entries

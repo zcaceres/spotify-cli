@@ -1,7 +1,7 @@
 import { formatCacheClearLines, formatCacheStatusLines } from "../../src/cache/format.ts";
 import { EMPTY_METADATA_CACHE } from "../../src/cache/nouns.ts";
 import { cacheKey, cacheStatus } from "../../src/cache/queries.ts";
-import { clearMetadataCache, putCacheEntry, readCacheEntry } from "../../src/cache/verbs.ts";
+import { clearCache, getCacheEntry, putCacheEntry } from "../../src/cache/verbs.ts";
 import type { EntityType, ItemSummary } from "../../src/shared/entity.ts";
 import { err, type OutputMode, ok, type Result } from "../../src/shared/types.ts";
 import type { Command } from "../command.ts";
@@ -95,7 +95,7 @@ export const cacheClearCmd: Command = {
       return err(`[${deleted.error.exitCode}/${deleted.error.code}] ${deleted.error.message}`);
     }
 
-    const result = clearMetadataCache(stored);
+    const result = clearCache(stored);
     return ok(formatCacheClearLines(result, modeResult.value));
   },
 };
@@ -134,7 +134,7 @@ export const cacheGetCmd: Command = {
 
     const stored = await world.store.readCache();
     const data = stored.kind === "present" ? stored.data : EMPTY_METADATA_CACHE;
-    const lookup = readCacheEntry(data, rawType, id, world.clock.now().getTime());
+    const lookup = getCacheEntry(data, rawType, id, world.clock.now().getTime());
     const key = cacheKey(rawType, id);
 
     if (!lookup.hit) {

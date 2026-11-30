@@ -26,15 +26,15 @@ export type CacheEntry = {
 };
 
 /** Serialized version 2 Metadata Cache structure persisted to `~/.spotify-cli/cache.json` (D8, D48). */
-export type MetadataCacheData = {
+export type MetadataCache = {
   /** Schema version (`2`). */
   readonly version: typeof CACHE_SCHEMA_VERSION;
   /** Stored Cache Entries keyed by `<type>:<id>`. */
   readonly entries: Readonly<Record<string, CacheEntry>>;
 };
 
-/** Empty initialized version 2 {@link MetadataCacheData} constant. */
-export const EMPTY_METADATA_CACHE: MetadataCacheData = {
+/** Empty initialized version 2 {@link MetadataCache} constant. */
+export const EMPTY_METADATA_CACHE: MetadataCache = {
   version: CACHE_SCHEMA_VERSION,
   entries: {},
 };
@@ -43,7 +43,7 @@ export const EMPTY_METADATA_CACHE: MetadataCacheData = {
 export type StoredCacheRead =
   | { readonly kind: "missing" }
   | { readonly kind: "corrupted"; readonly reason: string }
-  | { readonly kind: "present"; readonly data: MetadataCacheData };
+  | { readonly kind: "present"; readonly data: MetadataCache };
 
 /** Derived Cache Status computed from stored cache file state and Clock (D8, D47, D48, D49). */
 export type CacheStatus = {
@@ -82,7 +82,7 @@ export type CacheError = {
   readonly message: string;
 };
 
-/** Outcome of looking up a single `<type>:<id>` entry in {@link MetadataCacheData} (D8, D48, I4). */
+/** Outcome of looking up a single `<type>:<id>` entry in {@link MetadataCache} (D8, D48, D50, I4). */
 export type CacheLookupResult =
   | {
       /** Cache hit with a fresh (non-expired) summary and updated LRU `accessedAt`. */
@@ -90,11 +90,11 @@ export type CacheLookupResult =
       /** Cached Item Summary. */
       readonly summary: ItemSummary;
       /** Updated cache snapshot with refreshed `accessedAt` timestamp. */
-      readonly nextData: MetadataCacheData;
+      readonly nextData: MetadataCache;
     }
   | {
       /** Cache miss (absent or expired beyond fixed 30-day TTL). */
       readonly hit: false;
       /** Unmodified cache snapshot. */
-      readonly data: MetadataCacheData;
+      readonly data: MetadataCache;
     };

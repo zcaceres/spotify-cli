@@ -839,6 +839,13 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
 
     const parsed = parseAudioFeatures(fetched.value, resolved.searched);
     if (!parsed.ok) throw catalogErrorToCli(parsed.error);
+    if (resolved.searched !== undefined) {
+      await rememberCacheSummaries(
+        deps.createCacheSession,
+        args.noCache === true,
+        resolved.searched.map((entry) => entry.match),
+      );
+    }
     deps.writeOutput(parsed.value);
   };
 

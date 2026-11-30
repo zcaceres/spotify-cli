@@ -9,7 +9,7 @@
 
 import type { DeleteMetadataCache, Now, ReadMetadataCache } from "../cache/ports.ts";
 import { cacheStatus } from "../cache/queries.ts";
-import { clearMetadataCache } from "../cache/verbs.ts";
+import { clearCache } from "../cache/verbs.ts";
 import { apiError, argsError, ErrorCode } from "../errors.js";
 import { createRealCacheStore } from "../integrations/local-store/real-cache.ts";
 import { output as defaultOutput } from "../output.js";
@@ -85,7 +85,7 @@ export function createCacheCommands(overrides?: Partial<CacheCommandDeps>): Cach
     if (!deleted.ok) {
       throw apiError(deleted.error.message, { code: ErrorCode.API_ERROR });
     }
-    const result = clearMetadataCache(stored);
+    const result = clearCache(stored);
     deps.writeOutput(result);
   };
 

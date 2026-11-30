@@ -986,6 +986,12 @@ export const trackFeaturesCmd: Command = {
 
     const parsed = parseAudioFeatures(fetched.value, resolved.value.searched);
     if (!parsed.ok) return err(formatCatalogError(parsed.error));
+    if (resolved.value.searched !== undefined) {
+      await rememberSummaries(
+        world,
+        resolved.value.searched.map((entry) => entry.match),
+      );
+    }
     return ok(formatAudioFeaturesLines(parsed.value, mode));
   },
 };

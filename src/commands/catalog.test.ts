@@ -349,4 +349,20 @@ describe("user profile, top items, deprecated endpoints, and error propagation (
     expect(store.cacheReadCount()).toBe(readsBefore);
     expect(store.cacheWriteCount()).toBe(writesBefore);
   });
+
+  it("passively warms cache on track features search-then-act so library save skips lookup, and honors --no-cache zero I/O (CA-5, CA-6, D47)", async () => {
+    const { mock, store, cmds } = setup();
+    await cmds.audioFeaturesCommand(args(["Never Gonna Give You Up"]));
+    expect(mock.callCount()).toBe(2); // search + GET /audio-features/{id}
+    expect(store.cacheWriteCount()).toBe(1);
+
+    await cmds.saveTracksCommand(args(["spotify:track:4cOdK2wGLETKBW3PvgPWqT"]));
+    expect(mock.callCount()).toBe(3); // PUT /me/library only (0 lookup)
+
+    const bypass = setup();
+    await bypass.cmds.audioFeaturesCommand(args(["Never Gonna Give You Up"], {}, {}, true));
+    expect(bypass.mock.callCount()).toBe(2);
+    expect(bypass.store.cacheReadCount()).toBe(0);
+    expect(bypass.store.cacheWriteCount()).toBe(0);
+  });
 });

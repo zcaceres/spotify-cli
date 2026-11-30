@@ -7,12 +7,7 @@ import type {
   WriteClientConfig,
   WriteSession,
 } from "../../auth/ports.ts";
-import {
-  CACHE_SCHEMA_VERSION,
-  type CacheEntry,
-  type MetadataCacheData,
-  type StoredCacheRead,
-} from "../../cache/nouns.ts";
+import { CACHE_SCHEMA_VERSION, type CacheEntry, type MetadataCache, type StoredCacheRead } from "../../cache/nouns.ts";
 import type { DeleteMetadataCache, ReadMetadataCache, WriteMetadataCache } from "../../cache/ports.ts";
 import { cacheKey } from "../../cache/queries.ts";
 import { parseStoredCache } from "../../cache/verbs.ts";
@@ -205,7 +200,7 @@ export function createLocalStoreMock(): LocalStoreMock {
           accessedAt: timestamp,
         };
       }
-      const data: MetadataCacheData = { version: CACHE_SCHEMA_VERSION, entries };
+      const data: MetadataCache = { version: CACHE_SCHEMA_VERSION, entries };
       cacheSlot = { kind: "raw", content: JSON.stringify(data), mode: "0600" };
     },
     inspectCache: () => {

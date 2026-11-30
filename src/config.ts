@@ -25,8 +25,8 @@ export const CONFIG_PATH = join(CONFIG_DIR, "config.json");
 /** Path to the metadata cache file. */
 export const CACHE_PATH = join(CONFIG_DIR, "cache.json");
 
-/** Maximum number of entries stored in the metadata cache (D8). */
-export const CACHE_MAX_SIZE = CACHE_MAX_ENTRIES;
+/** Maximum number of entries retained in the Metadata Cache (D8). */
+export { CACHE_MAX_ENTRIES };
 
 /** Spotify Accounts authorization endpoint. */
 export const SPOTIFY_AUTH_URL = SPOTIFY_AUTHORIZE_URL;

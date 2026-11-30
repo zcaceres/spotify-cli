@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CACHE_TTL_MS, EMPTY_METADATA_CACHE } from "../../cache/nouns.ts";
@@ -84,6 +84,23 @@ describe("createRealCacheStore (CA-1..CA-4, D8, D48, I4, I10)", () => {
       expect(deleted.error.exitCode).toBe(3);
       expect(deleted.error.code).toBe("API_ERROR");
     }
+  });
+
+  it("cleans up temporary .cache.tmp.* files when atomic rename fails", async () => {
+    const store = createRealCacheStore({ configDir: tempDir });
+    const data = putCacheEntry(EMPTY_METADATA_CACHE, trackSummary, T0);
+    // Creating a directory at cache.json causes rename(tmpPath, cachePath) to fail with EISDIR/EPERM
+    await mkdir(join(tempDir, "cache.json"));
+
+    const written = await store.writeCache(data);
+    expect(written.ok).toBe(false);
+    if (!written.ok) {
+      expect(written.error.exitCode).toBe(3);
+      expect(written.error.code).toBe("API_ERROR");
+    }
+
+    const leftoverTmpFiles = (await readdir(tempDir)).filter((name) => name.startsWith(".cache.tmp."));
+    expect(leftoverTmpFiles).toEqual([]);
   });
 
   it("supports single-flush batching, 30-day TTL expiry, best-effort flush swallowing, and pure --no-cache bypass", async () => {

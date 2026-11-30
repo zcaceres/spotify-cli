@@ -10,12 +10,12 @@ import {
 } from "./nouns.ts";
 import { cacheKey, cacheStatus } from "./queries.ts";
 import {
-  clearMetadataCache,
+  clearCache,
   extractNoCacheFlag,
+  getCacheEntry,
   parseStoredCache,
   putCacheEntries,
   putCacheEntry,
-  readCacheEntry,
 } from "./verbs.ts";
 
 const T0 = 1_767_603_600_000; // 2026-01-05T09:00:00.000Z
@@ -85,12 +85,12 @@ describe("cacheKey and parseStoredCache (CA-1, CA-2, D5, D8, D48, I4)", () => {
   });
 });
 
-describe("putCacheEntry and readCacheEntry (CA-1, CA-2, D8, D48, I4)", () => {
+describe("putCacheEntry and getCacheEntry (CA-1, CA-2, D8, D48, D50, I4)", () => {
   it("isolates entries by <type>:<id>, updates accessedAt on hit, and keeps cachedAt fixed for 30-day TTL", () => {
     let cache = putCacheEntry(EMPTY_METADATA_CACHE, trackItem, T0);
     cache = putCacheEntry(cache, albumItem, T0);
 
-    const trackHit = readCacheEntry(cache, "track", trackItem.id, T0 + 20 * 24 * 60 * 60 * 1000);
+    const trackHit = getCacheEntry(cache, "track", trackItem.id, T0 + 20 * 24 * 60 * 60 * 1000);
     expect(trackHit.hit).toBe(true);
     if (!trackHit.hit) return;
     expect(trackHit.summary).toEqual(trackItem);
@@ -99,17 +99,17 @@ describe("putCacheEntry and readCacheEntry (CA-1, CA-2, D8, D48, I4)", () => {
     expect(updatedEntry?.cachedAt).toBe(T0);
     expect(updatedEntry?.accessedAt).toBe(T0 + 20 * 24 * 60 * 60 * 1000);
 
-    const albumHit = readCacheEntry(trackHit.nextData, "album", albumItem.id, T0 + 20 * 24 * 60 * 60 * 1000);
+    const albumHit = getCacheEntry(trackHit.nextData, "album", albumItem.id, T0 + 20 * 24 * 60 * 60 * 1000);
     expect(albumHit.hit).toBe(true);
     if (albumHit.hit) expect(albumHit.summary).toEqual(albumItem);
 
-    expect(readCacheEntry(trackHit.nextData, "artist", trackItem.id, T0 + 1000)).toEqual({
+    expect(getCacheEntry(trackHit.nextData, "artist", trackItem.id, T0 + 1000)).toEqual({
       hit: false,
       data: trackHit.nextData,
     });
 
     // At exactly 30 days past cachedAt, entry expires even though it was accessed at day 20
-    const expiredAtBoundary = readCacheEntry(trackHit.nextData, "track", trackItem.id, T0 + CACHE_TTL_MS);
+    const expiredAtBoundary = getCacheEntry(trackHit.nextData, "track", trackItem.id, T0 + CACHE_TTL_MS);
     expect(expiredAtBoundary).toEqual({ hit: false, data: trackHit.nextData });
   });
 
@@ -120,7 +120,7 @@ describe("putCacheEntry and readCacheEntry (CA-1, CA-2, D8, D48, I4)", () => {
     }
 
     // Touch a_0 so it becomes the most recently accessed
-    const hit = readCacheEntry(cache, "artist", "a_0", T0 + 10_000);
+    const hit = getCacheEntry(cache, "artist", "a_0", T0 + 10_000);
     expect(hit.hit).toBe(true);
     if (!hit.hit) return;
 
@@ -138,7 +138,7 @@ describe("putCacheEntry and readCacheEntry (CA-1, CA-2, D8, D48, I4)", () => {
   });
 });
 
-describe("cacheStatus, clearMetadataCache, and formatters (CA-3, CA-4, D1, D47-D49, I1)", () => {
+describe("cacheStatus, clearCache, and formatters (CA-3, CA-4, D1, D47-D49, I1)", () => {
   it("derives empty, ready (with expired count), and corrupted CacheStatus and renders JSON/--text parity", () => {
     const emptyStatus = cacheStatus({ kind: "missing" }, T0, "~/.spotify-cli/cache.json");
     expect(emptyStatus).toEqual({
@@ -180,14 +180,14 @@ describe("cacheStatus, clearMetadataCache, and formatters (CA-3, CA-4, D1, D47-D
     expect(formatCacheStatusLines(corruptedStatus, "text")[0]).toBe("Cache status: corrupted");
   });
 
-  it("computes idempotent clearMetadataCache counts and formats singular/plural text", () => {
-    expect(clearMetadataCache({ kind: "missing" })).toEqual({ status: "cleared", cleared_entries: 0 });
-    expect(clearMetadataCache({ kind: "corrupted", reason: "bad" })).toEqual({
+  it("computes idempotent clearCache counts and formats singular/plural text", () => {
+    expect(clearCache({ kind: "missing" })).toEqual({ status: "cleared", cleared_entries: 0 });
+    expect(clearCache({ kind: "corrupted", reason: "bad" })).toEqual({
       status: "cleared",
       cleared_entries: 0,
     });
     const one = putCacheEntry(EMPTY_METADATA_CACHE, trackItem, T0);
-    expect(clearMetadataCache({ kind: "present", data: one })).toEqual({ status: "cleared", cleared_entries: 1 });
+    expect(clearCache({ kind: "present", data: one })).toEqual({ status: "cleared", cleared_entries: 1 });
 
     expect(formatCacheClearLines({ status: "cleared", cleared_entries: 0 }, "text")).toEqual([
       "Cleared metadata cache (0 entries)",
