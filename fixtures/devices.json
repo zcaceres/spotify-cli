@@ -5,7 +5,7 @@
       "is_active": false,
       "is_private_session": false,
       "is_restricted": false,
-      "name": "Demo Desktop",
+      "name": "Living Room Desktop",
       "supports_volume": true,
       "type": "Computer",
       "volume_percent": 100
@@ -15,7 +15,7 @@
       "is_active": true,
       "is_private_session": false,
       "is_restricted": false,
-      "name": "Demo Laptop",
+      "name": "MacBook Pro",
       "supports_volume": true,
       "type": "Computer",
       "volume_percent": 100
