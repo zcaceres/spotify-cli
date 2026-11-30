@@ -27,8 +27,14 @@ jobs:
       - name: Typecheck
         run: bun run typecheck
 
-      - name: Test (API integration)
-        run: bun test src/api/
+      - name: Test (all unit, integration, and scenario tests)
+        run: bun test
 
-      - name: Test (unit)
-        run: bun test src/cli.test.ts src/auth/ src/commands/ src/test/
+      - name: Replay harness scenarios
+        run: bun run harness run scenarios
+
+      - name: Validate fixtures
+        run: bun run validate:fixtures
+
+      - name: Build docs
+        run: bun run docs:build

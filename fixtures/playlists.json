@@ -33,14 +33,14 @@
       ],
       "name": "Helicopters",
       "owner": {
-        "display_name": "zach",
+        "display_name": "Demo Listener",
         "external_urls": {
-          "spotify": "https://open.spotify.com/user/improvisations"
+          "spotify": "https://open.spotify.com/user/demo_user"
         },
-        "href": "https://api.spotify.com/v1/users/improvisations",
-        "id": "improvisations",
+        "href": "https://api.spotify.com/v1/users/demo_user",
+        "id": "demo_user",
         "type": "user",
-        "uri": "spotify:user:improvisations"
+        "uri": "spotify:user:demo_user"
       },
       "primary_color": null,
       "public": true,
@@ -79,14 +79,14 @@
       ],
       "name": "afro-cuban jazz guajira",
       "owner": {
-        "display_name": "zach",
+        "display_name": "Demo Listener",
         "external_urls": {
-          "spotify": "https://open.spotify.com/user/improvisations"
+          "spotify": "https://open.spotify.com/user/demo_user"
         },
-        "href": "https://api.spotify.com/v1/users/improvisations",
-        "id": "improvisations",
+        "href": "https://api.spotify.com/v1/users/demo_user",
+        "id": "demo_user",
         "type": "user",
-        "uri": "spotify:user:improvisations"
+        "uri": "spotify:user:demo_user"
       },
       "primary_color": null,
       "public": true,
@@ -115,14 +115,14 @@
       ],
       "name": "gangster",
       "owner": {
-        "display_name": "zach",
+        "display_name": "Demo Listener",
         "external_urls": {
-          "spotify": "https://open.spotify.com/user/improvisations"
+          "spotify": "https://open.spotify.com/user/demo_user"
         },
-        "href": "https://api.spotify.com/v1/users/improvisations",
-        "id": "improvisations",
+        "href": "https://api.spotify.com/v1/users/demo_user",
+        "id": "demo_user",
         "type": "user",
-        "uri": "spotify:user:improvisations"
+        "uri": "spotify:user:demo_user"
       },
       "primary_color": null,
       "public": true,

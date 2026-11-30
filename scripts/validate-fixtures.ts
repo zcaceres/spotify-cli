@@ -71,11 +71,12 @@ for (const r of results) {
 
 console.log(`\n${passed.length} passed, ${failed.length} failed, ${errored.length} errors\n`);
 
-if (failed.length > 0) {
+if (failed.length > 0 || errored.length > 0) {
   console.log("=== FAILURES ===\n");
-  for (const r of failed) {
+  for (const r of [...failed, ...errored]) {
     console.log(`--- ${r.fixture} ---`);
     console.log(JSON.stringify(r.errors, null, 2));
     console.log();
   }
+  process.exit(1);
 }

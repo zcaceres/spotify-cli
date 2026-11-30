@@ -5,12 +5,12 @@
       "added_at": "2026-03-14T18:03:21Z",
       "added_by": {
         "external_urls": {
-          "spotify": "https://open.spotify.com/user/improvisations"
+          "spotify": "https://open.spotify.com/user/demo_user"
         },
-        "href": "https://api.spotify.com/v1/users/improvisations",
-        "id": "improvisations",
+        "href": "https://api.spotify.com/v1/users/demo_user",
+        "id": "demo_user",
         "type": "user",
-        "uri": "spotify:user:improvisations"
+        "uri": "spotify:user:demo_user"
       },
       "is_local": false,
       "primary_color": null,
@@ -99,12 +99,12 @@
       "added_at": "2026-03-14T16:33:11Z",
       "added_by": {
         "external_urls": {
-          "spotify": "https://open.spotify.com/user/improvisations"
+          "spotify": "https://open.spotify.com/user/demo_user"
         },
-        "href": "https://api.spotify.com/v1/users/improvisations",
-        "id": "improvisations",
+        "href": "https://api.spotify.com/v1/users/demo_user",
+        "id": "demo_user",
         "type": "user",
-        "uri": "spotify:user:improvisations"
+        "uri": "spotify:user:demo_user"
       },
       "is_local": false,
       "primary_color": null,
@@ -203,12 +203,12 @@
       "added_at": "2026-03-14T18:07:35Z",
       "added_by": {
         "external_urls": {
-          "spotify": "https://open.spotify.com/user/improvisations"
+          "spotify": "https://open.spotify.com/user/demo_user"
         },
-        "href": "https://api.spotify.com/v1/users/improvisations",
-        "id": "improvisations",
+        "href": "https://api.spotify.com/v1/users/demo_user",
+        "id": "demo_user",
         "type": "user",
-        "uri": "spotify:user:improvisations"
+        "uri": "spotify:user:demo_user"
       },
       "is_local": false,
       "primary_color": null,
