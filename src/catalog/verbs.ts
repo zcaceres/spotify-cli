@@ -3,6 +3,7 @@ import { parseEntityReference, type ResolvedMatch } from "../shared/entity.ts";
 import { err, ok, type Result } from "../shared/types.ts";
 import {
   type ArtistAlbumGroup,
+  type AudioFeatures,
   CATALOG_MAX_PAGE_LIMIT,
   type CatalogAlbum,
   type CatalogAlbumTrack,
@@ -23,8 +24,13 @@ import {
   LIBRARY_MAX_URIS_PER_REQUEST,
   type RawCatalogPagination,
   type RawFollowingPagination,
+  type RawRecommendationsInput,
   type RawSearchInput,
+  type RawTopInput,
   type RawTrackFindInput,
+  RECOMMENDATIONS_MAX_LIMIT,
+  type Recommendations,
+  type RecommendationsInput,
   type ResolvedLibraryItem,
   type SavedItem,
   type SearchAlbum,
@@ -37,7 +43,12 @@ import {
   type SearchShow,
   type SearchTrack,
   type SearchType,
+  type TopInput,
+  type TopItemsPage,
+  type TopTimeRange,
+  type TopType,
   type TrackFindInput,
+  type UserProfile,
   type ValidatedLibraryInput,
 } from "./nouns.ts";
 
@@ -206,6 +217,51 @@ const RawFollowedArtistsEnvelopeSchema = z.object({
     cursors: z.object({ after: z.string().nullable().optional() }).optional(),
   }),
 });
+
+const RawUserProfileSchema = z.object({
+  id: z.string(),
+  uri: z.string().optional(),
+  display_name: z.string().nullable().optional(),
+  email: z.string().nullable().optional(),
+  country: z.string().nullable().optional(),
+  product: z.string().nullable().optional(),
+  followers: z.object({ total: z.number() }).optional(),
+});
+
+const RawAudioFeaturesSchema = z.object({
+  id: z.string(),
+  uri: z.string().optional(),
+  danceability: z.number(),
+  energy: z.number(),
+  valence: z.number(),
+  tempo: z.number(),
+  loudness: z.number(),
+  key: z.number(),
+  mode: z.number(),
+  acousticness: z.number(),
+  instrumentalness: z.number(),
+  liveness: z.number(),
+  speechiness: z.number(),
+  duration_ms: z.number(),
+  time_signature: z.number(),
+});
+
+const RawRecommendationsEnvelopeSchema = z.object({
+  tracks: z.array(z.unknown()),
+});
+
+const TOP_USAGE = "Usage: spotify user top <artists|tracks> [--time-range short|medium|long] [--limit N] [--offset N]";
+const RECOMMENDATIONS_USAGE =
+  "Usage: spotify track recommendations [--seed-tracks <ids>] [--seed-artists <ids>] [--seed-genres <genres>] [--limit <1-100>]";
+
+const TIME_RANGE_MAP: Readonly<Record<string, TopTimeRange>> = {
+  short: "short_term",
+  medium: "medium_term",
+  long: "long_term",
+  short_term: "short_term",
+  medium_term: "medium_term",
+  long_term: "long_term",
+};
 
 const RawPageEnvelopeSchema = z.object({
   items: z.array(z.unknown()),
@@ -1219,4 +1275,231 @@ export function parseFollowedArtists(raw: unknown): Result<FollowedArtistsPage, 
     limit: artistsBucket.limit,
     ...(after !== undefined && after.length > 0 ? { after } : {}),
   });
+}
+
+/**
+ * Validate `user top` inputs (`artists|tracks`, normalized `--time-range`, and pagination) (CL-10, D41, D44, I7).
+ *
+ * @param raw - Raw CLI/harness flags and positional type.
+ * @returns Validated {@link TopInput} or `INVALID_ARGUMENT`.
+ */
+export function validateTopInput(raw: RawTopInput): Result<TopInput, CatalogError> {
+  if (raw.type !== "artists" && raw.type !== "tracks") {
+    return err(invalidArg(TOP_USAGE));
+  }
+
+  let timeRange: TopTimeRange | undefined;
+  if (raw.timeRange !== undefined) {
+    const normalized = TIME_RANGE_MAP[raw.timeRange.trim()];
+    if (normalized === undefined) {
+      return err(
+        invalidArg(
+          `Invalid --time-range "${raw.timeRange}". Must be short, medium, long, short_term, medium_term, or long_term`,
+        ),
+      );
+    }
+    timeRange = normalized;
+  }
+
+  const pagination = validateCatalogPagination(
+    {
+      ...(raw.limit !== undefined ? { limit: raw.limit } : {}),
+      ...(raw.offset !== undefined ? { offset: raw.offset } : {}),
+    },
+    CATALOG_MAX_PAGE_LIMIT,
+  );
+  if (!pagination.ok) return pagination;
+
+  return ok({
+    type: raw.type,
+    ...(timeRange !== undefined ? { timeRange } : {}),
+    ...(pagination.value.limit !== undefined ? { limit: pagination.value.limit } : {}),
+    ...(pagination.value.offset !== undefined ? { offset: pagination.value.offset } : {}),
+  });
+}
+
+function parseSeedList(raw: string | undefined): Result<readonly string[] | undefined, CatalogError> {
+  if (raw === undefined) return ok(undefined);
+  const tokens = raw.split(",").map((token) => token.trim());
+  if (tokens.some((token) => token.length === 0)) {
+    return err(invalidArg(RECOMMENDATIONS_USAGE));
+  }
+  return ok(tokens);
+}
+
+/**
+ * Validate `track recommendations` seeds and optional `--limit` (`1..100`) (CL-11, D3, D44, I7).
+ *
+ * @param raw - Raw seed and limit flag values.
+ * @returns Validated {@link RecommendationsInput} or `INVALID_ARGUMENT`.
+ */
+export function validateRecommendationsInput(raw: RawRecommendationsInput): Result<RecommendationsInput, CatalogError> {
+  const seedTracks = parseSeedList(raw.seedTracks);
+  if (!seedTracks.ok) return seedTracks;
+  const seedArtists = parseSeedList(raw.seedArtists);
+  if (!seedArtists.ok) return seedArtists;
+  const seedGenres = parseSeedList(raw.seedGenres);
+  if (!seedGenres.ok) return seedGenres;
+
+  if (seedTracks.value === undefined && seedArtists.value === undefined && seedGenres.value === undefined) {
+    return err(invalidArg(RECOMMENDATIONS_USAGE));
+  }
+
+  const limitResult = validateCatalogPagination(
+    { ...(raw.limit !== undefined ? { limit: raw.limit } : {}) },
+    RECOMMENDATIONS_MAX_LIMIT,
+  );
+  if (!limitResult.ok) return limitResult;
+
+  return ok({
+    ...(seedTracks.value !== undefined ? { seedTracks: seedTracks.value } : {}),
+    ...(seedArtists.value !== undefined ? { seedArtists: seedArtists.value } : {}),
+    ...(seedGenres.value !== undefined ? { seedGenres: seedGenres.value } : {}),
+    ...(limitResult.value.limit !== undefined ? { limit: limitResult.value.limit } : {}),
+  });
+}
+
+/**
+ * Validate and normalize a raw Spotify `GET /me` object into {@link UserProfile} (CL-10, D5, D41, I2).
+ *
+ * @param raw - Untrusted JSON body from Spotify.
+ * @returns Normalized {@link UserProfile} or `API_ERROR`.
+ */
+export function parseUserProfile(raw: unknown): Result<UserProfile, CatalogError> {
+  const parsed = RawUserProfileSchema.safeParse(raw);
+  if (!parsed.success) {
+    return err(apiErrorResult("Invalid user profile response from Spotify"));
+  }
+  const data = parsed.data;
+  const displayName =
+    data.display_name !== null && data.display_name !== undefined && data.display_name.length > 0
+      ? data.display_name
+      : data.id;
+  return ok({
+    id: data.id,
+    uri: data.uri ?? `spotify:user:${data.id}`,
+    display_name: displayName,
+    ...(data.email !== null && data.email !== undefined && data.email.length > 0 ? { email: data.email } : {}),
+    ...(data.country !== null && data.country !== undefined && data.country.length > 0
+      ? { country: data.country }
+      : {}),
+    ...(data.product !== null && data.product !== undefined && data.product.length > 0
+      ? { product: data.product }
+      : {}),
+    followers: data.followers?.total ?? 0,
+  });
+}
+
+/**
+ * Validate and normalize a raw Spotify `GET /me/top/{type}` page into {@link TopItemsPage} (CL-10, D5, D41, I2).
+ *
+ * @param raw - Untrusted JSON body from Spotify.
+ * @param type - Requested top item type (`"artists"` or `"tracks"`).
+ * @returns Normalized {@link TopItemsPage} or `API_ERROR`.
+ */
+export function parseTopItems(raw: unknown, type: TopType): Result<TopItemsPage, CatalogError> {
+  const envelope = RawPageEnvelopeSchema.safeParse(raw);
+  if (!envelope.success) {
+    return err(apiErrorResult("Invalid top items response from Spotify"));
+  }
+
+  switch (type) {
+    case "tracks": {
+      const items: CatalogTrack[] = [];
+      for (const rawItem of envelope.data.items) {
+        if (rawItem === null || rawItem === undefined) continue;
+        const parsed = parseTrack(rawItem);
+        if (!parsed.ok) {
+          return err(apiErrorResult("Invalid top items response from Spotify"));
+        }
+        items.push(parsed.value);
+      }
+      return ok({
+        type: "tracks",
+        items,
+        total: envelope.data.total,
+        limit: envelope.data.limit,
+        offset: envelope.data.offset,
+      });
+    }
+    case "artists": {
+      const items: CatalogArtist[] = [];
+      for (const rawItem of envelope.data.items) {
+        if (rawItem === null || rawItem === undefined) continue;
+        const parsed = parseArtist(rawItem);
+        if (!parsed.ok) {
+          return err(apiErrorResult("Invalid top items response from Spotify"));
+        }
+        items.push(parsed.value);
+      }
+      return ok({
+        type: "artists",
+        items,
+        total: envelope.data.total,
+        limit: envelope.data.limit,
+        offset: envelope.data.offset,
+      });
+    }
+    default:
+      return type satisfies never;
+  }
+}
+
+/**
+ * Validate and normalize a raw Spotify `GET /audio-features/{id}` object into {@link AudioFeatures} (CL-11, D3, D5, D45, I2).
+ *
+ * @param raw - Untrusted JSON body from Spotify.
+ * @param searched - Optional search-then-act trace.
+ * @returns Normalized {@link AudioFeatures} or `API_ERROR`.
+ */
+export function parseAudioFeatures(
+  raw: unknown,
+  searched?: readonly ResolvedMatch[],
+): Result<AudioFeatures, CatalogError> {
+  const parsed = RawAudioFeaturesSchema.safeParse(raw);
+  if (!parsed.success) {
+    return err(apiErrorResult("Invalid audio features response from Spotify"));
+  }
+  const data = parsed.data;
+  return ok({
+    id: data.id,
+    uri: data.uri ?? `spotify:track:${data.id}`,
+    danceability: data.danceability,
+    energy: data.energy,
+    valence: data.valence,
+    tempo: data.tempo,
+    loudness: data.loudness,
+    key: data.key,
+    mode: data.mode,
+    acousticness: data.acousticness,
+    instrumentalness: data.instrumentalness,
+    liveness: data.liveness,
+    speechiness: data.speechiness,
+    duration_ms: data.duration_ms,
+    time_signature: data.time_signature,
+    ...(searched !== undefined && searched.length > 0 ? { searched } : {}),
+  });
+}
+
+/**
+ * Validate and normalize a raw Spotify `GET /recommendations` object into {@link Recommendations} (CL-11, D3, D5, D45, I2).
+ *
+ * @param raw - Untrusted JSON body from Spotify.
+ * @returns Normalized {@link Recommendations} or `API_ERROR`.
+ */
+export function parseRecommendations(raw: unknown): Result<Recommendations, CatalogError> {
+  const envelope = RawRecommendationsEnvelopeSchema.safeParse(raw);
+  if (!envelope.success) {
+    return err(apiErrorResult("Invalid recommendations response from Spotify"));
+  }
+  const tracks: CatalogTrack[] = [];
+  for (const rawTrack of envelope.data.tracks) {
+    if (rawTrack === null || rawTrack === undefined) continue;
+    const parsed = parseTrack(rawTrack);
+    if (!parsed.ok) {
+      return err(apiErrorResult("Invalid recommendations response from Spotify"));
+    }
+    tracks.push(parsed.value);
+  }
+  return ok({ tracks });
 }

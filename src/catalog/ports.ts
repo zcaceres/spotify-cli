@@ -6,7 +6,9 @@ import type {
   CatalogError,
   CatalogPagination,
   FollowingPagination,
+  RecommendationsInput,
   SearchInput,
+  TopInput,
 } from "./nouns.ts";
 
 /** Execute `GET /search` returning raw Spotify JSON for domain Zod parsing. */
@@ -86,3 +88,15 @@ export type LookupCatalogItemSummary = (
   type: CatalogEntityType,
   id: string,
 ) => Promise<Result<ItemSummary | undefined, CatalogError>>;
+
+/** Fetch raw Spotify JSON for `GET /me`. */
+export type GetCurrentUser = () => Promise<Result<unknown, CatalogError>>;
+
+/** Fetch raw Spotify JSON for `GET /me/top/{type}`. */
+export type GetTopItems = (input: TopInput) => Promise<Result<unknown, CatalogError>>;
+
+/** Fetch raw Spotify JSON for `GET /audio-features/{id}` (translating `403`/`404` to `DEPRECATED`, D3). */
+export type GetAudioFeatures = (id: string) => Promise<Result<unknown, CatalogError>>;
+
+/** Fetch raw Spotify JSON for `GET /recommendations` (translating `403`/`404` to `DEPRECATED`, D3). */
+export type GetRecommendations = (input: RecommendationsInput) => Promise<Result<unknown, CatalogError>>;

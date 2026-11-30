@@ -1,0 +1,109 @@
+# Catalog & Library — Slice 04: User Profile, Top Items & Deprecated Endpoints
+# Covers CL-10, CL-11, CL-12 (D1, D3, D5, D6, D7, D13, D41, D42, D44, D45, I1, I2, I3, I7)
+
+> reset
+the world is back to its fixtures
+
+# CL-10 & D1 & D5 & D41 & I1: Current user profile in JSON and --text
+> user-me
+{"id":"jane_listener","uri":"spotify:user:jane_listener","display_name":"Jane Listener","email":"jane@example.com","country":"US","product":"premium","followers":42}
+
+> user-me --text
+Jane Listener (id=jane_listener)
+Product: premium | Country: US | Followers: 42
+Email: jane@example.com
+URI: spotify:user:jane_listener
+
+# CL-10 & D1 & D41 & D44 & I1 & I7: Top tracks and top artists with shorthand --time-range normalization
+> user-top tracks --time-range short --limit 5 --offset 0 --text
+Top tracks (1-1 of 1):
+1. Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody, 3:34) [id=4cOdK2wGLETKBW3PvgPWqT]
+
+> spotify last-query
+GET /me/top/tracks?time_range=short_term&limit=5&offset=0
+
+> user-top artists --time-range long_term --limit 5 --text
+Top artists (1-1 of 1):
+1. Rick Astley (genres=pop, synth-pop, followers=5100000) [id=0gxyHStUsqpMadRV0Di1Qt]
+
+> spotify last-query
+GET /me/top/artists?time_range=long_term&limit=5
+
+> user-top albums
+error: [1/INVALID_ARGUMENT] Usage: spotify user top <artists|tracks> [--time-range short|medium|long] [--limit N] [--offset N]
+
+> user-top tracks --time-range yearly
+error: [1/INVALID_ARGUMENT] Invalid --time-range "yearly". Must be short, medium, long, short_term, medium_term, or long_term
+
+> user-top tracks --limit 51
+error: [1/INVALID_ARGUMENT] --limit must be an integer between 1 and 50
+
+# CL-11 & D1 & D3 & D5 & D44 & D45 & I1 & I3 & I7: Track audio features and recommendations (happy path + validation + DEPRECATED 403/404)
+> track-features spotify:track:4cOdK2wGLETKBW3PvgPWqT --text
+Audio features (id=4cOdK2wGLETKBW3PvgPWqT):
+Tempo: 113.3 BPM | Key: 1 | Mode: 1 | Time signature: 4 | Duration: 3:34
+Danceability: 0.72 | Energy: 0.94 | Valence: 0.91 | Loudness: -11.9 dB
+Acousticness: 0.12 | Instrumentalness: 0.00 | Liveness: 0.15 | Speechiness: 0.04
+URI: spotify:track:4cOdK2wGLETKBW3PvgPWqT
+
+> track-features spotify:album:4aawyAB9vmqN3uQ7FjRGTy
+error: [1/INVALID_ARGUMENT] Expected a track URI, got album
+
+> spotify next-status 403
+queued spotify status=403
+
+> track-features 4cOdK2wGLETKBW3PvgPWqT
+error: [3/DEPRECATED] Audio Features API is restricted. Spotify removed access for most apps in November 2024. See: https://developer.spotify.com/blog/2024-11-27-changes-to-the-web-api
+
+> track-recommendations --seed-tracks 4cOdK2wGLETKBW3PvgPWqT --seed-genres pop --limit 10 --text
+Recommendations (1 tracks):
+1. Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody, 3:34) [id=4cOdK2wGLETKBW3PvgPWqT]
+
+> spotify last-query
+GET /recommendations?seed_tracks=4cOdK2wGLETKBW3PvgPWqT&seed_genres=pop&limit=10
+
+> track-recommendations
+error: [1/INVALID_ARGUMENT] Usage: spotify track recommendations [--seed-tracks <ids>] [--seed-artists <ids>] [--seed-genres <genres>] [--limit <1-100>]
+
+> track-recommendations --seed-genres pop --limit 101
+error: [1/INVALID_ARGUMENT] --limit must be an integer between 1 and 100
+
+> spotify next-status 404
+queued spotify status=404
+
+> track-recommendations --seed-genres pop
+error: [3/DEPRECATED] Recommendations API is no longer available. Spotify removed access in November 2024. See: https://developer.spotify.com/blog/2024-11-27-changes-to-the-web-api
+
+# CL-10, CL-11, CL-12: Empty lists, malformed payloads, and network errors
+> spotify catalog empty
+spotify catalog=empty
+
+> user-top tracks --text
+No top tracks
+
+> track-recommendations --seed-genres pop --text
+No recommendations
+
+> spotify catalog malformed
+spotify catalog=malformed
+
+> user-me
+error: [3/API_ERROR] Invalid user profile response from Spotify
+
+> user-top artists
+error: [3/API_ERROR] Invalid top items response from Spotify
+
+> track-features 4cOdK2wGLETKBW3PvgPWqT
+error: [3/API_ERROR] Invalid audio features response from Spotify
+
+> track-recommendations --seed-genres pop
+error: [3/API_ERROR] Invalid recommendations response from Spotify
+
+> spotify catalog default
+spotify catalog=default
+
+> spotify next-timeout
+queued spotify timeout
+
+> user-me
+error: [4/NETWORK_ERROR] Spotify API timeout on /me

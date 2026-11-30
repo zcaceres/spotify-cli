@@ -495,3 +495,147 @@ export type LibraryMutationResult = {
   /** Search-then-act traces when any input was resolved from a query (D10, I8). */
   readonly searched?: readonly ResolvedMatch[];
 };
+
+/** Maximum limit supported by `GET /recommendations` (D44). */
+export const RECOMMENDATIONS_MAX_LIMIT = 100;
+
+/** Normalized current user profile returned by `GET /me` (CL-10, D5, D41). */
+export type UserProfile = {
+  /** Spotify user ID. */
+  readonly id: string;
+  /** Canonical Spotify user URI. */
+  readonly uri: string;
+  /** User display name (falling back to user ID when unset). */
+  readonly display_name: string;
+  /** User email address, when scope grants it. */
+  readonly email?: string;
+  /** ISO country code, when provided. */
+  readonly country?: string;
+  /** Subscription tier (`premium`, `free`, etc.), when provided. */
+  readonly product?: string;
+  /** Follower count. */
+  readonly followers: number;
+};
+
+/** Supported entity types for `user top` (CL-10, D41, D44). */
+export type TopType = "artists" | "tracks";
+
+/** Canonical Spotify time-range parameter for `GET /me/top/{type}` (D44). */
+export type TopTimeRange = "short_term" | "medium_term" | "long_term";
+
+/** Raw CLI/harness inputs for `user top` prior to validation. */
+export type RawTopInput = {
+  /** Required top type (`artists` or `tracks`). */
+  readonly type?: string;
+  /** Optional `--time-range` (`short|medium|long|short_term|medium_term|long_term`). */
+  readonly timeRange?: string;
+  /** Optional `--limit` flag value. */
+  readonly limit?: string;
+  /** Optional `--offset` flag value. */
+  readonly offset?: string;
+};
+
+/** Validated parameters for `GET /me/top/{type}` (CL-10, D44). */
+export type TopInput = {
+  /** Top entity type (`artists` or `tracks`). */
+  readonly type: TopType;
+  /** Normalized Spotify `*_term` time range, when provided. */
+  readonly timeRange?: TopTimeRange;
+  /** Optional validated page size (`1..50`). */
+  readonly limit?: number;
+  /** Optional validated offset (`>= 0`). */
+  readonly offset?: number;
+};
+
+/** Paginated top tracks or top artists returned by `GET /me/top/{type}` (CL-10, D5). */
+export type TopItemsPage =
+  | {
+      /** Top tracks list. */
+      readonly type: "tracks";
+      /** Tracks on the current page. */
+      readonly items: readonly CatalogTrack[];
+      /** Total top tracks reported by Spotify. */
+      readonly total: number;
+      /** Page size reported by Spotify. */
+      readonly limit: number;
+      /** Offset reported by Spotify. */
+      readonly offset: number;
+    }
+  | {
+      /** Top artists list. */
+      readonly type: "artists";
+      /** Artists on the current page. */
+      readonly items: readonly CatalogArtist[];
+      /** Total top artists reported by Spotify. */
+      readonly total: number;
+      /** Page size reported by Spotify. */
+      readonly limit: number;
+      /** Offset reported by Spotify. */
+      readonly offset: number;
+    };
+
+/** Deprecated per-track audio analysis metrics returned by `GET /audio-features/{id}` (CL-11, D3, D45). */
+export type AudioFeatures = {
+  /** Spotify track ID. */
+  readonly id: string;
+  /** Canonical Spotify track URI. */
+  readonly uri: string;
+  /** Danceability score (`0.0..1.0`). */
+  readonly danceability: number;
+  /** Energy score (`0.0..1.0`). */
+  readonly energy: number;
+  /** Musical positiveness (`0.0..1.0`). */
+  readonly valence: number;
+  /** Estimated tempo in BPM. */
+  readonly tempo: number;
+  /** Overall loudness in decibels (dB). */
+  readonly loudness: number;
+  /** Pitch class key (`-1..11`). */
+  readonly key: number;
+  /** Modality (`0` minor, `1` major). */
+  readonly mode: number;
+  /** Acousticness confidence (`0.0..1.0`). */
+  readonly acousticness: number;
+  /** Instrumentalness prediction (`0.0..1.0`). */
+  readonly instrumentalness: number;
+  /** Presence of live audience (`0.0..1.0`). */
+  readonly liveness: number;
+  /** Presence of spoken words (`0.0..1.0`). */
+  readonly speechiness: number;
+  /** Duration in milliseconds. */
+  readonly duration_ms: number;
+  /** Estimated time signature (beats per bar). */
+  readonly time_signature: number;
+  /** Search-then-act trace when resolved from a query (D10, D42, I8). */
+  readonly searched?: readonly ResolvedMatch[];
+};
+
+/** Raw CLI/harness inputs for `track recommendations` prior to validation. */
+export type RawRecommendationsInput = {
+  /** Optional comma-separated `--seed-tracks`. */
+  readonly seedTracks?: string;
+  /** Optional comma-separated `--seed-artists`. */
+  readonly seedArtists?: string;
+  /** Optional comma-separated `--seed-genres`. */
+  readonly seedGenres?: string;
+  /** Optional `--limit` (`1..100`). */
+  readonly limit?: string;
+};
+
+/** Validated query parameters for `GET /recommendations` (CL-11, D3, D44). */
+export type RecommendationsInput = {
+  /** Seed track IDs, when provided. */
+  readonly seedTracks?: readonly string[];
+  /** Seed artist IDs, when provided. */
+  readonly seedArtists?: readonly string[];
+  /** Seed genre names, when provided. */
+  readonly seedGenres?: readonly string[];
+  /** Optional validated limit (`1..100`). */
+  readonly limit?: number;
+};
+
+/** Deprecated seed-based track recommendations returned by `GET /recommendations` (CL-11, D3, D45). */
+export type Recommendations = {
+  /** Recommended tracks. */
+  readonly tracks: readonly CatalogTrack[];
+};
