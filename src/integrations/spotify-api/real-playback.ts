@@ -349,7 +349,8 @@ export function createRealSpotifyPlayback(fetch: FetchFn = defaultFetch): RealSp
 
     searchTopItem: (query, type) =>
       runPort(async () => {
-        const raw = await fetch("/search", { params: { q: query, type, limit: 1 } });
+        // Fetch 10 slots because Spotify /search can return leading null entries (PB-6, D2, I2)
+        const raw = await fetch("/search", { params: { q: query, type, limit: 10 } });
         return extractTopSearchItem(type, raw);
       }),
 

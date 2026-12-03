@@ -94,7 +94,7 @@ The derived nouns this slice computes. Never stored, never refused.
 
 ## Placeholders
 
-*(None — U1, U2, and U3 are resolved by D15 and D16.)*
+*(None — all Auth rules for this slice are decided: D11, D15, D17–D20.)*
 
 ## Tests
 

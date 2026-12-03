@@ -14,7 +14,7 @@
 - `docs/commands.md`: document all new `artist`, `show`, `episode`, `audiobook`, and `user` commands, `--uris-file`/stdin `-` batch inputs, `--time-range`, `--include-groups`, and `audiobook` search type.
 
 ### Out
-- Disk LRU metadata cache integration (`cache` journey, `D8`, `I4`).
+- Disk LRU metadata cache integration — owned by and shipped in the `cache` journey (`D8`, `D47`, `I4`).
 - `GET /me/library/contains` check command (Deferred in `plan.md`).
 
 ## Vocabulary
@@ -67,7 +67,7 @@ Uses all Catalog & Library Terminology: **Track**, **Album**, **Album Track**, *
 
 ## Placeholders
 
-None — all Catalog & Library rules (`D1`, `D3`–`D7`, `D9`–`D10`, `D12`–`D14`, `D16`, `D40`–`D45`) are decided.
+None — all Catalog & Library rules (`D1`, `D3`–`D7`, `D9`–`D10`, `D12`–`D14`, `D16`, `D40`–`D46`) are decided.
 
 ## Tests
 

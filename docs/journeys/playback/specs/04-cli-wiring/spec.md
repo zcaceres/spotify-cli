@@ -58,14 +58,15 @@ verification.
 
 **Out:**
 - Catalog, playlists, library, and cache journeys (separate journeys in `docs/journeys/`).
-- Persistent disk LRU metadata cache (`cache` journey, `D8`, `I4`).
+- Persistent disk LRU metadata cache — owned by and shipped in the `cache` journey (`D8`, `D47`, `I4`).
 
 ## Vocabulary
 
 Uses all Playback Terminology from `REQUIREMENTS.md` (`Track`, `Album`, `Artist`, `Playlist`, `Show / Episode`,
-`Device`, `Playback State`, `Queue`, `Play History`, `Entity Reference`, `Resolved Match`, `Item Summary`, `play`,
-`pause`, `skip next`, `skip prev`, `seek`, `set volume`, `set shuffle`, `set repeat`, `transfer`, `get state`,
-`get now`, `list devices`, `get recent`, `list queue`, `add to queue`).
+`Device`, `Playback State`, `Currently Playing`, `Playable Item`, `Playback Context`, `Queue`, `Play History`,
+`Entity Reference`, `Resolved Match`, `Item Summary`, `play`, `pause`, `skip next`, `skip prev`, `seek`, `set volume`,
+`set shuffle`, `set repeat`, `transfer`, `get state`, `get now`, `list devices`, `get recent`, `list queue`,
+`add to queue`, `classify playback error`) (`D31`).
 
 ## What it reads and writes
 

@@ -27,7 +27,7 @@ bun run harness run scenarios/playlists
 
 ## By hand
 
-### 1. Real Spotify Feb 2026 `/items` contract checks (after Slice 04 CLI wiring)
+### 1. Real Spotify Feb 2026 `/items` contract checks
 
 1. Run `spotify playlist list --limit 5` and `spotify playlist list --limit 5 --text` against an authenticated account.
    - Verify playlist IDs, owners, item counts, public/collaborative flags, and `snapshot_id` match your Spotify library. [PL-2]

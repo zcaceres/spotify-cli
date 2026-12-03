@@ -543,7 +543,7 @@ export const episodeCmd: Command = {
         type: "episode",
         id: parsed.value.id,
         name: parsed.value.name,
-        show: parsed.value.show ?? "",
+        show: parsed.value.show ?? "unknown",
       },
     ]);
     return ok(formatEpisodeLines(parsed.value, mode));
@@ -579,7 +579,7 @@ export const audiobookCmd: Command = {
         type: "audiobook",
         id: parsed.value.id,
         name: parsed.value.name,
-        authors: parsed.value.authors.join(", "),
+        authors: parsed.value.authors.length > 0 ? parsed.value.authors.join(", ") : "unknown",
       },
     ]);
     return ok(formatAudiobookLines(parsed.value, mode));

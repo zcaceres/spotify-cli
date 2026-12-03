@@ -1427,6 +1427,12 @@ export function formatUnfollow(data: unknown): string {
 
 // ── Auth ──
 
+/**
+ * Formats an `auth login` result for `--text` output (D1, D14).
+ *
+ * @param data - Normalized {@link LoginResult} payload from `auth login`.
+ * @returns Human-readable login confirmation text.
+ */
 export function formatLogin(data: unknown): string {
   if (typeof data === "object" && data !== null && (data as Rec).status === "logged_in") {
     const d = data as Rec;
@@ -1445,11 +1451,22 @@ export function formatLogin(data: unknown): string {
   return str(data);
 }
 
+/**
+ * Formats an `auth logout` result for `--text` output (D1, D14).
+ *
+ * @returns Human-readable logout confirmation text.
+ */
 export function formatLogout(): string {
   const result: LogoutResult = { status: "logged_out" };
   return formatLogoutLines(result, "text").join("\n");
 }
 
+/**
+ * Formats an `auth status` result for `--text` output (D1, D14).
+ *
+ * @param data - Normalized {@link AuthStatus} payload from `auth status`.
+ * @returns Human-readable authentication status text.
+ */
 export function formatAuthStatus(data: unknown): string {
   if (typeof data !== "object" || data === null) {
     return formatAuthStatusLines({ status: "not_logged_in" }, "text").join("\n");

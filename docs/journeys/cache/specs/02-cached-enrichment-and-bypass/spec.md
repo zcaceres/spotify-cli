@@ -1,7 +1,7 @@
 # Spec: 02 — Cached Enrichment, Passive Reads & `--no-cache`
 
 **Journey:** [Metadata Cache](../../acceptance-criteria.md) · **Plan:** [plan](../../plan.md)  
-**Scenario:** [`scenarios/cache/02-cached-enrichment-and-bypass.txt`](../../../../scenarios/cache/02-cached-enrichment-and-bypass.txt)  
+**Scenario:** [`scenarios/cache/02-cached-enrichment-and-bypass.txt`](../../../../../scenarios/cache/02-cached-enrichment-and-bypass.txt)  
 **Covers:** `@CA-1`, `@CA-2`, `@CA-5`, `@CA-6`
 
 ## Scope
@@ -22,7 +22,7 @@
 
 ## Vocabulary
 
-- **Metadata Cache**, **Cache Entry**, **Cache Status** *(derived)*, **Item Summary**, **check cache status**, **clear cache**
+- **Metadata Cache**, **Cache Key** *(derived)*, **Cache Entry**, **Cache Status** *(derived)*, **Item Summary**, **check cache status**, **clear cache**, **get cache entry**, **put cache entry** (`D50`)
 
 ## Verbs (`src/cache/verbs.ts`)
 
@@ -40,7 +40,7 @@
 
 ## Placeholders
 
-None — all rules (`D8`, `D12`, `D13`, `D47`–`D49`, `I4`, `I7`, `I8`) are decided.
+None — all rules (`D8`, `D12`, `D13`, `D47`–`D50`, `I4`, `I7`, `I8`) are decided.
 
 ## Tests
 

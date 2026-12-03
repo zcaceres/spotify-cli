@@ -40,18 +40,19 @@ handlers.
   flags for `create`/`update`/`add`/`remove`, `D14`).
 
 **Out:**
-- Persistent disk Metadata Cache (`cache` journey, D8, I4).
+- Persistent disk Metadata Cache — owned by and shipped in the `cache` journey (D8, D47, I4).
 - Catalog & Library journey (`show`/`episode`/`audiobook` lookups, `album`/`track`/`artist` library mutations; shipped in `catalog-library`, D40).
 
 ## Vocabulary
 
-- **Playlist**, **Playlist Item**, **Track**, **Episode**, **Entity Reference**, **Resolved Match**, **Item Summary**,
-  **get playlist**, **list playlists**, **list playlist items**, **add playlist items**, **remove playlist items**,
-  **replace playlist items**, **create playlist**, **update playlist**
+- **Playlist**, **Playlist Summary**, **Playlist Item**, **Playlist Item Entry**, **Track**, **Episode**,
+  **Entity Reference**, **Resolved Match**, **Item Summary**, **get playlist**, **list playlists**,
+  **list playlist items**, **add playlist items**, **remove playlist items**, **replace playlist items**,
+  **create playlist**, **update playlist** (`D39`)
 
 ## Placeholders
 
-None — all Playlists rules (`D1`–`D7`, `D9`–`D10`, `D12`–`D14`, `D32`–`D38`) are decided.
+None — all Playlists rules (`D1`–`D7`, `D9`–`D10`, `D12`–`D14`, `D32`–`D39`) are decided.
 
 ## Tests
 

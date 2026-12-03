@@ -1,7 +1,7 @@
 # Spec: 04 — User Profile, Top Items & Deprecated Endpoints
 
 **Journey:** [Catalog & Library](../../acceptance-criteria.md) · **Plan:** [plan](../../plan.md)  
-**Scenario:** [`scenarios/catalog-library/04-user-and-deprecated.txt`](../../../../scenarios/catalog-library/04-user-and-deprecated.txt)  
+**Scenario:** [`scenarios/catalog-library/04-user-and-deprecated.txt`](../../../../../scenarios/catalog-library/04-user-and-deprecated.txt)  
 **Covers:** `@CL-10`, `@CL-11`, `@CL-12`
 
 ## Scope

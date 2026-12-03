@@ -1,7 +1,7 @@
 # Spec: 01 — Search & Core Catalog Reads
 
 **Journey:** [Catalog & Library](../../acceptance-criteria.md) · **Plan:** [plan](../../plan.md)  
-**Scenario:** [`scenarios/catalog-library/01-search-and-core-reads.txt`](../../../../scenarios/catalog-library/01-search-and-core-reads.txt)  
+**Scenario:** [`scenarios/catalog-library/01-search-and-core-reads.txt`](../../../../../scenarios/catalog-library/01-search-and-core-reads.txt)  
 **Covers:** `@CL-1` (core types + null-slot safety), `@CL-2`, `@CL-3`, `@CL-4`, `@CL-12`
 
 ## Scope

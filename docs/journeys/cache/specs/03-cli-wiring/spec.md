@@ -28,7 +28,11 @@
 
 ## Vocabulary
 
-- **Metadata Cache**, **Cache Entry**, **Cache Status** *(derived)*, **Item Summary**, **check cache status**, **clear cache**
+- **Metadata Cache**, **Cache Key** *(derived)*, **Cache Entry**, **Cache Status** *(derived)*, **Item Summary**, **check cache status**, **clear cache**, **get cache entry**, **put cache entry** (`D50`)
+
+## Placeholders
+
+None — all Metadata Cache rules (`D1`, `D5`, `D6`, `D8`, `D12`, `D13`, `D47`–`D50`, `I1`, `I4`, `I7`, `I8`, `I10`) are decided.
 
 ## Tests
 

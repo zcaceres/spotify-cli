@@ -8,7 +8,7 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 The designs, flows, tickets and documents behind this journey, from its design session.
 
 - [REQUIREMENTS.md](../../../REQUIREMENTS.md): D1–D3, D5–D7, D9–D10, D12–D13, D24–D31, and I1–I3, I7–I8.
-- Legacy playback implementation: `src/commands/player.ts`, `src/api/player.ts`, `src/schemas/player.ts`, `src/identify.ts`, `src/resolve.ts`, `src/parse.ts`, `src/formatters.ts`, `src/commands/index.ts`, `fixtures/{now,devices,queue,recent}.json`.
+- Playback implementation: `src/playback/`, `src/commands/player.ts`, `src/api/player.ts`, `src/schemas/player.ts`, `src/identify.ts`, `src/parse.ts`, `src/formatters.ts`, `src/commands/index.ts`, `fixtures/{now,devices,queue,recent}.json`.
 - [Spotify Web API Player Reference](https://developer.spotify.com/documentation/web-api/reference/get-information-about-the-users-current-playback): `/me/player`, `/me/player/currently-playing`, `/me/player/devices`, `/me/player/queue`, `/me/player/recently-played`, transport & transfer endpoints, `additional_types=track,episode`, and `NO_ACTIVE_DEVICE` / `PREMIUM_REQUIRED` error reasons.
 
 ## Shape
@@ -62,5 +62,5 @@ turned up. Each has a [spec](specs/) and a scenario in `scenarios/playback/`.
 
 - `--market <iso>` override flag on playback and search endpoints (`Not Yet in Scope`, D13).
 - `--all` automatic multi-page pagination (`Not Yet in Scope`, D13).
-- Persistent disk LRU cache (`~/.spotify-cli/cache.json` `<type>:<id>` key, 30-day TTL, `0o600` writes, `--no-cache`, `cache status`, `cache clear`) — owned by the `cache` journey (D8, D47, I4).
+- Persistent disk LRU cache (`~/.spotify-cli/cache.json` `<type>:<id>` key, 30-day TTL, `0o600` writes, `--no-cache`, `cache status`, `cache clear`) — owned by and shipped in the `cache` journey (D8, D47, I4).
 - Non-playback `show` / `episode` / `audiobook` catalog commands — owned by and shipped in the `catalog-library` journey (D40).

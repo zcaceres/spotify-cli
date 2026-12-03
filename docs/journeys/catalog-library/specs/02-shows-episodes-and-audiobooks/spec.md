@@ -1,7 +1,7 @@
 # Spec: 02 — Shows, Episodes & Audiobooks
 
 **Journey:** [Catalog & Library](../../acceptance-criteria.md) · **Plan:** [plan](../../plan.md)  
-**Scenario:** [`scenarios/catalog-library/02-shows-episodes-and-audiobooks.txt`](../../../../scenarios/catalog-library/02-shows-episodes-and-audiobooks.txt)  
+**Scenario:** [`scenarios/catalog-library/02-shows-episodes-and-audiobooks.txt`](../../../../../scenarios/catalog-library/02-shows-episodes-and-audiobooks.txt)  
 **Covers:** `@CL-1` (`audiobook` search), `@CL-5`, `@CL-6`, `@CL-7`, `@CL-12`
 
 ## Scope

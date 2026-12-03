@@ -135,6 +135,24 @@ describe("createRealSpotifyPlaylists", () => {
     expect(Number(calls[0]?.options?.params?.limit)).toBeGreaterThan(1);
   });
 
+  it("requests limit=10 on searchTopPlaylistItem to skip leading null search slots (I2)", async () => {
+    const rawTracks = [null, { id: "t1", name: "Song 1", artists: [{ name: "Artist 1" }], album: { name: "Album 1" } }];
+    const { fetch, calls } = createFakeFetch((path, options) => {
+      if (path === "/search" && options?.params?.type === "track") {
+        const limit = Number(options.params.limit ?? 20);
+        return { tracks: { items: rawTracks.slice(0, limit) } };
+      }
+      return undefined;
+    });
+    const playlists = createRealSpotifyPlaylists(fetch);
+
+    expect(await playlists.searchTopPlaylistItem("Song 1", "track")).toEqual({
+      ok: true,
+      value: { type: "track", id: "t1", name: "Song 1", artist: "Artist 1", album: "Album 1" },
+    });
+    expect(Number(calls[0]?.options?.params?.limit)).toBe(10);
+  });
+
   it("maps 404, 403, 429 rate-limit, and network errors into PlaylistError while rethrowing auth errors", async () => {
     const { fetch } = createFakeFetch((path) => {
       if (path === "/playlists/notfound") throw apiError("Missing", { code: ErrorCode.NOT_FOUND });

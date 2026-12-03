@@ -45,7 +45,7 @@ with a scenario. The first is the **tracer bullet**: the narrowest path a user w
 
 ### Next
 
-*(None — all slices for Metadata Cache are complete.)*
+*(All planned Metadata Cache slices are complete.)*
 
 ## Deferred
 

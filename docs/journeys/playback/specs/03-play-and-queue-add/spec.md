@@ -35,7 +35,7 @@ all input forms (`D10`, `D12`, `D27`, `I8`).
 
 **Out:**
 - Production CLI wiring (`src/commands/player.ts`, `src/commands/index.ts`, `src/formatters.ts`, `src/parse.ts`,
-  `src/identify.ts`, `src/resolve.ts`, `src/errors.ts`, `src/api/player.ts`) (Slice 04).
+  `src/identify.ts`, `src/errors.ts`, `src/api/player.ts`) (Slice 04).
 
 ## Vocabulary
 

@@ -19,9 +19,9 @@ What each journey's users can do and see is in its acceptance criteria, which ci
 Where the context came from: briefs, documents, designs, tickets, code, people. Re-read them before deciding
 something they cover.
 
-- [Codebase](src/): existing Bun/TypeScript CLI implementation (`v0.5.0`, 43 commands, PKCE auth, API client, resolver, LRU cache, formatters, Zod schemas, tests), audited 2026-11-28.
-- [README](README.md) & [CHANGELOG](CHANGELOG.md): project overview, install instructions, known limitations, and release history (`v0.1.0`–`v0.5.0`), audited 2026-11-28.
-- [Docs site](docs/): VitePress GitHub Pages site (`docs/commands.md`, `docs/guide/getting-started.md`, `docs/_api-index.md`, `docs/releases.md`, `docs/.vitepress/`), audited 2026-11-28.
+- [Codebase](src/): Bun/TypeScript CLI implementation (81 registered commands across 12 resource groups, PKCE auth, API client, functional-DDD bounded contexts, LRU metadata cache, formatters, Zod schemas, and tests).
+- [README](README.md) & [CHANGELOG](CHANGELOG.md): project overview, install instructions, known limitations, and release history.
+- [Docs site](docs/): VitePress GitHub Pages site (`docs/guide/getting-started.md`, `docs/_api-index.md`, `docs/releases.md`, `docs/.vitepress/`).
 - [Fixtures](fixtures/) & [fixture validator](scripts/validate-fixtures.ts): recorded Spotify Web API responses and schema validation script, audited 2026-11-28.
 - [CI & Release workflows](.github/workflows/): `ci.yml`, `docs.yml`, `release.yml` (cross-platform binaries + Homebrew tap), audited 2026-11-28.
 - [Spotify Web API documentation](https://developer.spotify.com/documentation/web-api): endpoints, OAuth 2.0 PKCE, scopes, rate limits, and Nov 2024 / Feb 2026 API changes.
@@ -111,7 +111,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 
 ### Output & CLI Contract
 - Every command outputs structured JSON to `stdout` by default and supports `--text` as a co-equal human/low-token view with full field parity (D1, D5, I1).
-- Commands are organized into canonical resource groups (`auth`, `player`, `track`, `album`, `artist`, `playlist`, `show`, `episode`, `audiobook`, `user`, `search`, `cache`) with ergonomic top-level playback shortcuts (`now`, `play`, `pause`, `next`, `prev`, `seek`, `volume`, `shuffle`, `repeat`, `queue`, `devices`, `transfer`, `recent`) (D4, D6).
+- Commands are organized into canonical resource groups (`auth`, `player`, `track`, `album`, `artist`, `playlist`, `show`, `episode`, `audiobook`, `user`, `search`, `cache`) with ergonomic top-level playback shortcuts (`now`, `play`, `pause`, `next`, `prev`, `seek`, `volume`, `shuffle`, `repeat`, `queue`, `devices`, `transfer`, `recent`) and user/artist shortcuts (`me`, `top`, `following`, `follow`, `unfollow`) (D4, D6, D41).
 - CLI flag parsing declares boolean flags explicitly so they never consume following positional arguments, handles `--text=false` accurately, rejects non-integer numeric inputs and negative offsets/positions, and supports `-h` alongside `--help` on all subcommands (D13, I7).
 - Errors are written to `stderr` with typed `ErrorCode`s and deterministic exit codes (`0` success, `1` args, `2` auth, `3` API, `4` network), while operational notices (`waiting_for_login`, `rate_limited`) are emitted to `stderr` without an `Error:` prefix in `--text` mode (D9, D13).
 

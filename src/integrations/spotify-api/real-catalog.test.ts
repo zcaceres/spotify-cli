@@ -94,10 +94,11 @@ describe("createRealSpotifyCatalog", () => {
     });
   });
 
-  it("maps 403/404 on audio-features & recommendations to DEPRECATED, preserves RATE_LIMITED/NOT_FOUND/NETWORK_ERROR, and rethrows auth errors", async () => {
+  it("maps 403/404 on audio-features & recommendations to DEPRECATED, preserves FORBIDDEN/RATE_LIMITED/NOT_FOUND/NETWORK_ERROR, and rethrows auth errors (CL-12)", async () => {
     const { fetch } = createFakeFetch((path) => {
       if (path === "/audio-features/t1") throw apiError("Forbidden", { code: ErrorCode.FORBIDDEN, status: 403 });
       if (path === "/recommendations") throw apiError("Not Found", { code: ErrorCode.NOT_FOUND, status: 404 });
+      if (path === "/tracks/forb") throw apiError("Insufficient scope", { code: ErrorCode.FORBIDDEN, status: 403 });
       if (path === "/tracks/rl") throw apiError("Rate limited", { code: ErrorCode.RATE_LIMITED, status: 429 });
       if (path === "/tracks/net") throw networkError("Timed out");
       throw authError("Not logged in");
@@ -112,6 +113,10 @@ describe("createRealSpotifyCatalog", () => {
     expect(rec.ok).toBe(false);
     if (!rec.ok) expect(rec.error.code).toBe("DEPRECATED");
 
+    expect(await catalog.getTrack("forb")).toEqual({
+      ok: false,
+      error: { exitCode: 3, code: "FORBIDDEN", message: "Insufficient scope" },
+    });
     expect(await catalog.getTrack("rl")).toEqual({
       ok: false,
       error: { exitCode: 3, code: "RATE_LIMITED", message: "Rate limited" },

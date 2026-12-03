@@ -1,7 +1,7 @@
 # Spec: 03 — Library & Follow Management
 
 **Journey:** [Catalog & Library](../../acceptance-criteria.md) · **Plan:** [plan](../../plan.md)  
-**Scenario:** [`scenarios/catalog-library/03-library-and-follow-management.txt`](../../../../scenarios/catalog-library/03-library-and-follow-management.txt)  
+**Scenario:** [`scenarios/catalog-library/03-library-and-follow-management.txt`](../../../../../scenarios/catalog-library/03-library-and-follow-management.txt)  
 **Covers:** `@CL-8`, `@CL-9`, `@CL-12`
 
 ## Scope

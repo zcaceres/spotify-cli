@@ -76,7 +76,7 @@ No derived queries in `src/http/`.
 
 ## Placeholders
 
-*(None — U2 and U3 are resolved by D16.)*
+*(None — all HTTP resilience rules are decided: D9, D13, D16.)*
 
 ## Tests
 
