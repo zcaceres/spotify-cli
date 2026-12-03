@@ -163,7 +163,7 @@ export function parseArgs(argv: string[]): { command: string; args: ParsedArgs }
             value = next;
             i++;
           } else {
-            value = "";
+            throw argsError(`--${key} requires a value`, ErrorCode.INVALID_ARGUMENT);
           }
         }
       }
@@ -259,7 +259,9 @@ async function main() {
       );
     }
 
-    if (args.flags.help !== undefined) {
+    if (args.flags.help === "false") {
+      delete args.flags.help;
+    } else if (args.flags.help !== undefined) {
       setTextFormatter(formatCommandHelp);
       showCommandHelp(command, cmd);
       return;

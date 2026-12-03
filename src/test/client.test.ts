@@ -333,6 +333,34 @@ describe("spotifyFetch", () => {
       expect((err as SpotifyCliError).details.code).toBe(ErrorCode.TOKEN_CORRUPTED);
     }
   });
+
+  test("maps mid-body read failure to NETWORK_ERROR and invalid 2xx JSON to API_ERROR (AU-9, AU-10)", async () => {
+    const bodyDropResp = new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+    bodyDropResp.json = async () => {
+      throw new DOMException("The operation timed out.", "TimeoutError");
+    };
+    const dropCtx = await setupClient(async () => bodyDropResp);
+    try {
+      await dropCtx.spotifyFetch("/me");
+      expect.unreachable("should have thrown");
+    } catch (err) {
+      expect(err).toBeInstanceOf(SpotifyCliError);
+      expect((err as SpotifyCliError).exitCode).toBe(ExitCode.NETWORK);
+      expect((err as SpotifyCliError).details.code).toBe(ErrorCode.NETWORK_ERROR);
+    }
+
+    const badJsonCtx = await setupClient(
+      async () => new Response("{not valid json", { status: 200, headers: { "Content-Type": "application/json" } }),
+    );
+    try {
+      await badJsonCtx.spotifyFetch("/me");
+      expect.unreachable("should have thrown");
+    } catch (err) {
+      expect(err).toBeInstanceOf(SpotifyCliError);
+      expect((err as SpotifyCliError).exitCode).toBe(ExitCode.API);
+      expect((err as SpotifyCliError).details.code).toBe(ErrorCode.API_ERROR);
+    }
+  });
 });
 
 describe("errors module", () => {

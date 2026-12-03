@@ -567,7 +567,24 @@ describe("formatPlaylist", () => {
   test("formats playlist details", () => {
     const result = formatPlaylist(fixtures.playlistCreated);
     expect(result).toContain("Playlist: Test Playlist by testuser");
-    expect(result).toContain("0 tracks");
+    expect(result).toContain("0 items");
+  });
+});
+
+describe("raw Spotify fallback null-slot safety (I2)", () => {
+  test("skips null items in raw formatSearch, formatSavedAlbums, formatSavedTracks, formatTop, and formatFollowing", () => {
+    expect(
+      formatSearch({ tracks: { items: [null, { name: "Song", artists: [{ name: "Artist" }], type: "track" }] } }),
+    ).toContain("1. Song - Artist (track)");
+    expect(formatSavedAlbums({ items: [null, { album: { name: "Alb", artists: [{ name: "Art" }] } }] })).toBe(
+      "1. Alb - Art",
+    );
+    expect(formatSavedTracks({ items: [null, { track: { name: "Trk", artists: [{ name: "Art" }] } }] })).toBe(
+      "1. Trk - Art",
+    );
+    expect(formatTop({ items: [null, { name: "Top Artist" }] })).toBe("1. Top Artist");
+    expect(formatFollowing({ artists: { items: [null, { name: "Followed Artist" }] } })).toBe("1. Followed Artist");
+    expect(formatSavedTracks({ items: [null] })).toBe("No saved tracks");
   });
 });
 

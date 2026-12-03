@@ -43,7 +43,7 @@ export type RealSpotifyPlaylists = {
   readonly replacePlaylistItems: ReplacePlaylistItems;
   /** `DELETE /playlists/{id}/items` */
   readonly removePlaylistItems: RemovePlaylistItems;
-  /** `GET /search?type=track|episode&limit=1` */
+  /** `GET /search?type=track|episode&limit=10` */
   readonly searchTopPlaylistItem: SearchTopPlaylistItem;
   /** Single-item metadata lookup for best-effort enrichment. */
   readonly lookupPlaylistItemSummary: LookupPlaylistItemSummary;
@@ -173,15 +173,21 @@ export function createRealSpotifyPlaylists(fetch: FetchFn = defaultFetch): RealS
     }
   };
 
+  const invalidSearchError: PlaylistError = {
+    exitCode: 3,
+    code: "API_ERROR",
+    message: "Invalid search response from Spotify",
+  };
+
   const searchTopPlaylist: SearchTopPlaylist = async (query) => {
     try {
       const raw = await fetch("/search", { params: { q: query, type: "playlist", limit: 10 } });
       const parsed = SearchEnvelopeRaw.safeParse(raw);
-      if (!parsed.success) return ok(undefined);
-      const first = parsed.data.playlists?.items.find((entry) => entry !== null && entry !== undefined);
+      if (!parsed.success || parsed.data.playlists === undefined) return err(invalidSearchError);
+      const first = parsed.data.playlists.items.find((entry) => entry !== null && entry !== undefined);
       if (first === undefined) return ok(undefined);
       const summary = PlaylistSummaryRaw.safeParse(first);
-      if (!summary.success) return ok(undefined);
+      if (!summary.success) return err(invalidSearchError);
       return ok({
         type: "playlist",
         id: summary.data.id,
@@ -257,11 +263,14 @@ export function createRealSpotifyPlaylists(fetch: FetchFn = defaultFetch): RealS
       // Fetch 10 slots so leading null search entries do not hide valid matches (I2)
       const raw = await fetch("/search", { params: { q: query, type, limit: 10 } });
       const parsed = SearchEnvelopeRaw.safeParse(raw);
-      if (!parsed.success) return ok(undefined);
-      const list = type === "track" ? parsed.data.tracks?.items : parsed.data.episodes?.items;
-      const first = list?.find((entry) => entry !== null && entry !== undefined);
+      if (!parsed.success) return err(invalidSearchError);
+      const bucket = type === "track" ? parsed.data.tracks : parsed.data.episodes;
+      if (bucket === undefined) return err(invalidSearchError);
+      const first = bucket.items.find((entry) => entry !== null && entry !== undefined);
       if (first === undefined) return ok(undefined);
-      return ok(parseItemSummary(type, first));
+      const summary = parseItemSummary(type, first);
+      if (summary === undefined) return err(invalidSearchError);
+      return ok(summary);
     } catch (error) {
       return err(mapError(error));
     }

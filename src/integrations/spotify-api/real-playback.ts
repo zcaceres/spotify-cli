@@ -166,18 +166,29 @@ const SearchBucketSchema = z.object({
   items: z.array(z.unknown()),
 });
 
-function extractTopSearchItem(type: PlayTargetType, raw: unknown): PlayableItemSummary | undefined {
-  if (typeof raw !== "object" || raw === null) return undefined;
+const INVALID_SEARCH_ERROR: PlaybackError = {
+  exitCode: 3,
+  code: "API_ERROR",
+  message: "Invalid search response from Spotify",
+};
+
+function extractTopSearchItem(
+  type: PlayTargetType,
+  raw: unknown,
+): Result<PlayableItemSummary | undefined, PlaybackError> {
+  if (typeof raw !== "object" || raw === null) return err(INVALID_SEARCH_ERROR);
   const key = PLURAL_PATH[type];
   const bucketRaw = Reflect.get(raw, key);
   const bucket = SearchBucketSchema.safeParse(bucketRaw);
-  if (!bucket.success) return undefined;
+  if (!bucket.success) return err(INVALID_SEARCH_ERROR);
   for (const candidate of bucket.data.items) {
     if (candidate !== null && candidate !== undefined) {
-      return parseItemSummary(type, candidate);
+      const summary = parseItemSummary(type, candidate);
+      if (summary === undefined) return err(INVALID_SEARCH_ERROR);
+      return ok(summary);
     }
   }
-  return undefined;
+  return ok(undefined);
 }
 
 function toPlaybackError(e: unknown): PlaybackError | undefined {
@@ -347,12 +358,17 @@ export function createRealSpotifyPlayback(fetch: FetchFn = defaultFetch): RealSp
         });
       }),
 
-    searchTopItem: (query, type) =>
-      runPort(async () => {
+    searchTopItem: async (query, type) => {
+      try {
         // Fetch 10 slots because Spotify /search can return leading null entries (PB-6, D2, I2)
         const raw = await fetch("/search", { params: { q: query, type, limit: 10 } });
         return extractTopSearchItem(type, raw);
-      }),
+      } catch (e) {
+        const mapped = toPlaybackError(e);
+        if (mapped !== undefined) return err(mapped);
+        throw e;
+      }
+    },
 
     lookupItemSummary: (type, id) =>
       runPort(async () => {

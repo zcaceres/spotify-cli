@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type AuthSession, ClientId } from "../../auth/nouns.ts";
@@ -106,5 +106,15 @@ describe("createRealLocalStore", () => {
     const store = createRealLocalStore({ configDir: tempDir });
     writeFileSync(join(tempDir, "config.json"), JSON.stringify({ client_id: "  my_id  " }), "utf8");
     expect(await store.readClientConfig()).toEqual({ clientId: ClientId("my_id") });
+  });
+
+  it("cleans up temp files if atomic rename fails when writing tokens.json (D15, I6)", async () => {
+    const store = createRealLocalStore({ configDir: tempDir });
+    // Create a directory at tokens.json so rename() fails after writeFile/chmod succeed
+    mkdirSync(join(tempDir, "tokens.json"));
+
+    await expect(store.writeSession(sampleSession)).rejects.toThrow();
+    const leftoverTmp = readdirSync(tempDir).filter((name) => name.startsWith(".tmp."));
+    expect(leftoverTmp).toEqual([]);
   });
 });

@@ -135,7 +135,13 @@ function expandBatchInputs(
   for (const token of positionals) {
     if (token === "-") {
       if (!stdinConsumed) {
-        out.push(...parseBatchLines(deps.readStdin()));
+        let content: string;
+        try {
+          content = deps.readStdin();
+        } catch {
+          throw argsError("Cannot read stdin (-)", ErrorCode.INVALID_ARGUMENT);
+        }
+        out.push(...parseBatchLines(content));
         stdinConsumed = true;
       }
       continue;

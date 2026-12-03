@@ -56,9 +56,14 @@ async function atomicWriteJson(dir: string, filePath: string, payload: unknown):
   await chmod(dir, 0o700);
   const tmpPath = join(dir, `.tmp.${process.pid}.${crypto.randomUUID()}`);
   const serialized = JSON.stringify(payload, null, 2);
-  await writeFile(tmpPath, serialized, { encoding: "utf8", mode: 0o600 });
-  await chmod(tmpPath, 0o600);
-  await rename(tmpPath, filePath);
+  try {
+    await writeFile(tmpPath, serialized, { encoding: "utf8", mode: 0o600 });
+    await chmod(tmpPath, 0o600);
+    await rename(tmpPath, filePath);
+  } catch (error) {
+    await unlink(tmpPath).catch(() => {});
+    throw error;
+  }
 }
 
 /**

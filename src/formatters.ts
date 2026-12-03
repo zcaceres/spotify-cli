@@ -139,6 +139,11 @@ function numberedList(items: unknown[], formatter: (item: unknown) => string): s
   return items.map((item, i) => `${i + 1}. ${formatter(item)}`).join("\n");
 }
 
+function nonNullRecords(items: unknown[] | undefined): Rec[] {
+  if (!Array.isArray(items)) return [];
+  return items.filter((item): item is Rec => typeof item === "object" && item !== null);
+}
+
 /**
  * Produces a summary line for save/remove/follow operations.
  * Prefers resolved item names; falls back to raw IDs.
@@ -792,8 +797,8 @@ export function formatSearch(data: unknown): string {
   for (const key of ["tracks", "albums", "artists", "playlists", "shows", "episodes", "audiobooks"]) {
     const section = d[key] as Rec | undefined;
     if (!section) continue;
-    const items = section.items as unknown[] | undefined;
-    if (!items || items.length === 0) continue;
+    const items = nonNullRecords(section.items as unknown[] | undefined);
+    if (items.length === 0) continue;
     const label = key.charAt(0).toUpperCase() + key.slice(1);
     sections.push(`${label}:`);
     sections.push(
@@ -839,8 +844,8 @@ export function formatAlbumTracks(data: unknown): string {
   }
   if (typeof data !== "object" || data === null) return "No tracks";
   const d = data as Rec;
-  const items = d.items as unknown[] | undefined;
-  if (!items || items.length === 0) return "No tracks";
+  const items = nonNullRecords(d.items as unknown[] | undefined);
+  if (items.length === 0) return "No tracks";
   return numberedList(items, trackLine);
 }
 
@@ -853,11 +858,11 @@ export function formatSavedAlbums(data: unknown): string {
   }
   if (typeof data !== "object" || data === null) return "No saved albums";
   const d = data as Rec;
-  const items = d.items as unknown[] | undefined;
-  if (!items || items.length === 0) return "No saved albums";
+  const items = nonNullRecords(d.items as unknown[] | undefined);
+  if (items.length === 0) return "No saved albums";
   return numberedList(items, (item) => {
     const i = item as Rec;
-    const album = (i.album ?? i) as Rec;
+    const album = (typeof i.album === "object" && i.album !== null ? i.album : i) as Rec;
     const name = str(album.name);
     const artists = album.artists ? artistNames(album.artists) : "";
     return artists ? `${name} - ${artists}` : name;
@@ -904,11 +909,11 @@ export function formatSavedTracks(data: unknown): string {
   }
   if (typeof data !== "object" || data === null) return "No saved tracks";
   const d = data as Rec;
-  const items = d.items as unknown[] | undefined;
-  if (!items || items.length === 0) return "No saved tracks";
+  const items = nonNullRecords(d.items as unknown[] | undefined);
+  if (items.length === 0) return "No saved tracks";
   return numberedList(items, (item) => {
     const i = item as Rec;
-    const track = (i.track ?? i) as Rec;
+    const track = (typeof i.track === "object" && i.track !== null ? i.track : i) as Rec;
     return trackLine(track);
   });
 }
@@ -1253,7 +1258,7 @@ export function formatPlaylist(data: unknown): string {
   const total = countObj?.total !== undefined ? str(countObj.total) : "";
   const parts = [`Playlist: ${name}`];
   if (owner) parts[0] += ` by ${owner}`;
-  if (total) parts.push(`${total} tracks`);
+  if (total) parts.push(`${total} items`);
   return parts.join("\n");
 }
 
@@ -1265,8 +1270,8 @@ export function formatPlaylists(data: unknown): string {
   }
   if (typeof data !== "object" || data === null) return "No playlists";
   const d = data as Rec;
-  const items = d.items as unknown[] | undefined;
-  if (!items || items.length === 0) return "No playlists";
+  const items = nonNullRecords(d.items as unknown[] | undefined);
+  if (items.length === 0) return "No playlists";
   return numberedList(items, (item) => {
     const i = item as Rec;
     return str(i.name);
@@ -1377,8 +1382,8 @@ export function formatTop(data: unknown): string {
   }
   if (typeof data !== "object" || data === null) return "No results";
   const d = data as Rec;
-  const items = d.items as unknown[] | undefined;
-  if (!items || items.length === 0) return "No results";
+  const items = nonNullRecords(d.items as unknown[] | undefined);
+  if (items.length === 0) return "No results";
   return numberedList(items, (item) => {
     const i = item as Rec;
     if (i.artists) return trackLine(i);
@@ -1402,8 +1407,8 @@ export function formatFollowing(data: unknown): string {
   if (typeof data !== "object" || data === null) return "No followed artists";
   const d = data as Rec;
   const artists = d.artists as Rec | undefined;
-  const items = (artists?.items ?? d.items) as unknown[] | undefined;
-  if (!items || items.length === 0) return "No followed artists";
+  const items = nonNullRecords((artists?.items ?? d.items) as unknown[] | undefined);
+  if (items.length === 0) return "No followed artists";
   return numberedList(items, (item) => str((item as Rec).name));
 }
 
