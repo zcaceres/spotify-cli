@@ -365,4 +365,58 @@ describe("user profile, top items, deprecated endpoints, and error propagation (
     expect(bypass.store.cacheReadCount()).toBe(0);
     expect(bypass.store.cacheWriteCount()).toBe(0);
   });
+
+  it("passively caches 'unknown' when episode show is omitted or audiobook authors are empty (CA-5, D1, I1)", async () => {
+    const epId = "512ojhOuo1ktJprKbVcKyQ";
+    const abId = "7iHfbu1YPACw6oZPAFJtqe";
+    const mock = createSpotifyApiMock();
+    const store = createLocalStoreMock();
+    const cmds = createCatalogCommands({
+      catalog: {
+        ...mock,
+        getEpisode: async () => ({
+          ok: true,
+          value: {
+            id: epId,
+            uri: `spotify:episode:${epId}`,
+            name: "Standalone Episode",
+            duration_ms: 60_000,
+          },
+        }),
+        getAudiobook: async () => ({
+          ok: true,
+          value: {
+            id: abId,
+            uri: `spotify:audiobook:${abId}`,
+            name: "Anonymous Book",
+            authors: [],
+            narrators: [],
+            total_chapters: 1,
+          },
+        }),
+      },
+      writeOutput: () => {},
+      createCacheSession: makeMockCacheFactory(store),
+    });
+
+    await cmds.episodeCommand(args([`spotify:episode:${epId}`]));
+    await cmds.audiobookCommand(args([`spotify:audiobook:${abId}`]));
+
+    const cacheState = await store.readCache();
+    expect(cacheState.kind).toBe("present");
+    if (cacheState.kind === "present") {
+      expect(cacheState.data.entries[`episode:${epId}`]?.summary).toEqual({
+        type: "episode",
+        id: epId,
+        name: "Standalone Episode",
+        show: "unknown",
+      });
+      expect(cacheState.data.entries[`audiobook:${abId}`]?.summary).toEqual({
+        type: "audiobook",
+        id: abId,
+        name: "Anonymous Book",
+        authors: "unknown",
+      });
+    }
+  });
 });

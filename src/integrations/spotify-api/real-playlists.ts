@@ -254,7 +254,8 @@ export function createRealSpotifyPlaylists(fetch: FetchFn = defaultFetch): RealS
 
   const searchTopPlaylistItem: SearchTopPlaylistItem = async (query, type) => {
     try {
-      const raw = await fetch("/search", { params: { q: query, type, limit: 1 } });
+      // Fetch 10 slots so leading null search entries do not hide valid matches (I2)
+      const raw = await fetch("/search", { params: { q: query, type, limit: 10 } });
       const parsed = SearchEnvelopeRaw.safeParse(raw);
       if (!parsed.success) return ok(undefined);
       const list = type === "track" ? parsed.data.tracks?.items : parsed.data.episodes?.items;

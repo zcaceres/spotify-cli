@@ -589,7 +589,7 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
     const parsed = parseEpisode(fetched.value, resolved.searched);
     if (!parsed.ok) throw catalogErrorToCli(parsed.error);
     await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [
-      { type: "episode", id: parsed.value.id, name: parsed.value.name, show: parsed.value.show ?? "" },
+      { type: "episode", id: parsed.value.id, name: parsed.value.name, show: parsed.value.show ?? "unknown" },
     ]);
     deps.writeOutput(parsed.value);
   };
@@ -616,7 +616,7 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
         type: "audiobook",
         id: parsed.value.id,
         name: parsed.value.name,
-        authors: parsed.value.authors.join(", "),
+        authors: parsed.value.authors.length > 0 ? parsed.value.authors.join(", ") : "unknown",
       },
     ]);
     deps.writeOutput(parsed.value);

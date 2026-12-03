@@ -282,6 +282,57 @@ describe("spotifyFetch", () => {
       expect((err as SpotifyCliError).details.code).toBe(ErrorCode.NETWORK_ERROR);
     }
   });
+
+  test("throws NOT_LOGGED_IN when session is missing and TOKEN_CORRUPTED when session is corrupted (AU-6)", async () => {
+    const missingStore = createLocalStoreMock();
+    const clock = createClockMock();
+    const accounts = createSpotifyAccountsMock();
+    const noopSleep = async () => {};
+    const noopNotice = () => {};
+    const fetchMissing = createSpotifyFetch({
+      readSession: missingStore.readSession,
+      writeSession: missingStore.writeSession,
+      readClientConfig: missingStore.readClientConfig,
+      readEnvClientId: missingStore.readEnvClientId,
+      refreshAccessToken: accounts.refreshAccessToken,
+      now: clock.now,
+      sleep: noopSleep,
+      writeNotice: noopNotice,
+      fetchFn: (async () => new Response("{}")) as unknown as typeof fetch,
+    });
+
+    try {
+      await fetchMissing("/me");
+      expect.unreachable("should have thrown");
+    } catch (err) {
+      expect(err).toBeInstanceOf(SpotifyCliError);
+      expect((err as SpotifyCliError).exitCode).toBe(ExitCode.AUTH);
+      expect((err as SpotifyCliError).details.code).toBe(ErrorCode.NOT_LOGGED_IN);
+    }
+
+    const corruptedStore = createLocalStoreMock();
+    corruptedStore.corruptTokens();
+    const fetchCorrupted = createSpotifyFetch({
+      readSession: corruptedStore.readSession,
+      writeSession: corruptedStore.writeSession,
+      readClientConfig: corruptedStore.readClientConfig,
+      readEnvClientId: corruptedStore.readEnvClientId,
+      refreshAccessToken: accounts.refreshAccessToken,
+      now: clock.now,
+      sleep: noopSleep,
+      writeNotice: noopNotice,
+      fetchFn: (async () => new Response("{}")) as unknown as typeof fetch,
+    });
+
+    try {
+      await fetchCorrupted("/me");
+      expect.unreachable("should have thrown");
+    } catch (err) {
+      expect(err).toBeInstanceOf(SpotifyCliError);
+      expect((err as SpotifyCliError).exitCode).toBe(ExitCode.AUTH);
+      expect((err as SpotifyCliError).details.code).toBe(ErrorCode.TOKEN_CORRUPTED);
+    }
+  });
 });
 
 describe("errors module", () => {

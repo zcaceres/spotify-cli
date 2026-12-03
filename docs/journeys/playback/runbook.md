@@ -27,7 +27,7 @@ bun run harness run scenarios/playback
 
 ## By hand
 
-### 1. Real Spotify Connect playback & device checks (after Slice 04 CLI wiring)
+### 1. Real Spotify Connect playback & device checks
 
 1. Open Spotify on desktop or mobile, play a track, then a podcast episode, then pause playback, and run:
    - `spotify player state` and `spotify player state --text`

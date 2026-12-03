@@ -26,7 +26,7 @@ bun run harness run scenarios/cache
 
 ## By hand
 
-### 1. Real filesystem permissions & live CLI smoke checks (after Slice 03 CLI wiring)
+### 1. Real filesystem permissions & live CLI smoke checks
 
 1. Run `spotify cache clear --text` then `spotify cache status --text` against a logged-in account.
    - Verify `cache status` exits `0` showing `empty` and `0 / 500` entries. [CA-3, CA-4]

@@ -1,7 +1,7 @@
 # Spec: 01 — Cache Core, Status & Clear
 
 **Journey:** [Metadata Cache](../../acceptance-criteria.md) · **Plan:** [plan](../../plan.md)  
-**Scenario:** [`scenarios/cache/01-cache-core.txt`](../../../../scenarios/cache/01-cache-core.txt)  
+**Scenario:** [`scenarios/cache/01-cache-core.txt`](../../../../../scenarios/cache/01-cache-core.txt)  
 **Covers:** `@CA-1`, `@CA-2`, `@CA-3`, `@CA-4`
 
 ## Scope
@@ -68,7 +68,7 @@
 
 ## Placeholders
 
-None — all Metadata Cache rules (`D1`, `D5`, `D6`, `D8`, `D12`, `D13`, `D47`–`D49`, `I1`, `I4`, `I7`, `I8`, `I10`) are decided.
+None — all Metadata Cache rules (`D1`, `D5`, `D6`, `D8`, `D12`, `D13`, `D47`–`D50`, `I1`, `I4`, `I7`, `I8`, `I10`) are decided.
 
 ## Tests
 

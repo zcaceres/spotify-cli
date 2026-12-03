@@ -157,4 +157,22 @@ describe("createRealSpotifyPlayback", () => {
       },
     });
   });
+
+  it("requests limit=10 on searchTopItem to skip leading null playlist slots (PB-6, D2, I2)", async () => {
+    const rawItems = [null, { id: "pl1", name: "Top Hits", owner: { display_name: "Spotify" } }];
+    const { fetch, calls } = createFakeFetch((path, options) => {
+      if (path === "/search" && options?.params?.type === "playlist") {
+        const limit = Number(options.params.limit ?? 20);
+        return { playlists: { items: rawItems.slice(0, limit) } };
+      }
+      return undefined;
+    });
+    const playback = createRealSpotifyPlayback(fetch);
+
+    expect(await playback.searchTopItem("Top Hits", "playlist")).toEqual({
+      ok: true,
+      value: { type: "playlist", id: "pl1", name: "Top Hits", owner: "Spotify" },
+    });
+    expect(Number(calls[0]?.options?.params?.limit)).toBe(10);
+  });
 });

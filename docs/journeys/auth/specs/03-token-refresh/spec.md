@@ -75,7 +75,7 @@ The derived nouns this slice computes. Never stored, never refused.
 
 ## Placeholders
 
-*(None — U1 is resolved by D15.)*
+*(None — all token refresh rules are decided: D11, D15, D21.)*
 
 ## Tests
 
