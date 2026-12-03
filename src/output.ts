@@ -8,9 +8,12 @@
  */
 
 import { ExitCode, SpotifyCliError } from "./errors.js";
+import type { OutputMode } from "./shared/types.ts";
 
-type OutputMode = "json" | "text";
-type TextFormatter = (data: unknown) => string;
+export type { OutputMode };
+
+/** Function converting structured command output data into `--text` plaintext. */
+export type TextFormatter = (data: unknown) => string;
 
 let outputMode: OutputMode = "json";
 let textFormatter: TextFormatter | undefined;
@@ -85,6 +88,29 @@ export function output(data: unknown): void {
     console.log(textFormatter ? textFormatter(data) : genericTextFormat(data));
   } else {
     console.log(JSON.stringify(data, null, 2));
+  }
+}
+
+/**
+ * Writes an operational notice (non-error status event such as `waiting_for_login` or `rate_limited`) to stderr (D9).
+ *
+ * In text mode prints `<event>` followed by key/value pairs without an `Error:` prefix.
+ * In JSON mode writes a JSON object with `{ notice: event, ...details }`.
+ *
+ * @param event - Machine-readable notice name.
+ * @param details - Optional structured context fields.
+ */
+export function logNotice(event: string, details?: Record<string, unknown>): void {
+  if (outputMode === "text") {
+    const suffix =
+      details && Object.keys(details).length > 0
+        ? ` ${Object.entries(details)
+            .map(([k, v]) => `${k}=${String(v)}`)
+            .join(" ")}`
+        : "";
+    console.error(`${event}${suffix}`);
+  } else {
+    console.error(JSON.stringify({ notice: event, ...details }));
   }
 }
 

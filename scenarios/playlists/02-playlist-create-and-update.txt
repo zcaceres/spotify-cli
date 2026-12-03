@@ -1,0 +1,91 @@
+# Slice 02: Playlist Create & Update
+# Covers PL-4, PL-5, PL-9 (D1, D4, D5, D6, D13, D34, D37, I1, I2, I3, I7)
+
+# PL-4 & D37 & I1: Create playlists with default, --public, --private, --description, and --collaborative
+> playlist-create "Road Trip" --description "Highway classics" --private --collaborative
+{"id":"pl_created_1","uri":"spotify:playlist:pl_created_1","name":"Road Trip","description":"Highway classics","owner":"Alice","public":false,"collaborative":true,"followers":0,"total":0,"snapshot_id":"snap_created_1"}
+
+> spotify last-query
+POST /me/playlists {"name":"Road Trip","description":"Highway classics","public":false,"collaborative":true}
+
+> playlist-create "Road Trip" --description "Highway classics" --collaborative --text
+Created playlist: Road Trip by Alice (spotify:playlist:pl_created_1)
+Description: Highway classics
+Details: 0 items, 0 followers, private, collaborative, snapshot=snap_created_1
+
+> spotify last-query
+POST /me/playlists {"name":"Road Trip","description":"Highway classics","public":false,"collaborative":true}
+
+> playlist-create "Party Mix" --public --text
+Created playlist: Party Mix by Alice (spotify:playlist:pl_created_1)
+Details: 0 items, 0 followers, public, snapshot=snap_created_1
+
+> spotify last-query
+POST /me/playlists {"name":"Party Mix","public":true}
+
+# PL-4 & D37 & I7: Reject missing name or conflicting create flags before calling Spotify
+> playlist-create
+error: [1/INVALID_ARGUMENT] Usage: spotify playlist create <name> [--description <text>] [--public|--private] [--collaborative]
+
+> playlist-create "Bad" --public --private
+error: [1/INVALID_ARGUMENT] Cannot specify both --public and --private
+
+> playlist-create "Bad" --public --collaborative
+error: [1/INVALID_ARGUMENT] Cannot specify both --public and --collaborative (Spotify requires collaborative playlists to be private)
+
+# PL-5 & D4 & D34 & D37 & I1: Update playlist metadata via URI, legacy user URI, share URL, or bare ID
+> playlist-update spotify:playlist:37i9dQZF1DXcBWIGoYBM5M --name "Renamed Mix" --description "" --private
+{"id":"37i9dQZF1DXcBWIGoYBM5M","name":"Renamed Mix","description":"","public":false}
+
+> spotify last-query
+PUT /playlists/37i9dQZF1DXcBWIGoYBM5M {"name":"Renamed Mix","description":"","public":false}
+
+> playlist-update https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M --collaborative --text
+Updated playlist 37i9dQZF1DXcBWIGoYBM5M: collaborative=true
+
+> spotify last-query
+PUT /playlists/37i9dQZF1DXcBWIGoYBM5M {"collaborative":true}
+
+> playlist-update spotify:user:spotify:playlist:37i9dQZF1DXcBWIGoYBM5M --public --no-collaborative --text
+Updated playlist 37i9dQZF1DXcBWIGoYBM5M: public=true, collaborative=false
+
+> spotify last-query
+PUT /playlists/37i9dQZF1DXcBWIGoYBM5M {"public":true,"collaborative":false}
+
+# PL-5 & PL-9 & D34 & D37 & I3 & I7: Reject raw search queries, non-playlist URIs, empty updates, empty --name, and conflicting flags
+> playlist-update "Today's Top Hits" --name "Oops"
+error: [1/INVALID_ARGUMENT] Playlist mutations require a playlist URI, URL, or 22-character ID (got query: "Today's Top Hits")
+
+> playlist-update spotify:track:4cOdK2wGLETKBW3PvgPWqT --name "Oops"
+error: [1/INVALID_ARGUMENT] Expected a playlist URI, got track
+
+> playlist-update 37i9dQZF1DXcBWIGoYBM5M
+error: [1/INVALID_ARGUMENT] At least one field must be provided: --name, --description, --public/--private, or --collaborative/--no-collaborative
+
+> playlist-update 37i9dQZF1DXcBWIGoYBM5M --name "  "
+error: [1/INVALID_ARGUMENT] Playlist --name cannot be empty
+
+> playlist-update 37i9dQZF1DXcBWIGoYBM5M --public --private
+error: [1/INVALID_ARGUMENT] Cannot specify both --public and --private
+
+> playlist-update 37i9dQZF1DXcBWIGoYBM5M --collaborative --no-collaborative
+error: [1/INVALID_ARGUMENT] Cannot specify both --collaborative and --no-collaborative
+
+> playlist-update 37i9dQZF1DXcBWIGoYBM5M --public --collaborative
+error: [1/INVALID_ARGUMENT] Cannot specify both --public and --collaborative (Spotify requires collaborative playlists to be private)
+
+# PL-10 & D5 & I2: Malformed create payload and HTTP 403/404 errors fail cleanly
+> spotify playlist malformed
+spotify playlist=malformed
+
+> playlist-create "Broken"
+error: [3/API_ERROR] Invalid playlist response from Spotify
+
+> spotify playlist default
+spotify playlist=default
+
+> spotify next-status 403
+queued spotify status=403
+
+> playlist-update 37i9dQZF1DXcBWIGoYBM5M --private
+error: [3/FORBIDDEN] Spotify API error (403) on /playlists/37i9dQZF1DXcBWIGoYBM5M

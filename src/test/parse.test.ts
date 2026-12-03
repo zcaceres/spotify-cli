@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ErrorCode, ExitCode, SpotifyCliError } from "../errors.js";
-import { ensureTrackUri, optionalIntFlag, parseIntFlag, requireIds } from "../parse.js";
+import { ensureTrackUri, loadVariadicInputs, optionalIntFlag, parseIntFlag, requireIds } from "../parse.js";
 
 describe("parseIntFlag", () => {
   test("parses a valid integer string", () => {
@@ -19,8 +19,9 @@ describe("parseIntFlag", () => {
     expect(parseIntFlag("007", "--limit")).toBe(7);
   });
 
-  test("truncates decimal values (parseInt behavior)", () => {
-    expect(parseIntFlag("3.14", "--limit")).toBe(3);
+  test("rejects decimal values and trailing garbage strictly (D13, D30, I7)", () => {
+    expect(() => parseIntFlag("3.14", "--limit")).toThrow(SpotifyCliError);
+    expect(() => parseIntFlag("2abc", "--limit")).toThrow(SpotifyCliError);
   });
 
   test("throws SpotifyCliError for non-numeric string", () => {
@@ -169,5 +170,20 @@ describe("requireIds", () => {
       "spotify:track:abc",
       "spotify:album:xyz",
     ]);
+  });
+});
+
+describe("loadVariadicInputs error handling (D13, D38)", () => {
+  test("throws argsError with INVALID_ARGUMENT when --uris-file cannot be read", () => {
+    try {
+      loadVariadicInputs([], { "uris-file": "/nonexistent/path/to/uris.txt" });
+      expect.unreachable("expected loadVariadicInputs to throw");
+    } catch (e) {
+      expect(e).toBeInstanceOf(SpotifyCliError);
+      const err = e as SpotifyCliError;
+      expect(err.exitCode).toBe(ExitCode.ARGS);
+      expect(err.details.code).toBe(ErrorCode.INVALID_ARGUMENT);
+      expect(err.message).toContain("Cannot read --uris-file");
+    }
   });
 });

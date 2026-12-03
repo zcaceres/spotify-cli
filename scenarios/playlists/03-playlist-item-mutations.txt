@@ -1,0 +1,134 @@
+# Slice 03: Playlist Item Mutations (add, replace, remove)
+# Covers PL-6, PL-7, PL-8, PL-9 (D1, D3, D7, D9, D10, D12, D13, D32, D33, D34, D35, D36, D38, I1, I3, I5, I7, I8)
+
+# PL-6 & D10 & D12 & D33 & D38 & I1 & I8: Add tracks & episodes combining positional, --uris-file, stdin -, and search-then-act
+> store write-file batch.txt "# comment\n\nhttps://open.spotify.com/episode/512ojhOuo1ktJprKbVcKyQ\n"
+wrote file batch.txt
+
+> terminal stdin "# from stdin\n4cOdK2wGLETKBW3PvgPWqT\n"
+queued stdin
+
+> playlist-add spotify:playlist:37i9dQZF1DXcBWIGoYBM5M - --uris-file batch.txt --position 0
+{"status":"added","snapshot_id":"snap_add_1","uris":["spotify:track:4cOdK2wGLETKBW3PvgPWqT","spotify:episode:512ojhOuo1ktJprKbVcKyQ"],"items":[{"type":"track","id":"4cOdK2wGLETKBW3PvgPWqT","name":"Never Gonna Give You Up","artist":"Rick Astley","album":"Whenever You Need Somebody"},{"type":"episode","id":"512ojhOuo1ktJprKbVcKyQ","name":"Episode 1: Distributed Systems","show":"Systems Podcast"}]}
+
+> spotify last-query
+POST /playlists/37i9dQZF1DXcBWIGoYBM5M/items (2 uris, position=0)
+
+> playlist-add 37i9dQZF1DXcBWIGoYBM5M "Distributed Systems" --type episode --text
+Added to playlist (1 items, snapshot=snap_add_2):
+1. [episode] Episode 1: Distributed Systems - Systems Podcast
+Searched: "Distributed Systems" -> [episode] Episode 1: Distributed Systems - Systems Podcast
+
+# PL-6 & D12 & I8: Best-effort enrichment falls back cleanly when metadata lookup fails
+> spotify lookup-fail
+next metadata lookup will fail
+
+> playlist-add 37i9dQZF1DXcBWIGoYBM5M spotify:track:4cOdK2wGLETKBW3PvgPWqT --no-cache --text
+Added to playlist (1 items, snapshot=snap_add_3):
+1. spotify:track:4cOdK2wGLETKBW3PvgPWqT
+
+# PL-6 & D9 & D36 & I5: Chunk >100 URIs on playlist-add advancing --position by chunk length
+> store write-bulk-uris bulk.txt 105
+wrote 105 uris to bulk.txt
+
+> spotify clear-queries
+cleared spotify queries
+
+> playlist-add 37i9dQZF1DXcBWIGoYBM5M --uris-file bulk.txt --position 5 --text
+Added to playlist (105 items, snapshot=snap_add_5):
+105 URIs
+
+> spotify queries
+POST /playlists/37i9dQZF1DXcBWIGoYBM5M/items (100 uris, position=5)
+POST /playlists/37i9dQZF1DXcBWIGoYBM5M/items (5 uris, position=105)
+
+# PL-7 & D3 & D35 & I5: Replace >100 items via PUT (first 100) + sequential POST chunks, and clear via --clear
+> spotify clear-queries
+cleared spotify queries
+
+> playlist-replace 37i9dQZF1DXcBWIGoYBM5M --uris-file bulk.txt --text
+Replaced playlist items (105 items, snapshot=snap_add_6):
+105 URIs
+
+> spotify queries
+PUT /playlists/37i9dQZF1DXcBWIGoYBM5M/items (100 uris)
+POST /playlists/37i9dQZF1DXcBWIGoYBM5M/items (5 uris)
+
+> playlist-replace 37i9dQZF1DXcBWIGoYBM5M --clear
+{"status":"cleared","snapshot_id":"snap_replace_2"}
+
+> spotify last-query
+PUT /playlists/37i9dQZF1DXcBWIGoYBM5M/items (0 uris)
+
+> playlist-replace 37i9dQZF1DXcBWIGoYBM5M --clear --text
+Cleared playlist (snapshot=snap_replace_3)
+
+# PL-8 & D32 & D33 & D36 & I5: Remove by direct URI, --match (track/episode), raw 1-based --index, and 100-URI DELETE chunking
+> spotify playlist mixed
+spotify playlist=mixed
+
+> playlist-remove 37i9dQZF1DXcBWIGoYBM5M --match "systems" --index 1 --text
+Removed from playlist (2 items, snapshot=snap_remove_1):
+1. [episode] Episode 1: Distributed Systems - Systems Podcast
+2. Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody)
+
+> spotify last-query
+DELETE /playlists/37i9dQZF1DXcBWIGoYBM5M/items (2 uris)
+
+> spotify clear-queries
+cleared spotify queries
+
+> playlist-remove 37i9dQZF1DXcBWIGoYBM5M --uris-file bulk.txt --text
+Removed from playlist (105 items, snapshot=snap_remove_3):
+105 URIs
+
+> spotify queries
+DELETE /playlists/37i9dQZF1DXcBWIGoYBM5M/items (100 uris)
+DELETE /playlists/37i9dQZF1DXcBWIGoYBM5M/items (5 uris)
+
+# PL-8 & D32 & D36 & I7: Reject unavailable/local/out-of-range --index and return NOT_FOUND on 0-match --match
+> playlist-remove 37i9dQZF1DXcBWIGoYBM5M --index 3
+error: [1/INVALID_ARGUMENT] Cannot remove slot 3: item is unavailable and has no Spotify URI
+
+> playlist-remove 37i9dQZF1DXcBWIGoYBM5M --index 4
+error: [1/INVALID_ARGUMENT] Cannot remove slot 4: local tracks cannot be removed by Spotify URI
+
+> playlist-remove 37i9dQZF1DXcBWIGoYBM5M --index 5
+error: [1/INVALID_ARGUMENT] Invalid index 5: playlist has 4 items (1-based)
+
+> playlist-remove 37i9dQZF1DXcBWIGoYBM5M --index 1.5
+error: [1/INVALID_ARGUMENT] Invalid --index value: "1.5" (must be a positive 1-based integer)
+
+> playlist-remove 37i9dQZF1DXcBWIGoYBM5M --match "no such song"
+error: [3/NOT_FOUND] No items matching "no such song" found in playlist
+
+# PL-9 & D7 & D13 & D33 & D34 & D35 & D38 & I3 & I7: Reject invalid targets, incompatible types, unreadable files, empty inputs, --clear conflict, and 0-match search
+> playlist-add "Today's Top Hits" spotify:track:4cOdK2wGLETKBW3PvgPWqT
+error: [1/INVALID_ARGUMENT] Playlist mutations require a playlist URI, URL, or 22-character ID (got query: "Today's Top Hits")
+
+> playlist-add 37i9dQZF1DXcBWIGoYBM5M spotify:album:4aawyAB9vmqN3uQ7FjRGTy
+error: [1/INVALID_ARGUMENT] Playlist items only support track and episode URIs, got album
+
+> playlist-add 37i9dQZF1DXcBWIGoYBM5M "hello" --type album
+error: [1/INVALID_ARGUMENT] Invalid --type for playlist items: album. Must be track or episode
+
+> playlist-add 37i9dQZF1DXcBWIGoYBM5M spotify:track:4cOdK2wGLETKBW3PvgPWqT --position -1
+error: [1/INVALID_ARGUMENT] --position must be a non-negative integer
+
+> playlist-add 37i9dQZF1DXcBWIGoYBM5M --uris-file missing.txt
+error: [1/INVALID_ARGUMENT] Cannot read --uris-file: missing.txt
+
+> store write-file empty.txt "# only comments\n   \n"
+wrote file empty.txt
+
+> playlist-add 37i9dQZF1DXcBWIGoYBM5M --uris-file empty.txt
+error: [1/INVALID_ARGUMENT] Usage: spotify playlist add <id|uri|url> [<uri>...] [--uris-file <path>] [-] [--type track|episode] [--position <n>]
+
+> playlist-replace 37i9dQZF1DXcBWIGoYBM5M --clear spotify:track:4cOdK2wGLETKBW3PvgPWqT
+error: [1/INVALID_ARGUMENT] Cannot combine --clear with item inputs
+
+> spotify search-empty
+next search will return 0 matches
+
+> playlist-add 37i9dQZF1DXcBWIGoYBM5M "missing track"
+error: [3/NOT_FOUND] No track found matching "missing track"

@@ -1,0 +1,133 @@
+# Metadata Cache — Slice 01: Cache Core, Status & Clear
+# Covers CA-1, CA-2, CA-3, CA-4 (D1, D5, D6, D8, D12, D13, D47, D48, D49, I1, I4, I7, I8)
+
+> reset
+the world is back to its fixtures
+
+# CA-3 & D1 & D47 & I1: Initial empty cache status exits 0 in JSON and --text
+> cache-status
+{"status":"empty","entries":0,"expired_entries":0,"max_entries":500,"ttl_days":30,"path":"~/.spotify-cli/cache.json"}
+
+> cache-status --text
+Cache status: empty
+Entries: 0 / 500 (expired: 0)
+TTL: 30 days
+Path: ~/.spotify-cli/cache.json
+
+# CA-4 & D8 & D48: Idempotent cache-clear when cache is already missing
+> cache-clear
+{"status":"cleared","cleared_entries":0}
+
+> cache-clear --text
+Cleared metadata cache (0 entries)
+
+# CA-1 & D8 & D48 & I4: Store entries with same ID under distinct <type>:<id> keys at 0600 permissions
+> cache-put track sharedId00000000000001 "Never Gonna Give You Up" "Rick Astley" "Whenever You Need Somebody"
+{"stored":true,"key":"track:sharedId00000000000001","entries":1}
+
+> cache-put album sharedId00000000000001 "Whenever You Need Somebody" "Rick Astley"
+{"stored":true,"key":"album:sharedId00000000000001","entries":2}
+
+> store inspect-cache
+cache=present mode=0600 entries=2 writes=2
+
+> cache-get track sharedId00000000000001
+{"type":"track","id":"sharedId00000000000001","name":"Never Gonna Give You Up","artist":"Rick Astley","album":"Whenever You Need Somebody"}
+
+> cache-get album sharedId00000000000001
+{"type":"album","id":"sharedId00000000000001","name":"Whenever You Need Somebody","artist":"Rick Astley"}
+
+> cache-get artist sharedId00000000000001
+{"hit":false,"key":"artist:sharedId00000000000001"}
+
+# CA-2 & CA-3 & D8 & D48 & I4: Fixed 30-day TTL — sliding LRU hit at day 20 does NOT extend cachedAt past day 30
+> clock advance 20d
+2026-01-25T09:00:00.000Z
+
+> cache-get track sharedId00000000000001 --text
+Hit: track:sharedId00000000000001 -> Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody)
+
+> clock advance 10d
+2026-02-04T09:00:00.000Z
+
+> cache-status --text
+Cache status: ready
+Entries: 2 / 500 (expired: 2)
+TTL: 30 days
+Path: ~/.spotify-cli/cache.json
+
+> cache-get track sharedId00000000000001 --text
+Miss: track:sharedId00000000000001
+
+# CA-1 & D8 & D48: Sliding LRU eviction past 500 entries preserves recently accessed oldest entry
+> cache-clear --text
+Cleared metadata cache (2 entries)
+
+> store seed-cache-lru 500
+seeded 500 cache entries
+
+> clock advance 1m
+2026-02-04T09:01:00.000Z
+
+> cache-get artist lru_000 --text
+Hit: artist:lru_000 -> Artist 0
+
+> cache-put artist fresh_new "Fresh Artist"
+{"stored":true,"key":"artist:fresh_new","entries":500}
+
+> cache-get artist lru_000 --text
+Hit: artist:lru_000 -> Artist 0
+
+> cache-get artist lru_001 --text
+Miss: artist:lru_001
+
+# CA-2 & CA-3 & CA-4 & D5 & D48: Corrupt cache surfaces in cache-status, degrades cleanly on reads/writes, and clears idempotently
+> store corrupt-cache
+corrupted cache.json
+
+> cache-status
+{"status":"corrupted","entries":0,"expired_entries":0,"max_entries":500,"ttl_days":30,"path":"~/.spotify-cli/cache.json"}
+
+> cache-status --text
+Cache status: corrupted
+Entries: 0 / 500 (expired: 0)
+TTL: 30 days
+Path: ~/.spotify-cli/cache.json
+
+> cache-get artist lru_000 --text
+Miss: artist:lru_000
+
+> cache-put artist recovered_1 "Recovered Artist"
+{"stored":true,"key":"artist:recovered_1","entries":1}
+
+> store inspect-cache
+cache=present mode=0600 entries=1 writes=9
+
+# CA-2 & D48 & I8: Best-effort disk flush failure never fails the command
+> store cache-write-fail
+next cache write will fail
+
+> cache-put artist flush_fail_1 "Still Succeeds"
+{"stored":true,"key":"artist:flush_fail_1","entries":2}
+
+# CA-4 & D48 & D13 & I7: Corrupt cache clears with 0 entries; OS delete failure returns API_ERROR; invalid args rejected
+> store corrupt-cache
+corrupted cache.json
+
+> cache-clear --text
+Cleared metadata cache (0 entries)
+
+> cache-put artist will_fail_delete "Protected"
+{"stored":true,"key":"artist:will_fail_delete","entries":1}
+
+> store cache-delete-fail
+next cache delete will fail
+
+> cache-clear
+error: [3/API_ERROR] Failed to delete metadata cache
+
+> cache-status extra
+error: [1/INVALID_ARGUMENT] Unexpected argument: extra
+
+> cache-clear --bogus 1
+error: [1/INVALID_ARGUMENT] Unknown argument: --bogus

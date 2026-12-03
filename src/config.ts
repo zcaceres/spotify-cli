@@ -6,9 +6,12 @@
 
 import { homedir } from "node:os";
 import { join } from "node:path";
+import pkg from "../package.json";
+import { OAUTH_REDIRECT_URI, REQUIRED_SCOPES, SPOTIFY_AUTHORIZE_URL } from "./auth/nouns.ts";
+import { CACHE_MAX_ENTRIES } from "./cache/nouns.ts";
 
-/** CLI version, kept in sync with package.json. */
-export const VERSION = "0.3.0";
+/** CLI version, derived directly from `package.json` (D14). */
+export const VERSION: string = pkg.version;
 
 /** Directory where CLI configuration and tokens are stored (`~/.spotify-cli`). */
 export const CONFIG_DIR = join(homedir(), ".spotify-cli");
@@ -22,11 +25,11 @@ export const CONFIG_PATH = join(CONFIG_DIR, "config.json");
 /** Path to the metadata cache file. */
 export const CACHE_PATH = join(CONFIG_DIR, "cache.json");
 
-/** Maximum number of entries stored in the metadata cache. */
-export const CACHE_MAX_SIZE = 500;
+/** Maximum number of entries retained in the Metadata Cache (D8). */
+export { CACHE_MAX_ENTRIES };
 
 /** Spotify Accounts authorization endpoint. */
-export const SPOTIFY_AUTH_URL = "https://accounts.spotify.com/authorize";
+export const SPOTIFY_AUTH_URL = SPOTIFY_AUTHORIZE_URL;
 
 /** Spotify Accounts token exchange endpoint. */
 export const SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
@@ -35,26 +38,10 @@ export const SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
 export const SPOTIFY_API_BASE = "https://api.spotify.com/v1";
 
 /** OAuth redirect URI for the local callback server. */
-export const REDIRECT_URI = "http://127.0.0.1:8888/callback";
+export const REDIRECT_URI = OAUTH_REDIRECT_URI;
 
 /** Port used by the local OAuth callback server. */
 export const CALLBACK_PORT = 8888;
 
-/** Space-separated list of OAuth scopes requested during login. */
-export const SCOPES = [
-  "user-read-playback-state",
-  "user-modify-playback-state",
-  "user-read-currently-playing",
-  "user-read-private",
-  "user-read-email",
-  "user-read-recently-played",
-  "user-top-read",
-  "user-library-read",
-  "user-library-modify",
-  "user-follow-read",
-  "user-follow-modify",
-  "playlist-read-private",
-  "playlist-read-collaborative",
-  "playlist-modify-public",
-  "playlist-modify-private",
-].join(" ");
+/** Space-separated list of all 16 OAuth scopes requested during login (D19). */
+export const SCOPES: string = REQUIRED_SCOPES.join(" ");

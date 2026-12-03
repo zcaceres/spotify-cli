@@ -6,9 +6,12 @@
     "spotify": "./src/cli.ts"
   },
   "scripts": {
-    "lint": "biome check src/",
-    "lint:fix": "biome check --write src/",
+    "lint": "biome check src/ cli/",
+    "lint:fix": "biome check --write src/ cli/",
     "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "harness": "bun run cli/main.ts",
+    "validate:fixtures": "bun run scripts/validate-fixtures.ts",
     "start": "bun run src/cli.ts",
     "cli": "bun run src/cli.ts --",
     "build": "bun run build:darwin-arm64 && bun run build:darwin-x64 && bun run build:linux-x64 && bun run build:linux-arm64 && bun run build:windows-x64",
@@ -23,7 +26,7 @@
     "docs:preview": "vitepress preview docs"
   },
   "dependencies": {
-    "zod": "^3.25.0"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.7",

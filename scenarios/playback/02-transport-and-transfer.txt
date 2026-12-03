@@ -1,0 +1,163 @@
+# PB-8 & D1 & I1: Transport commands emit JSON and --text with full parity and optional --device
+> pause
+{"status":"paused"}
+
+> spotify last-query
+PUT /me/player/pause
+
+> pause --device dev_macbook --text
+Paused (device=dev_macbook)
+
+> spotify last-query
+PUT /me/player/pause?device_id=dev_macbook
+
+> next
+{"status":"skipped_next"}
+
+> next --text
+Skipped to next
+
+> prev
+{"status":"skipped_previous"}
+
+> prev --text
+Skipped to previous
+
+> seek 30000
+{"status":"seeked","position_ms":30000}
+
+> spotify last-query
+PUT /me/player/seek?position_ms=30000
+
+> seek 0 --device dev_macbook --text
+Seeked to 0ms (device=dev_macbook)
+
+> spotify last-query
+PUT /me/player/seek?position_ms=0&device_id=dev_macbook
+
+> volume 75
+{"status":"volume_set","volume":75}
+
+> spotify last-query
+PUT /me/player/volume?volume_percent=75
+
+> volume 100 --text
+Volume set to 100
+
+> shuffle on
+{"status":"shuffle_set","shuffle":true}
+
+> spotify last-query
+PUT /me/player/shuffle?state=true
+
+> shuffle off --text
+Shuffle off
+
+> repeat context
+{"status":"repeat_set","repeat":"context"}
+
+> spotify last-query
+PUT /me/player/repeat?state=context
+
+> repeat track --text
+Repeat track
+
+# PB-9 & D13 & D30 & I1 & I7: transfer honors bare --play, --play=true, --play=false, and omitted --play accurately
+> transfer dev_phone
+{"status":"transferred","device_id":"dev_phone"}
+
+> spotify last-query
+PUT /me/player {"device_ids":["dev_phone"]}
+
+> transfer dev_phone --text
+Transferred playback to dev_phone
+
+> transfer dev_phone --play
+{"status":"transferred","device_id":"dev_phone","play":true}
+
+> spotify last-query
+PUT /me/player {"device_ids":["dev_phone"],"play":true}
+
+> transfer dev_phone --play=false
+{"status":"transferred","device_id":"dev_phone","play":false}
+
+> spotify last-query
+PUT /me/player {"device_ids":["dev_phone"],"play":false}
+
+> transfer dev_phone --play=false --text
+Transferred playback to dev_phone (play=false)
+
+> transfer
+error: [1/INVALID_ARGUMENT] Usage: spotify transfer <device_id>
+
+> transfer dev_phone --play=bogus
+error: [1/INVALID_ARGUMENT] Invalid value for --play: bogus
+
+> transfer dev_phone --play=
+error: [1/INVALID_ARGUMENT] Invalid value for --play: 
+
+# PB-10 & D13 & D30 & I7: Strict client-side numeric and enum validation fails fast before calling Spotify
+> seek
+error: [1/INVALID_ARGUMENT] Usage: spotify seek <ms>
+
+> seek -1
+error: [1/INVALID_ARGUMENT] Seek position must be a non-negative integer
+
+> seek 3.14
+error: [1/INVALID_ARGUMENT] Seek position must be a non-negative integer
+
+> seek 100ms
+error: [1/INVALID_ARGUMENT] Seek position must be a non-negative integer
+
+> volume
+error: [1/INVALID_ARGUMENT] Usage: spotify volume <0-100>
+
+> volume -1
+error: [1/INVALID_ARGUMENT] Volume must be an integer between 0 and 100
+
+> volume 101
+error: [1/INVALID_ARGUMENT] Volume must be an integer between 0 and 100
+
+> volume 50.5
+error: [1/INVALID_ARGUMENT] Volume must be an integer between 0 and 100
+
+> shuffle maybe
+error: [1/INVALID_ARGUMENT] Usage: spotify shuffle <on|off>
+
+> repeat all
+error: [1/INVALID_ARGUMENT] Usage: spotify repeat <off|track|context>
+
+# Verify none of the invalid commands above called Spotify (19 valid calls so far)
+> spotify calls
+api_calls=19
+
+# PB-12 & D29: Spotify NO_ACTIVE_DEVICE and PREMIUM_REQUIRED map to dedicated ErrorCodes while other 404/403 stay NOT_FOUND/FORBIDDEN
+> spotify next-reason 404 NO_ACTIVE_DEVICE Player command failed: No active device found
+queued spotify error status=404 reason=NO_ACTIVE_DEVICE
+
+> pause
+error: [3/NO_ACTIVE_DEVICE] Player command failed: No active device found
+
+> spotify next-reason 403 PREMIUM_REQUIRED Player command failed: Premium required
+queued spotify error status=403 reason=PREMIUM_REQUIRED
+
+> volume 50
+error: [3/PREMIUM_REQUIRED] Player command failed: Premium required
+
+> spotify next-reason 404 NONE Resource not found
+queued spotify error status=404 reason=NONE
+
+> transfer missing_dev
+error: [3/NOT_FOUND] Resource not found
+
+> spotify next-reason 403 RESTRICTED Device is restricted
+queued spotify error status=403 reason=RESTRICTED
+
+> next
+error: [3/FORBIDDEN] Device is restricted
+
+> spotify next-reason 403 PREMIUM_REQUIRED Premium needed
+queued spotify error status=403 reason=PREMIUM_REQUIRED
+
+> player-state
+error: [3/PREMIUM_REQUIRED] Premium needed

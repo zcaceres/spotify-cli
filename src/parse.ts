@@ -8,16 +8,23 @@ import { readFileSync } from "node:fs";
 import { argsError, ErrorCode } from "./errors.js";
 import { identify } from "./identify.js";
 
+const STRICT_INT_RE = /^-?\d+$/;
+
 /**
- * Parses a string as a base-10 integer or throws an {@link argsError}.
+ * Parses a string as a strict base-10 integer or throws an {@link argsError} (D13, D30, I7).
  * @param value - The raw string value to parse.
  * @param name - Display name used in the error message (e.g. `"--limit"`).
  * @returns The parsed integer.
- * @throws `SpotifyCliError` if the value is not a valid integer.
+ * @throws `SpotifyCliError` if the value is not a valid base-10 integer.
  */
 export function parseIntFlag(value: string, name: string): number {
-  const n = parseInt(value, 10);
-  if (Number.isNaN(n)) throw argsError(`${name} must be a number, got "${value}"`, ErrorCode.INVALID_ARGUMENT);
+  if (!STRICT_INT_RE.test(value)) {
+    throw argsError(`${name} must be a number, got "${value}"`, ErrorCode.INVALID_ARGUMENT);
+  }
+  const n = Number(value);
+  if (!Number.isSafeInteger(n)) {
+    throw argsError(`${name} must be a number, got "${value}"`, ErrorCode.INVALID_ARGUMENT);
+  }
   return n;
 }
 
@@ -127,7 +134,13 @@ export function loadVariadicInputs(
 
   const filePath = flags[fileFlag];
   if (filePath !== undefined && filePath !== "") {
-    out.push(...parseLines(readFileSync(filePath, "utf8")));
+    let content: string;
+    try {
+      content = readFileSync(filePath, "utf8");
+    } catch {
+      throw argsError(`Cannot read --${fileFlag}: ${filePath}`, ErrorCode.INVALID_ARGUMENT);
+    }
+    out.push(...parseLines(content));
   }
 
   return out;

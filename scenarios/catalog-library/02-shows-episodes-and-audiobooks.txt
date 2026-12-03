@@ -1,0 +1,106 @@
+# Catalog & Library — Slice 02: Shows, Episodes & Audiobooks
+# Covers CL-1 (audiobook), CL-5, CL-6, CL-7, CL-12 (D1, D2, D5, D6, D7, D10, D13, D40, D42, D44, D45, I1, I2, I3, I7, I8)
+
+> reset
+the world is back to its fixtures
+
+# CL-1 & D40 & D44 & D45: Search supports audiobook type cleanly
+> search "data intensive" --type audiobook --limit 5 --text
+Audiobooks (1-1 of 1):
+1. Designing Data-Intensive Applications - Martin Kleppmann (12 chapters) [id=7iHfbu1YPACw6oZPAFJtqe]
+
+# CL-5 & D1 & D5 & D7 & D40 & D42 & D44 & I1 & I3 & I7: Show details and paginated show episodes
+> show spotify:show:4rOoJ6Egrf8K2IrywzwOMk
+{"id":"4rOoJ6Egrf8K2IrywzwOMk","uri":"spotify:show:4rOoJ6Egrf8K2IrywzwOMk","name":"Systems Podcast","publisher":"Systems Media","description":"Deep dives into distributed systems","total_episodes":10,"explicit":false}
+
+> show "Systems Podcast" --text
+Systems Podcast - Systems Media
+Episodes: 10 | Explicit: no
+Description: Deep dives into distributed systems
+URI: spotify:show:4rOoJ6Egrf8K2IrywzwOMk
+Searched: "Systems Podcast" -> Systems Podcast (4rOoJ6Egrf8K2IrywzwOMk)
+
+> show-episodes https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk --limit 2 --offset 0 --text
+Show episodes (1-2 of 2):
+1. Episode 1: Distributed Systems (2026-01-10, 30:00) [id=512ojhOuo1ktJprKbVcKyQ]
+2. Episode 2: Storage Engines (2026-01-17, 35:00) [id=6b7c8d9e0f1a2b3c4d5e6f]
+
+> show spotify:episode:512ojhOuo1ktJprKbVcKyQ
+error: [1/INVALID_ARGUMENT] Expected a show URI, got episode
+
+> show-episodes 4rOoJ6Egrf8K2IrywzwOMk --limit 51
+error: [1/INVALID_ARGUMENT] --limit must be an integer between 1 and 50
+
+# CL-6 & D1 & D5 & D7 & D40 & D42 & I1 & I3 & I8: Episode details by URI and search query
+> episode spotify:episode:512ojhOuo1ktJprKbVcKyQ
+{"id":"512ojhOuo1ktJprKbVcKyQ","uri":"spotify:episode:512ojhOuo1ktJprKbVcKyQ","name":"Episode 1: Distributed Systems","show":"Systems Podcast","description":"Consensus protocols explained","duration_ms":1800000,"release_date":"2026-01-10","explicit":false}
+
+> episode "Distributed Systems" --text
+Episode 1: Distributed Systems - Systems Podcast
+Released: 2026-01-10 | Duration: 30:00 | Explicit: no
+Description: Consensus protocols explained
+URI: spotify:episode:512ojhOuo1ktJprKbVcKyQ
+Searched: "Distributed Systems" -> Episode 1: Distributed Systems (512ojhOuo1ktJprKbVcKyQ)
+
+> episode spotify:show:4rOoJ6Egrf8K2IrywzwOMk
+error: [1/INVALID_ARGUMENT] Expected an episode URI, got show
+
+# CL-7 & D1 & D5 & D7 & D40 & D42 & D44 & D45 & I1 & I3 & I7: Audiobook details and paginated chapters
+> audiobook spotify:audiobook:7iHfbu1YPACw6oZPAFJtqe
+{"id":"7iHfbu1YPACw6oZPAFJtqe","uri":"spotify:audiobook:7iHfbu1YPACw6oZPAFJtqe","name":"Designing Data-Intensive Applications","authors":["Martin Kleppmann"],"narrators":["Alex Reader"],"publisher":"O'Reilly Media","description":"Reliable, scalable, and maintainable systems","total_chapters":12,"explicit":false}
+
+> audiobook "Designing Data-Intensive Applications" --text
+Designing Data-Intensive Applications - Martin Kleppmann
+Narrators: Alex Reader | Publisher: O'Reilly Media
+Chapters: 12 | Explicit: no
+Description: Reliable, scalable, and maintainable systems
+URI: spotify:audiobook:7iHfbu1YPACw6oZPAFJtqe
+Searched: "Designing Data-Intensive Applications" -> Designing Data-Intensive Applications (7iHfbu1YPACw6oZPAFJtqe)
+
+> audiobook-chapters 7iHfbu1YPACw6oZPAFJtqe --limit 2 --offset 0 --text
+Audiobook chapters (1-2 of 2):
+1. Chapter 1: Reliable, Scalable, and Maintainable Applications (45:00) [id=0D5wENdkdwbqlrHoaJ9g29]
+2. Chapter 2: Data Models and Query Languages (50:00) [id=1E6xFOelecxrmsIpbK0h30]
+
+> audiobook spotify:track:4cOdK2wGLETKBW3PvgPWqT
+error: [1/INVALID_ARGUMENT] Expected an audiobook URI, got track
+
+> audiobook-chapters 7iHfbu1YPACw6oZPAFJtqe --offset -1
+error: [1/INVALID_ARGUMENT] --offset must be a non-negative integer
+
+# CL-5, CL-6, CL-7, CL-12: Empty lists, 0-match search, malformed JSON, and HTTP errors
+> spotify catalog empty
+spotify catalog=empty
+
+> show-episodes 4rOoJ6Egrf8K2IrywzwOMk --text
+No episodes in show
+
+> audiobook-chapters 7iHfbu1YPACw6oZPAFJtqe --text
+No chapters in audiobook
+
+> spotify catalog malformed
+spotify catalog=malformed
+
+> show 4rOoJ6Egrf8K2IrywzwOMk
+error: [3/API_ERROR] Invalid show response from Spotify
+
+> episode 512ojhOuo1ktJprKbVcKyQ
+error: [3/API_ERROR] Invalid episode response from Spotify
+
+> audiobook 7iHfbu1YPACw6oZPAFJtqe
+error: [3/API_ERROR] Invalid audiobook response from Spotify
+
+> spotify catalog default
+spotify catalog=default
+
+> spotify search-empty
+next search will return 0 matches
+
+> audiobook "Missing Book"
+error: [3/NOT_FOUND] No audiobook found matching "Missing Book"
+
+> spotify next-status 404
+queued spotify status=404
+
+> episode 512ojhOuo1ktJprKbVcKyQ
+error: [3/NOT_FOUND] Spotify API error (404) on /episodes/512ojhOuo1ktJprKbVcKyQ

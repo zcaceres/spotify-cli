@@ -46,13 +46,13 @@ Playback controls require Spotify Premium. Search and library commands work with
 
 ## Authentication
 
-The CLI uses OAuth 2.0 PKCE, so it needs no client secret. Log in before running commands:
+The CLI uses OAuth 2.0 PKCE, so it needs no client secret. Log in before running commands (you can also set `SPOTIFY_CLIENT_ID` instead of passing `--client-id`):
 
 ```bash
-spotify login --client-id <your-client-id>
+spotify auth login --client-id <your-client-id>
 ```
 
-Your browser opens for approval. Tokens are then saved to `~/.spotify-cli/tokens.json` and refreshed as needed.
+Your browser opens for approval. For headless or SSH environments, pass `--no-browser` and paste the full redirected callback URL when prompted. Tokens are saved atomically (`0o600`) to `~/.spotify-cli/tokens.json` and refreshed automatically.
 
 ## First commands
 
@@ -97,18 +97,21 @@ Commands write JSON to stdout by default, so you can pipe it into other tools:
 
 ```bash
 spotify now | jq '.item.name'
-spotify track saved --limit 50 | jq '[.items[].track.name]'
+spotify track saved --limit 50 | jq '[.items[].item.name]'
 ```
 
 Use `--text` for plain text:
 
 ```bash
 spotify now --text
-# Now playing: Thunderstruck - AC/DC
+# Playing: Thunderstruck - AC/DC (The Razors Edge)
+# Progress: 42000 / 292000 ms
 
 spotify volume 80 --text
 # Volume set to 80
 ```
+
+Pass `--no-cache` on any command to bypass reading and writing the local metadata cache (`~/.spotify-cli/cache.json`), or inspect and clear it with `spotify cache status` and `spotify cache clear`.
 
 Errors go to stderr as JSON, or plain text with `--text`. Each includes an [error code](/commands#exit-codes).
 
@@ -116,6 +119,6 @@ Errors go to stderr as JSON, or plain text with `--text`. Each includes an [erro
 
 **"No active device":** Open Spotify on your phone, desktop, or the web before running playback commands. Use `spotify devices` to list devices.
 
-**"Token expired":** If token refresh fails, run `spotify login --client-id <id>` again.
+**"Token expired":** If token refresh fails, run `spotify auth login --client-id <id>` again.
 
 **"Command not found: spotify":** Put the binary in your PATH or run it with its full path.

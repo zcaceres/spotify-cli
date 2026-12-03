@@ -1,463 +1,267 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
-import { ErrorCode, type SpotifyCliError } from "../errors.js";
-import { fixtures } from "../test/fixtures/index.js";
+import { describe, expect, test } from "bun:test";
+import { ErrorCode, ExitCode, SpotifyCliError } from "../errors.js";
+import { createLocalStoreMock } from "../integrations/local-store/mock.ts";
+import { createCacheSession } from "../integrations/local-store/real-cache.ts";
+import { createSpotifyApiMock } from "../integrations/spotify-api/mock.ts";
 import type { ParsedArgs } from "./index.js";
+import { createPlaybackCommands } from "./player.js";
 
-const mockGetCurrentlyPlaying = mock(() => Promise.resolve(fixtures.currentlyPlaying));
-const mockStartPlayback = mock(() => Promise.resolve(undefined));
-const mockPausePlayback = mock(() => Promise.resolve(undefined));
-const mockSkipToNext = mock(() => Promise.resolve(undefined));
-const mockSkipToPrevious = mock(() => Promise.resolve(undefined));
-const mockSeekToPosition = mock(() => Promise.resolve(undefined));
-const mockSetVolume = mock(() => Promise.resolve(undefined));
-const mockSetShuffle = mock(() => Promise.resolve(undefined));
-const mockSetRepeat = mock(() => Promise.resolve(undefined));
-const mockGetQueue = mock(() => Promise.resolve(fixtures.queue));
-const mockAddToQueue = mock(() => Promise.resolve(undefined));
-const mockGetDevices = mock(() => Promise.resolve(fixtures.devices));
-const mockTransferPlayback = mock(() => Promise.resolve(undefined));
-const mockGetRecentlyPlayed = mock(() => Promise.resolve(fixtures.recentlyPlayed));
-
-mock.module("../api/player.js", () => ({
-  getCurrentlyPlaying: mockGetCurrentlyPlaying,
-  startPlayback: mockStartPlayback,
-  pausePlayback: mockPausePlayback,
-  skipToNext: mockSkipToNext,
-  skipToPrevious: mockSkipToPrevious,
-  seekToPosition: mockSeekToPosition,
-  setVolume: mockSetVolume,
-  setShuffle: mockSetShuffle,
-  setRepeat: mockSetRepeat,
-  getQueue: mockGetQueue,
-  addToQueue: mockAddToQueue,
-  getDevices: mockGetDevices,
-  transferPlayback: mockTransferPlayback,
-  getRecentlyPlayed: mockGetRecentlyPlayed,
-}));
-
-const mockResolveInput = mock((input: string, _type: string) => {
-  // Mimic real identify: extract ID from URI, pass through bare IDs
-  const uriMatch = /^spotify:[a-z]+:(.+)$/.exec(input);
-  return Promise.resolve({ id: uriMatch ? uriMatch[1] : input });
-});
-const mockResolveItems = mock((_type: string, ids: string[]) =>
-  Promise.resolve(ids.map((id: string) => ({ type: "track", id, name: "Test", artist: "Artist", album: "Album" }))),
-);
-
-mock.module("../resolve.js", () => ({
-  resolveInput: mockResolveInput,
-  tryResolveItems: mockResolveItems,
-}));
-
-let captured: unknown;
-mock.module("../output.js", () => ({
-  output: (data: unknown) => {
-    captured = data;
-  },
-}));
-
-const {
-  nowCommand,
-  playCommand,
-  pauseCommand,
-  nextCommand,
-  prevCommand,
-  seekCommand,
-  volumeCommand,
-  shuffleCommand,
-  repeatCommand,
-  queueCommand,
-  queueAddCommand,
-  devicesCommand,
-  transferCommand,
-  recentCommand,
-} = await import("./player.js");
-
-function args(positional: string[] = [], flags: Record<string, string> = {}): ParsedArgs {
-  return { positional, flags, multiFlags: {} };
+function args(positional: string[] = [], flags: Record<string, string> = {}, noCache = false): ParsedArgs {
+  return { positional, flags, multiFlags: {}, noCache };
 }
 
-describe("now command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockGetCurrentlyPlaying.mockClear();
+function setup() {
+  const api = createSpotifyApiMock();
+  const store = createLocalStoreMock();
+  let nowMs = 1_767_603_600_000;
+  const outputs: unknown[] = [];
+  const handlers = createPlaybackCommands({
+    playback: api,
+    writeOutput: (data) => {
+      outputs.push(data);
+    },
+    createCacheSession: (bypass) =>
+      createCacheSession(
+        {
+          readCache: store.readCache,
+          writeCache: store.writeCache,
+          now: () => nowMs,
+        },
+        bypass,
+      ),
   });
+  return {
+    api,
+    store,
+    outputs,
+    handlers,
+    advanceMs: (delta: number) => {
+      nowMs += delta;
+    },
+  };
+}
 
-  test("outputs currently playing track", async () => {
-    await nowCommand(args());
-    expect(captured).toEqual(fixtures.currentlyPlaying);
-  });
-
-  test("outputs not_playing when nothing is playing", async () => {
-    mockGetCurrentlyPlaying.mockResolvedValue(null as never);
-    await nowCommand(args());
-    expect(captured).toEqual({ status: "not_playing" });
-  });
-
-  test("outputs not_playing for undefined response", async () => {
-    mockGetCurrentlyPlaying.mockResolvedValue(undefined as never);
-    await nowCommand(args());
-    expect(captured).toEqual({ status: "not_playing" });
-  });
-});
-
-describe("play command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockStartPlayback.mockClear();
-  });
-
-  test("starts playback with no options", async () => {
-    await playCommand(args());
-    expect(mockStartPlayback).toHaveBeenCalledWith({});
-    expect(captured).toEqual({ status: "playing" });
-  });
-
-  test("passes uri", async () => {
-    await playCommand(args([], { uri: "spotify:track:abc" }));
-    expect(mockStartPlayback).toHaveBeenCalledWith({
-      uris: ["spotify:track:abc"],
+describe("player state & now commands (PB-1, PB-12, D24, D26, D28)", () => {
+  test("outputs full active playback state and queries additional_types=track,episode", async () => {
+    const { api, outputs, handlers } = setup();
+    await handlers.playerStateCommand(args());
+    expect(api.lastQuery()).toBe("GET /me/player?additional_types=track,episode");
+    expect(outputs[0]).toMatchObject({
+      status: "playing",
+      is_playing: true,
+      currently_playing_type: "track",
+      device: { id: "dev_macbook", is_active: true },
+      shuffle_state: false,
+      repeat_state: "off",
     });
   });
 
-  test("passes context uri", async () => {
-    await playCommand(args([], { context: "spotify:album:abc" }));
-    expect(mockStartPlayback).toHaveBeenCalledWith({
-      context_uri: "spotify:album:abc",
+  test("outputs not_playing when idle (204) and handles episode/ad cleanly", async () => {
+    const { api, outputs, handlers } = setup();
+    api.setPlaybackMode("idle");
+    await handlers.playerStateCommand(args());
+    await handlers.nowCommand(args());
+    expect(outputs).toEqual([{ status: "not_playing" }, { status: "not_playing" }]);
+
+    api.setPlaybackMode("episode");
+    await handlers.nowCommand(args());
+    expect(outputs[2]).toMatchObject({
+      status: "playing",
+      currently_playing_type: "episode",
+      item: { type: "episode", show: "Systems Podcast" },
+    });
+
+    api.setPlaybackMode("ad");
+    await handlers.nowCommand(args());
+    expect(outputs[3]).toEqual({
+      status: "playing",
+      is_playing: true,
+      currently_playing_type: "ad",
+      progress_ms: 5000,
+      item: null,
     });
   });
 
-  test("passes device id", async () => {
-    await playCommand(args([], { device: "device123" }));
-    expect(mockStartPlayback).toHaveBeenCalledWith({
-      device_id: "device123",
-    });
-  });
-
-  test("passes offset and position", async () => {
-    await playCommand(args([], { offset: "3", position: "45000" }));
-    expect(mockStartPlayback).toHaveBeenCalledWith({
-      offset: { position: 3 },
-      position_ms: 45000,
-    });
-  });
-
-  test("ignores empty offset and position", async () => {
-    await playCommand(args([], { offset: "", position: "" }));
-    expect(mockStartPlayback).toHaveBeenCalledWith({});
-  });
-
-  test("accepts positional URI argument", async () => {
-    await playCommand(args(["spotify:track:abc"]));
-    expect(mockStartPlayback).toHaveBeenCalledWith({
-      uris: ["spotify:track:abc"],
-    });
-  });
-
-  test("--uri flag takes precedence over positional", async () => {
-    await playCommand(args(["spotify:track:pos"], { uri: "spotify:track:flag" }));
-    expect(mockStartPlayback).toHaveBeenCalledWith({
-      uris: ["spotify:track:flag"],
-    });
-  });
-});
-
-describe("pause command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockPausePlayback.mockClear();
-  });
-
-  test("pauses playback", async () => {
-    await pauseCommand(args());
-    expect(mockPausePlayback).toHaveBeenCalledWith(undefined);
-    expect(captured).toEqual({ status: "paused" });
-  });
-
-  test("passes device id", async () => {
-    await pauseCommand(args([], { device: "d1" }));
-    expect(mockPausePlayback).toHaveBeenCalledWith("d1");
-  });
-});
-
-describe("next command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockSkipToNext.mockClear();
-  });
-
-  test("skips to next", async () => {
-    await nextCommand(args());
-    expect(mockSkipToNext).toHaveBeenCalledWith(undefined);
-    expect(captured).toEqual({ status: "skipped_next" });
-  });
-
-  test("passes device id", async () => {
-    await nextCommand(args([], { device: "d1" }));
-    expect(mockSkipToNext).toHaveBeenCalledWith("d1");
-  });
-});
-
-describe("prev command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockSkipToPrevious.mockClear();
-  });
-
-  test("skips to previous", async () => {
-    await prevCommand(args());
-    expect(mockSkipToPrevious).toHaveBeenCalledWith(undefined);
-    expect(captured).toEqual({ status: "skipped_previous" });
-  });
-});
-
-describe("seek command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockSeekToPosition.mockClear();
-  });
-
-  test("seeks to position", async () => {
-    await seekCommand(args(["45000"]));
-    expect(mockSeekToPosition).toHaveBeenCalledWith(45000, undefined);
-    expect(captured).toEqual({ status: "seeked", position_ms: 45000 });
-  });
-
-  test("passes device id", async () => {
-    await seekCommand(args(["1000"], { device: "d1" }));
-    expect(mockSeekToPosition).toHaveBeenCalledWith(1000, "d1");
-  });
-
-  test("throws without position", async () => {
-    await expect(seekCommand(args())).rejects.toThrow(/Usage/);
-  });
-
-  test("throws for negative position with INVALID_ARGUMENT code", async () => {
+  test("rejects malformed Spotify playback payload cleanly with API_ERROR (PB-12, I2)", async () => {
+    const { api, handlers } = setup();
+    api.setPlaybackMode("malformed");
     try {
-      await seekCommand(args(["-1"]));
+      await handlers.playerStateCommand(args());
       expect.unreachable("should have thrown");
     } catch (e) {
-      const err = e as SpotifyCliError;
-      expect(err.details.code).toBe(ErrorCode.INVALID_ARGUMENT);
-    }
-  });
-
-  test("throws for non-numeric position", async () => {
-    await expect(seekCommand(args(["abc"]))).rejects.toThrow(/must be a number/);
-  });
-});
-
-describe("volume command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockSetVolume.mockClear();
-  });
-
-  test("sets volume", async () => {
-    await volumeCommand(args(["75"]));
-    expect(mockSetVolume).toHaveBeenCalledWith(75, undefined);
-    expect(captured).toEqual({ status: "volume_set", volume: 75 });
-  });
-
-  test("sets volume 0", async () => {
-    await volumeCommand(args(["0"]));
-    expect(mockSetVolume).toHaveBeenCalledWith(0, undefined);
-  });
-
-  test("sets volume 100", async () => {
-    await volumeCommand(args(["100"]));
-    expect(mockSetVolume).toHaveBeenCalledWith(100, undefined);
-  });
-
-  test("throws without value", async () => {
-    await expect(volumeCommand(args())).rejects.toThrow(/Usage/);
-  });
-
-  test("throws for volume > 100", async () => {
-    await expect(volumeCommand(args(["101"]))).rejects.toThrow(/0-100/);
-  });
-
-  test("throws for volume < 0", async () => {
-    await expect(volumeCommand(args(["-1"]))).rejects.toThrow(/0-100/);
-  });
-
-  test("volume error has INVALID_ARGUMENT code", async () => {
-    try {
-      await volumeCommand(args(["101"]));
-      expect.unreachable("should have thrown");
-    } catch (e) {
-      const err = e as SpotifyCliError;
-      expect(err.details.code).toBe(ErrorCode.INVALID_ARGUMENT);
+      expect(e).toBeInstanceOf(SpotifyCliError);
+      if (!(e instanceof SpotifyCliError)) return;
+      expect(e.exitCode).toBe(ExitCode.API);
+      expect(e.details.code).toBe(ErrorCode.API_ERROR);
     }
   });
 });
 
-describe("shuffle command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockSetShuffle.mockClear();
+describe("play command (PB-5, PB-6, PB-7, D25, D27, D30)", () => {
+  test("resumes playback with no options and rejects --offset on resume", async () => {
+    const { api, outputs, handlers } = setup();
+    await handlers.playCommand(args([], { device: "dev_1", position: "15000" }));
+    expect(api.lastQuery()).toBe('PUT /me/player/play?device_id=dev_1 {"position_ms":15000}');
+    expect(outputs[0]).toEqual({ status: "playing" });
+
+    await expect(handlers.playCommand(args([], { offset: "2" }))).rejects.toThrow(/--offset requires/);
   });
 
-  test("enables shuffle", async () => {
-    await shuffleCommand(args(["on"]));
-    expect(mockSetShuffle).toHaveBeenCalledWith(true, undefined);
-    expect(captured).toEqual({ status: "shuffle_set", shuffle: true });
+  test("routes track URIs to uris and container share URLs/legacy URIs to context_uri with enrichment", async () => {
+    const { api, outputs, handlers } = setup();
+
+    await handlers.playCommand(args(["https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy?si=abc"], { offset: "1" }));
+    expect(api.lastQuery()).toBe(
+      'PUT /me/player/play {"context_uri":"spotify:album:4aawyAB9vmqN3uQ7FjRGTy","offset":{"position":1}}',
+    );
+    expect(outputs[0]).toMatchObject({
+      status: "playing",
+      uri: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy",
+      items: [{ type: "album", name: "Global Warming" }],
+    });
+
+    await handlers.playCommand(args(["Never Gonna Give You Up"]));
+    expect(outputs[1]).toMatchObject({
+      status: "playing",
+      uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+      searched: [{ query: "Never Gonna Give You Up" }],
+    });
   });
 
-  test("disables shuffle", async () => {
-    await shuffleCommand(args(["off"]));
-    expect(mockSetShuffle).toHaveBeenCalledWith(false, undefined);
-    expect(captured).toEqual({ status: "shuffle_set", shuffle: false });
-  });
+  test("fails fast on conflicting target+--context, malformed URI, and 0-match query", async () => {
+    const { api, handlers } = setup();
 
-  test("passes device id", async () => {
-    await shuffleCommand(args(["on"], { device: "d1" }));
-    expect(mockSetShuffle).toHaveBeenCalledWith(true, "d1");
-  });
+    await expect(
+      handlers.playCommand(
+        args(["spotify:track:4cOdK2wGLETKBW3PvgPWqT"], { context: "spotify:album:4aawyAB9vmqN3uQ7FjRGTy" }),
+      ),
+    ).rejects.toThrow(/Cannot specify both/);
 
-  test("throws for invalid state", async () => {
-    await expect(shuffleCommand(args(["yes"]))).rejects.toThrow(/Usage/);
-  });
+    await expect(handlers.playCommand(args(["spotify:track:"]))).rejects.toThrow(/Malformed Spotify URI/);
 
-  test("throws without state", async () => {
-    await expect(shuffleCommand(args())).rejects.toThrow(/Usage/);
-  });
-});
-
-describe("repeat command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockSetRepeat.mockClear();
-  });
-
-  test("sets repeat off", async () => {
-    await repeatCommand(args(["off"]));
-    expect(mockSetRepeat).toHaveBeenCalledWith("off", undefined);
-    expect(captured).toEqual({ status: "repeat_set", repeat: "off" });
-  });
-
-  test("sets repeat track", async () => {
-    await repeatCommand(args(["track"]));
-    expect(mockSetRepeat).toHaveBeenCalledWith("track", undefined);
-  });
-
-  test("sets repeat context", async () => {
-    await repeatCommand(args(["context"]));
-    expect(mockSetRepeat).toHaveBeenCalledWith("context", undefined);
-  });
-
-  test("throws for invalid state", async () => {
-    await expect(repeatCommand(args(["all"]))).rejects.toThrow(/Usage/);
+    api.queueSearchEmpty();
+    try {
+      await handlers.playCommand(args(["missing song"]));
+      expect.unreachable("should have thrown");
+    } catch (e) {
+      expect(e).toBeInstanceOf(SpotifyCliError);
+      if (!(e instanceof SpotifyCliError)) return;
+      expect(e.exitCode).toBe(ExitCode.API);
+      expect(e.details.code).toBe(ErrorCode.NOT_FOUND);
+    }
   });
 });
 
-describe("queue command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockGetQueue.mockClear();
+describe("transport & transfer commands (PB-8, PB-9, PB-10, PB-12, D29, D30)", () => {
+  test("pause, next, prev, seek, volume, shuffle, repeat emit structured output and validate strictly", async () => {
+    const { api, outputs, handlers } = setup();
+
+    await handlers.pauseCommand(args([], { device: "d1" }));
+    await handlers.nextCommand(args());
+    await handlers.prevCommand(args());
+    await handlers.seekCommand(args(["45000"], { device: "d1" }));
+    await handlers.volumeCommand(args(["75"]));
+    await handlers.shuffleCommand(args(["on"]));
+    await handlers.repeatCommand(args(["context"]));
+
+    expect(outputs).toEqual([
+      { status: "paused", device_id: "d1" },
+      { status: "skipped_next" },
+      { status: "skipped_previous" },
+      { status: "seeked", position_ms: 45000, device_id: "d1" },
+      { status: "volume_set", volume: 75 },
+      { status: "shuffle_set", shuffle: true },
+      { status: "repeat_set", repeat: "context" },
+    ]);
+
+    await expect(handlers.seekCommand(args(["3.14"]))).rejects.toThrow(/non-negative integer/);
+    await expect(handlers.volumeCommand(args(["101"]))).rejects.toThrow(/between 0 and 100/);
+    await expect(handlers.shuffleCommand(args(["yes"]))).rejects.toThrow(/Usage/);
+    await expect(handlers.repeatCommand(args(["all"]))).rejects.toThrow(/Usage/);
+
+    api.queuePlaybackReason(404, "NO_ACTIVE_DEVICE", "No active device found");
+    try {
+      await handlers.pauseCommand(args());
+      expect.unreachable("should have thrown");
+    } catch (e) {
+      expect(e).toBeInstanceOf(SpotifyCliError);
+      if (!(e instanceof SpotifyCliError)) return;
+      expect(e.exitCode).toBe(ExitCode.API);
+      expect(e.details.code).toBe(ErrorCode.NO_ACTIVE_DEVICE);
+    }
   });
 
-  test("outputs queue", async () => {
-    await queueCommand(args());
-    expect(captured).toEqual(fixtures.queue);
+  test("transfer honors bare --play, --play=true, --play=false, and omitted --play", async () => {
+    const { api, outputs, handlers } = setup();
+
+    await handlers.transferCommand(args(["dev_phone"]));
+    expect(api.lastQuery()).toBe('PUT /me/player {"device_ids":["dev_phone"]}');
+
+    await handlers.transferCommand(args(["dev_phone"], { play: "" }));
+    expect(api.lastQuery()).toBe('PUT /me/player {"device_ids":["dev_phone"],"play":true}');
+
+    await handlers.transferCommand(args(["dev_phone"], { play: "false" }));
+    expect(api.lastQuery()).toBe('PUT /me/player {"device_ids":["dev_phone"],"play":false}');
+    expect(outputs[2]).toEqual({ status: "transferred", device_id: "dev_phone", play: false });
+
+    await expect(handlers.transferCommand(args())).rejects.toThrow(/Usage/);
   });
 });
 
-describe("queue add command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockAddToQueue.mockClear();
-    mockResolveInput.mockClear();
-    mockResolveItems.mockClear();
-  });
+describe("queue, queue add, devices, and recent commands (PB-2, PB-3, PB-4, PB-11)", () => {
+  test("queue add enriches tracks and episodes consistently and rejects container URIs", async () => {
+    const { api, outputs, handlers } = setup();
 
-  test("passes full URI through directly without resolving", async () => {
-    await queueAddCommand(args(["spotify:track:abc"]));
-    expect(mockAddToQueue).toHaveBeenCalledWith("spotify:track:abc", undefined);
-    expect(captured).toEqual({ status: "added_to_queue", uri: "spotify:track:abc" });
-    expect(mockResolveInput).not.toHaveBeenCalled();
-  });
-
-  test("preserves non-track URI types", async () => {
-    await queueAddCommand(args(["spotify:episode:ep1"]));
-    expect(mockAddToQueue).toHaveBeenCalledWith("spotify:episode:ep1", undefined);
-    expect(captured).toEqual({ status: "added_to_queue", uri: "spotify:episode:ep1" });
-  });
-
-  test("passes device id with full URI", async () => {
-    await queueAddCommand(args(["spotify:track:abc"], { device: "d1" }));
-    expect(mockAddToQueue).toHaveBeenCalledWith("spotify:track:abc", "d1");
-  });
-
-  test("throws without uri", async () => {
-    await expect(queueAddCommand(args())).rejects.toThrow(/Usage/);
-  });
-
-  test("resolves bare ID and adds to queue", async () => {
-    await queueAddCommand(args(["abc123"]));
-    expect(mockResolveInput).toHaveBeenCalledWith("abc123", "track");
-    expect(mockAddToQueue).toHaveBeenCalledWith("spotify:track:abc123", undefined);
-    expect(captured).toEqual({
+    await handlers.queueAddCommand(args(["spotify:track:4cOdK2wGLETKBW3PvgPWqT"]));
+    expect(outputs[0]).toMatchObject({
       status: "added_to_queue",
-      uri: "spotify:track:abc123",
-      items: [{ type: "track", id: "abc123", name: "Test", artist: "Artist", album: "Album" }],
+      uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+      items: [{ type: "track", name: "Never Gonna Give You Up" }],
     });
-  });
-});
 
-describe("devices command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockGetDevices.mockClear();
-  });
+    await handlers.queueAddCommand(args(["https://open.spotify.com/episode/512ojhOuo1ktJprKbVcKyQ"], { device: "d1" }));
+    expect(api.lastQuery()).toBe("POST /me/player/queue?uri=spotify%3Aepisode%3A512ojhOuo1ktJprKbVcKyQ&device_id=d1");
+    expect(outputs[1]).toMatchObject({
+      status: "added_to_queue",
+      uri: "spotify:episode:512ojhOuo1ktJprKbVcKyQ",
+      items: [{ type: "episode", show: "Systems Podcast" }],
+    });
 
-  test("outputs devices list", async () => {
-    await devicesCommand(args());
-    expect(captured).toEqual(fixtures.devices);
-  });
-});
-
-describe("transfer command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockTransferPlayback.mockClear();
+    await expect(handlers.queueAddCommand(args(["spotify:album:4aawyAB9vmqN3uQ7FjRGTy"]))).rejects.toThrow(
+      /only supports track and episode/,
+    );
   });
 
-  test("transfers playback", async () => {
-    await transferCommand(args(["device123"]));
-    expect(mockTransferPlayback).toHaveBeenCalledWith("device123", undefined);
-    expect(captured).toEqual({ status: "transferred", device_id: "device123" });
+  test("devices, queue, and recent validate and output normalized shapes", async () => {
+    const { outputs, handlers } = setup();
+    await handlers.devicesCommand(args());
+    await handlers.queueCommand(args());
+    await handlers.recentCommand(args([], { limit: "5", after: "1000" }));
+
+    expect(outputs[0]).toMatchObject({ devices: [{ id: "dev_macbook" }, { id: "dev_phone" }] });
+    expect(outputs[1]).toMatchObject({ currently_playing: { type: "track" } });
+    expect(outputs[2]).toMatchObject({ items: [{ played_at: "2026-01-05T08:45:00.000Z" }] });
+
+    await expect(handlers.recentCommand(args([], { after: "1000", before: "2000" }))).rejects.toThrow(
+      /Cannot specify both/,
+    );
+    await expect(handlers.recentCommand(args([], { limit: "51" }))).rejects.toThrow(/between 1 and 50/);
   });
 
-  test("passes --play flag", async () => {
-    await transferCommand(args(["device123"], { play: "" }));
-    expect(mockTransferPlayback).toHaveBeenCalledWith("device123", true);
-  });
+  test("reuses warm Metadata Cache on playback enrichment and skips cache I/O with --no-cache (CA-5, CA-6)", async () => {
+    const { api, store, handlers } = setup();
+    await handlers.playCommand(args(["spotify:track:4cOdK2wGLETKBW3PvgPWqT"]));
+    expect(api.callCount()).toBe(2); // startPlayback + lookupItemSummary
+    expect(store.cacheWriteCount()).toBe(1);
 
-  test("throws without device_id", async () => {
-    await expect(transferCommand(args())).rejects.toThrow(/Usage/);
-  });
-});
+    await handlers.queueAddCommand(args(["spotify:track:4cOdK2wGLETKBW3PvgPWqT"]));
+    expect(api.callCount()).toBe(3); // addToQueue only (0 lookup)
 
-describe("recent command", () => {
-  beforeEach(() => {
-    captured = undefined;
-    mockGetRecentlyPlayed.mockClear();
-  });
-
-  test("passes limit", async () => {
-    await recentCommand(args([], { limit: "10" }));
-    expect(mockGetRecentlyPlayed).toHaveBeenCalledWith({ limit: 10, after: undefined, before: undefined });
-  });
-
-  test("passes after and before timestamps", async () => {
-    await recentCommand(args([], { after: "1000000", before: "2000000" }));
-    expect(mockGetRecentlyPlayed).toHaveBeenCalledWith({ limit: undefined, after: 1000000, before: 2000000 });
-  });
-
-  test("works with no flags", async () => {
-    await recentCommand(args());
-    expect(mockGetRecentlyPlayed).toHaveBeenCalledWith({ limit: undefined, after: undefined, before: undefined });
-    expect(captured).toEqual(fixtures.recentlyPlayed);
+    const readsBefore = store.cacheReadCount();
+    const writesBefore = store.cacheWriteCount();
+    await handlers.queueAddCommand(args(["spotify:track:4cOdK2wGLETKBW3PvgPWqT"], {}, true));
+    expect(api.callCount()).toBe(5); // addToQueue + live lookup
+    expect(store.cacheReadCount()).toBe(readsBefore);
+    expect(store.cacheWriteCount()).toBe(writesBefore);
   });
 });

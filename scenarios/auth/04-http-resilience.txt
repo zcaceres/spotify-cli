@@ -1,0 +1,88 @@
+# Establish a valid session at 2026-01-05T09:00:00.000Z
+> oauth callback auth_code_1 MATCH
+queued callback code=auth_code_1 state=MATCH
+
+> auth-login --client-id my_client_id
+notice: waiting_for_login https://accounts.spotify.com/authorize?client_id=my_client_id&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-playback-state+user-modify-playback-state+user-read-currently-playing+user-read-private+user-read-email+user-read-recently-played+user-top-read+user-library-read+user-library-modify+user-follow-read+user-follow-modify+playlist-read-private+playlist-read-collaborative+playlist-modify-public+playlist-modify-private+user-read-playback-position&code_challenge_method=S256&code_challenge=mock_challenge_1&state=mock_state_1
+{"status":"logged_in","expires_at":1767607200000,"scope":["user-read-playback-state","user-modify-playback-state","user-read-currently-playing","user-read-private","user-read-email","user-read-recently-played","user-top-read","user-library-read","user-library-modify","user-follow-read","user-follow-modify","playlist-read-private","playlist-read-collaborative","playlist-modify-public","playlist-modify-private","user-read-playback-position"]}
+
+# AU-9 & D9 & D16 & I5: HTTP 429 with Retry-After 0 applies 1s floor, emits clean notice, and succeeds on retry
+> spotify next-status 429 0
+queued spotify status=429 retry_after=0
+
+> api-request /me
+notice: rate_limited retry_after_ms=1000
+200 {"ok":true,"path":"/me","token":"mock_access_1"}
+
+> clock
+2026-01-05T09:00:01.000Z
+
+# AU-9 & D16 & I5: HTTP 429 with Retry-After > 60s fails immediately without sleeping
+> spotify next-status 429 120
+queued spotify status=429 retry_after=120
+
+> api-request /me
+error: [3/RATE_LIMITED] Rate limited: Retry-After 120s exceeds 60s cap
+
+> clock
+2026-01-05T09:00:01.000Z
+
+# AU-9 & D9 & D16 & I5: Exhausted 429 retries sleep only after attempts 1 and 2 (4s total), never after attempt 3
+> spotify next-status 429 2
+queued spotify status=429 retry_after=2
+
+> spotify next-status 429 2
+queued spotify status=429 retry_after=2
+
+> spotify next-status 429 2
+queued spotify status=429 retry_after=2
+
+> api-request /me
+notice: rate_limited retry_after_ms=2000
+notice: rate_limited retry_after_ms=2000
+error: [3/RATE_LIMITED] Rate limited after max retries
+
+> clock
+2026-01-05T09:00:05.000Z
+
+# AU-10 & D9 & D16 & I5: Request timeout and network errors fail fast without retry
+> spotify next-timeout
+queued spotify timeout
+
+> api-request /me
+error: [4/NETWORK_ERROR] Request timed out after 15000ms
+
+> spotify next-network-error
+queued spotify network_error
+
+> api-request /me
+error: [4/NETWORK_ERROR] Network error: ECONNRESET
+
+# AU-10 & D13 & D16: HTTP 500 fails fast without retry; 403, 404, and 204 map deterministically
+> spotify next-status 500
+queued spotify status=500
+
+> api-request /me
+error: [3/API_ERROR] Spotify API error 500: /me
+
+> spotify next-status 403
+queued spotify status=403
+
+> api-request /me
+error: [3/FORBIDDEN] Spotify API error 403: /me
+
+> spotify next-status 404
+queued spotify status=404
+
+> api-request /tracks/missing
+error: [3/NOT_FOUND] Spotify API error 404: /tracks/missing
+
+> spotify next-status 204
+queued spotify status=204
+
+> api-request /me/player/pause
+204 empty
+
+# Verify total API calls (12) confirms zero retries on >60s 429, timeout, network error, and 500
+> spotify calls
+api_calls=12

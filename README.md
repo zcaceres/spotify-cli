@@ -37,27 +37,31 @@ bun run src/cli.ts <command>  # instead of `spotify <command>`
 ### Log in
 
 ```bash
-spotify login --client-id <your-client-id>
+spotify auth login --client-id <your-client-id>
+# Headless / SSH environments:
+spotify auth login --no-browser --client-id <your-client-id>
 ```
 
 ### Try it
 
 ```bash
-spotify now                                    # what's playing
-spotify search "bohemian rhapsody" --type track # search
+spotify now                                          # what's playing
+spotify now --text                                   # concise human-readable text
+spotify search "bohemian rhapsody" --type track      # search
 spotify play --uri spotify:track:6rqhFgbbKwnb9MLmUQDhG6
-spotify track saved --limit 5 | jq '.items[].track.name'  # pipe JSON anywhere
+spotify track saved --limit 5 | jq '.items[].item.name' # pipe JSON anywhere
+spotify cache status --text                          # inspect local metadata cache
 ```
 
 ## Features
 
-- **43 commands** — playback, search, library, playlists, albums, user profile
-- **Search-then-act** — pass human-readable names where IDs are expected (e.g. `spotify queue add "bohemian rhapsody"`)
-- **Enriched output** — Spotify's API returns opaque IDs for mutations; we resolve them to human/agent-readable names, artists, and albums automatically
-- **JSON to stdout** — pipe to `jq`, scripts, or AI agents
-- **PKCE auth** — no client secret, tokens refresh automatically
-- **Structured errors** — JSON to stderr with [error codes](https://spotify-cli.zach.dev/commands#exit-codes) and exit codes
-- **Zero config** — single binary, no runtime dependencies
+- **Full audio catalog & playback parity** — tracks, albums, artists, playlists, podcast shows, episodes, and audiobooks across canonical resource groups (`auth`, `player`, `track`, `album`, `artist`, `playlist`, `show`, `episode`, `audiobook`, `user`, `search`, `cache`) plus top-level playback shortcuts
+- **Dual output modes** — structured JSON to stdout by default and co-equal `--text` output with full field parity
+- **Search-then-act & batch inputs** — pass URIs, `open.spotify.com` share URLs, 22-character IDs, natural-language queries, `--uris-file <path>`, or stdin `-`
+- **Enriched output & local LRU cache** — mutations resolve opaque IDs to human/agent-readable metadata cached locally (`~/.spotify-cli/cache.json`, 30-day TTL, `0o600`, `--no-cache` bypass, `cache status` / `cache clear`)
+- **PKCE auth** — no client secret, headless `--no-browser` support, atomic `0o600` token persistence, automatic proactive and 401 token refresh
+- **Structured errors & HTTP resilience** — JSON or `--text` errors to stderr with [error codes](https://spotify-cli.zach.dev/commands#exit-codes), 15s request timeouts, bounded `429` retries, and automatic 40/100-URI batch chunking
+- **Zero config** — standalone compiled binaries with no runtime dependencies
 
 ## Exit codes
 
@@ -71,9 +75,8 @@ spotify track saved --limit 5 | jq '.items[].track.name'  # pipe JSON anywhere
 
 ## Known limitations
 
-- `track features` and `track recommendations` are restricted for Spotify apps created after November 2024 unless you have extended quota mode approval.
-- As of February 2026, Spotify apps in development mode can no longer use batch endpoints. The CLI fetches items individually, which works but is slower for large operations. Apps with extended quota mode are unaffected.
-- Queue and playback state schemas handle tracks only, not podcast episodes.
+- `track features` and `track recommendations` are restricted for Spotify apps created after November 2024 unless you have extended quota mode approval (both return `ErrorCode.DEPRECATED`).
+- As of February 2026, Spotify apps in development mode can no longer use batch `GET` endpoints. The CLI caches item summaries locally and fetches uncached items individually when enriching mutations.
 
 ## License
 
