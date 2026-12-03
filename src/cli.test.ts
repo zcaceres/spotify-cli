@@ -395,4 +395,27 @@ describe("parseArgs multiFlags", () => {
     expect(result.args.positional).toEqual(["pos1", "pos2"]);
     expect(result.args.multiFlags.match).toEqual(["foo", "bar"]);
   });
+
+  test("rejects non-boolean flags with a missing value while allowing explicit empty strings (D13, I7)", () => {
+    expect(() => parseArgs(argv("playlist", "update", "abc123", "--description"))).toThrow(
+      /--description requires a value/,
+    );
+    expect(() => parseArgs(argv("playlist", "update", "abc123", "--description", "--public"))).toThrow(
+      /--description requires a value/,
+    );
+    expect(parseArgs(argv("playlist", "update", "abc123", "--description", "")).args.flags.description).toBe("");
+    expect(parseArgs(argv("playlist", "update", "abc123", "--description=")).args.flags.description).toBe("");
+  });
+
+  test("does not print help when --help=false is passed to a command (D13, I7)", async () => {
+    const proc = Bun.spawn(["bun", "run", "src/cli.ts", "cache", "status", "--help=false"], {
+      stdout: "pipe",
+      stderr: "pipe",
+      env: { ...process.env, HOME: "/tmp/spotify-cli-help-false-test" },
+    });
+    const stdout = await new Response(proc.stdout).text();
+    const exitCode = await proc.exited;
+    expect(exitCode).toBe(0);
+    expect(JSON.parse(stdout)).toMatchObject({ status: "empty" });
+  });
 });

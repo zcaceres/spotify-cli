@@ -175,4 +175,25 @@ describe("createRealSpotifyPlayback", () => {
     });
     expect(Number(calls[0]?.options?.params?.limit)).toBe(10);
   });
+
+  it("returns API_ERROR from searchTopItem when /search returns malformed payloads instead of collapsing to undefined (D5, I2)", async () => {
+    const malformedPayloads: unknown[] = [
+      null,
+      "not-an-object",
+      { broken: true },
+      { tracks: { items: "not-an-array" } },
+      { tracks: { items: [null, { id: "t1" }] } },
+    ];
+
+    for (const payload of malformedPayloads) {
+      const playback = createRealSpotifyPlayback(createFakeFetch(() => payload).fetch);
+      expect(await playback.searchTopItem("test", "track")).toEqual({
+        ok: false,
+        error: { exitCode: 3, code: "API_ERROR", message: "Invalid search response from Spotify" },
+      });
+    }
+
+    const emptyPlayback = createRealSpotifyPlayback(createFakeFetch(() => ({ tracks: { items: [null] } })).fetch);
+    expect(await emptyPlayback.searchTopItem("test", "track")).toEqual({ ok: true, value: undefined });
+  });
 });

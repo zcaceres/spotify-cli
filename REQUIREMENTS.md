@@ -21,7 +21,7 @@ something they cover.
 
 - [Codebase](src/): Bun/TypeScript CLI implementation (81 registered commands across 12 resource groups, PKCE auth, API client, functional-DDD bounded contexts, LRU metadata cache, formatters, Zod schemas, and tests).
 - [README](README.md) & [CHANGELOG](CHANGELOG.md): project overview, install instructions, known limitations, and release history.
-- [Docs site](docs/): VitePress GitHub Pages site (`docs/guide/getting-started.md`, `docs/_api-index.md`, `docs/releases.md`, `docs/.vitepress/`).
+- [Docs site](docs/): VitePress GitHub Pages site (`docs/commands.md`, `docs/guide/getting-started.md`, `docs/_api-index.md`, `docs/releases.md`, `docs/.vitepress/`).
 - [Fixtures](fixtures/) & [fixture validator](scripts/validate-fixtures.ts): recorded Spotify Web API responses and schema validation script, audited 2026-11-28.
 - [CI & Release workflows](.github/workflows/): `ci.yml`, `docs.yml`, `release.yml` (cross-platform binaries + Homebrew tap), audited 2026-11-28.
 - [Spotify Web API documentation](https://developer.spotify.com/documentation/web-api): endpoints, OAuth 2.0 PKCE, scopes, rate limits, and Nov 2024 / Feb 2026 API changes.

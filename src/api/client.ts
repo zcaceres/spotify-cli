@@ -199,7 +199,23 @@ export function createSpotifyFetch(deps: SpotifyFetchDeps): FetchFn {
       response.status < 300 &&
       response.status !== 204 &&
       Boolean(contentType?.includes("application/json"));
-    const parsedBody: unknown = isJsonSuccess ? await response.json() : undefined;
+    let parsedBody: unknown;
+    if (isJsonSuccess) {
+      try {
+        parsedBody = await response.json();
+      } catch (err) {
+        if (err instanceof SyntaxError) {
+          throw apiError(`Invalid JSON response from Spotify API: ${path}`, {
+            status: response.status,
+            path,
+          });
+        }
+        if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+          throw networkError(`Request timed out after ${HTTP_TIMEOUT_MS}ms: ${path}`);
+        }
+        throw networkError(`Network error: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
 
     const classified = classifyResponse(response.status, parsedBody, contentType, path);
     if (!classified.ok) {

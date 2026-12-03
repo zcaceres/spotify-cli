@@ -240,6 +240,30 @@ describe("playlist add, replace, and remove commands (PL-6..PL-9, D32-D36, D38, 
       uris: [trackUri],
     });
   });
+
+  it("maps readStdin failure on '-' batch input to INVALID_ARGUMENT (exit 1) (PL-9, D13, D38)", async () => {
+    const mock = createSpotifyApiMock();
+    const cmds = createPlaylistCommands({
+      playlists: mock,
+      readFile: () => {
+        throw new Error("ENOENT");
+      },
+      readStdin: () => {
+        throw new Error("EIO: stdin unavailable");
+      },
+      writeOutput: () => {},
+      createCacheSession: makeMockCacheFactory(),
+    });
+
+    try {
+      await cmds.playlistAddCommand(args(["37i9dQZF1DXcBWIGoYBM5M", "-"]));
+      expect.unreachable("should have thrown");
+    } catch (error) {
+      expect(error).toBeInstanceOf(SpotifyCliError);
+      expect((error as SpotifyCliError).exitCode).toBe(ExitCode.ARGS);
+      expect((error as SpotifyCliError).details.code).toBe(ErrorCode.INVALID_ARGUMENT);
+    }
+  });
 });
 
 describe("playlist boolean flags with =false (D13, D35, D37, I7)", () => {

@@ -153,6 +153,34 @@ describe("createRealSpotifyPlaylists", () => {
     expect(Number(calls[0]?.options?.params?.limit)).toBe(10);
   });
 
+  it("returns API_ERROR from searchTopPlaylist and searchTopPlaylistItem on malformed /search payloads (D5, I2)", async () => {
+    const malformedPlaylistPayloads: unknown[] = [
+      null,
+      { broken: true },
+      { playlists: { items: "bad" } },
+      { playlists: { items: [null, { id: "pl1" }] } },
+    ];
+    for (const payload of malformedPlaylistPayloads) {
+      const playlists = createRealSpotifyPlaylists(createFakeFetch(() => payload).fetch);
+      expect(await playlists.searchTopPlaylist("hits")).toEqual({
+        ok: false,
+        error: { exitCode: 3, code: "API_ERROR", message: "Invalid search response from Spotify" },
+      });
+    }
+
+    const malformedTrackPayloads: unknown[] = [null, { broken: true }, { tracks: { items: [null, { id: "t1" }] } }];
+    for (const payload of malformedTrackPayloads) {
+      const playlists = createRealSpotifyPlaylists(createFakeFetch(() => payload).fetch);
+      expect(await playlists.searchTopPlaylistItem("song", "track")).toEqual({
+        ok: false,
+        error: { exitCode: 3, code: "API_ERROR", message: "Invalid search response from Spotify" },
+      });
+    }
+
+    const emptyPlaylists = createRealSpotifyPlaylists(createFakeFetch(() => ({ playlists: { items: [null] } })).fetch);
+    expect(await emptyPlaylists.searchTopPlaylist("hits")).toEqual({ ok: true, value: undefined });
+  });
+
   it("maps 404, 403, 429 rate-limit, and network errors into PlaylistError while rethrowing auth errors", async () => {
     const { fetch } = createFakeFetch((path) => {
       if (path === "/playlists/notfound") throw apiError("Missing", { code: ErrorCode.NOT_FOUND });
