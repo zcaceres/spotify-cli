@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.1] - 2026-12-04
+
+### Fixed
+- Skipped Spotify's unavailable/deleted null-field entity stubs (`id: null`, `uri: null`, `name: null`, matching `type`) in saved library pages (`track`/`album`/`show`/`episode`/`audiobook saved`) and `show episodes` instead of failing the page with `API_ERROR`, while still rejecting malformed or wrong-type payloads.
+
 ## [1.0.0] - 2026-12-04
 
 ### Breaking Changes
