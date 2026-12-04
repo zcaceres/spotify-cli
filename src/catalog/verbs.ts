@@ -209,6 +209,18 @@ const RawSavedWrapperSchema = z.object({
   episode: z.unknown().optional(),
 });
 
+const RawUnavailableEntityStubSchema = z.object({
+  id: z.null(),
+  uri: z.null(),
+  name: z.null(),
+  type: z.string(),
+});
+
+function isUnavailableEntityStub(raw: unknown, expectedType: string): boolean {
+  const parsed = RawUnavailableEntityStubSchema.safeParse(raw);
+  return parsed.success && parsed.data.type === expectedType;
+}
+
 const RawFollowedArtistsEnvelopeSchema = z.object({
   artists: z.object({
     items: z.array(z.unknown()),
@@ -881,7 +893,7 @@ export function parseShowEpisodes(
   }
   const items: Episode[] = [];
   for (const rawItem of envelope.data.items) {
-    if (rawItem === null || rawItem === undefined) continue;
+    if (rawItem === null || rawItem === undefined || isUnavailableEntityStub(rawItem, "episode")) continue;
     const parsed = RawEpisodeSchema.safeParse(rawItem);
     if (!parsed.success) {
       return err(apiErrorResult("Invalid show episodes response from Spotify"));
@@ -1157,7 +1169,7 @@ function parseSavedWrappedPage<T>(
     if (entityRaw === undefined) {
       return err(apiErrorResult(errorMessage));
     }
-    if (entityRaw === null) continue;
+    if (entityRaw === null || isUnavailableEntityStub(entityRaw, field)) continue;
     const parsedEntity = parseEntity(entityRaw);
     if (!parsedEntity.ok) {
       return err(apiErrorResult(errorMessage));
@@ -1234,7 +1246,7 @@ export function parseSavedAudiobooks(raw: unknown): Result<CatalogPage<SavedItem
   }
   const items: SavedItem<Audiobook>[] = [];
   for (const rawEntry of envelope.data.items) {
-    if (rawEntry === null || rawEntry === undefined) continue;
+    if (rawEntry === null || rawEntry === undefined || isUnavailableEntityStub(rawEntry, "audiobook")) continue;
     const parsed = parseAudiobook(rawEntry);
     if (!parsed.ok) {
       return err(apiErrorResult("Invalid saved audiobooks response from Spotify"));
