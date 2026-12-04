@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spotify CLI — Dual-Mode JSON &amp; --text CLI for Spotify</title>
+    <meta
+      name="description"
+      content="Control Spotify playback, search music, podcasts, and audiobooks, and manage playlists or your library from the command line. JSON by default, --text for humans and low-token agents, PKCE auth, and zero runtime dependencies."
+    />
+    <meta property="og:title" content="Spotify CLI — Dual-Mode JSON &amp; --text CLI for Spotify" />
+    <meta
+      property="og:description"
+      content="81 commands for playback, catalog search, podcasts, audiobooks, Feb 2026 playlists, and library management. JSON by default, --text for humans and agents, PKCE auth."
+    />
+    <meta property="og:url" content="https://spotify-cli.zach.dev" />
+    <meta property="og:site_name" content="Spotify CLI" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://spotify-cli.zach.dev/assets/logo.jpg" />
+    <meta property="og:image:width" content="1376" />
+    <meta property="og:image:height" content="768" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Spotify CLI v1.0" />
+    <meta
+      name="twitter:description"
+      content="Dual-mode JSON &amp; --text CLI for the Spotify Web API — playback, search, podcasts, audiobooks, playlists, and library management."
+    />
+    <meta name="twitter:image" content="https://spotify-cli.zach.dev/assets/logo.jpg" />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+    <link rel="alternate" type="text/plain" href="./llms.txt" title="LLM-friendly documentation (llms.txt)" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Pixelify+Sans:wght@700&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-left">
+        <button
+          id="menu-toggle"
+          class="menu-toggle"
+          type="button"
+          aria-label="Toggle navigation menu"
+          aria-expanded="false"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+        <a class="brand-link" href="#overview">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="1" y="1" width="22" height="22" fill="#127A3E" stroke="#111616" stroke-width="2" />
+            <rect x="5" y="6" width="14" height="2" fill="#FFFFFF" />
+            <rect x="6" y="10" width="12" height="2" fill="#F5E960" />
+            <rect x="7" y="14" width="10" height="2" fill="#FFFFFF" />
+            <rect x="5" y="18" width="4" height="2" fill="#F5E960" />
+            <rect x="11" y="18" width="8" height="2" fill="#FFFFFF" />
+          </svg>
+          <span class="brand-wordmark">Spotify CLI</span>
+          <span class="badge-highlight">v1.0</span>
+        </a>
+      </div>
+
+      <nav class="topbar-nav" aria-label="Primary">
+        <a class="topbar-nav-link is-active" href="#overview">Overview</a>
+        <a class="topbar-nav-link" href="#commands">Commands</a>
+        <a class="topbar-nav-link" href="#batch">Batch &amp; Cache</a>
+        <a class="topbar-nav-link" href="#releases">Releases</a>
+        <a
+          class="github-pill"
+          href="https://github.com/zcaceres/spotify-cli"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path
+              d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
+            />
+          </svg>
+          <span class="github-pill-full">zcaceres/spotify-cli ↗</span>
+          <span class="github-pill-short">GitHub ↗</span>
+        </a>
+      </nav>
+    </header>
+
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <div class="docset-shell">
+      <aside id="sidebar" class="sidebar" aria-label="Documentation sections">
+        <div class="sidebar-groups">
+          <div class="sidebar-group">
+            <span class="sidebar-kicker">GETTING STARTED</span>
+            <a class="sidebar-link is-active" href="#overview">
+              <span class="sidebar-indicator" aria-hidden="true">›</span>
+              <span>Overview</span>
+            </a>
+            <a class="sidebar-link" href="#quickstart">
+              <span class="sidebar-indicator" aria-hidden="true">›</span>
+              <span>Install &amp; Quickstart</span>
+            </a>
+            <a class="sidebar-link" href="#auth">
+              <span class="sidebar-indicator" aria-hidden="true">›</span>
+              <span>Auth &amp; PKCE</span>
+            </a>
+            <a class="sidebar-link" href="#output">
+              <span class="sidebar-indicator" aria-hidden="true">›</span>
+              <span>JSON &amp; --text</span>
+            </a>
+          </div>
+
+          <div class="sidebar-group">
+            <span class="sidebar-kicker">REFERENCE</span>
+            <a class="sidebar-link" href="#commands">
+              <span class="sidebar-indicator" aria-hidden="true">›</span>
+              <span>Commands (81)</span>
+            </a>
+            <a class="sidebar-link" href="#batch">
+              <span class="sidebar-indicator" aria-hidden="true">›</span>
+              <span>Inputs &amp; Batching</span>
+            </a>
+            <a class="sidebar-link" href="#cache">
+              <span class="sidebar-indicator" aria-hidden="true">›</span>
+              <span>Metadata Cache</span>
+            </a>
+            <a class="sidebar-link" href="#errors">
+              <span class="sidebar-indicator" aria-hidden="true">›</span>
+              <span>Exit Codes &amp; Retries</span>
+            </a>
+          </div>
+
+          <div class="sidebar-group">
+            <span class="sidebar-kicker">SHIPPING</span>
+            <a class="sidebar-link" href="#releases">
+              <span class="sidebar-indicator" aria-hidden="true">›</span>
+              <span>Releases &amp; Binaries</span>
+            </a>
+            <a class="sidebar-link" href="#migration">
+              <span class="sidebar-indicator" aria-hidden="true">›</span>
+              <span>v1.0 Migration</span>
+            </a>
+            <a class="sidebar-link" href="#more-projects">
+              <span class="sidebar-indicator" aria-hidden="true">›</span>
+              <span>More Projects</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="sidebar-footer">
+          <a
+            class="sidebar-ext primary"
+            href="https://github.com/zcaceres/spotify-cli"
+            target="_blank"
+            rel="noopener noreferrer"
+            >GitHub Repository ↗</a
+          >
+          <a
+            class="sidebar-ext"
+            href="https://github.com/zcaceres/spotify-cli/blob/main/docs/commands.md"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Full Command Spec ↗</a
+          >
+          <a class="sidebar-ext" href="./llms.txt">llms.txt ↗</a>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <!-- Hero / Overview -->
+        <section id="overview" class="hero" data-section>
+          <div class="hero-copy">
+            <h1 class="hero-title">Control Spotify from the command line.</h1>
+            <p class="hero-lead">
+              A single-binary CLI for the Spotify Web API with 81 commands across playback, search, podcasts,
+              audiobooks, Feb 2026 playlists, and library management. Emits structured JSON by default and
+              <code>--text</code> for terminals or low-token agents—with PKCE auth, search-then-act, batch inputs, and
+              a local metadata cache.
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="#quickstart">Install &amp; Quickstart</a>
+              <a
+                class="btn btn-secondary"
+                href="https://github.com/zcaceres/spotify-cli"
+                target="_blank"
+                rel="noopener noreferrer"
+                >View on GitHub ↗</a
+              >
+            </div>
+          </div>
+
+          <div class="hero-banner">
+            <img
+              src="./assets/logo.jpg"
+              alt="Spotify CLI pixel-art banner showing a retro CRT monitor and vinyl record with emerald audio waves"
+              width="1376"
+              height="768"
+            />
+          </div>
+        </section>
+
+        <!-- 01 Install & Quickstart -->
+        <section id="quickstart" class="doc-section" data-section>
+          <div class="section-header">
+            <div class="section-title-group">
+              <span class="section-num">01</span>
+              <h2 class="section-title">Install &amp; Quickstart</h2>
+            </div>
+            <span class="section-meta">Zero runtime dependencies</span>
+          </div>
+          <p class="section-prose">
+            Install via Homebrew on macOS and Linux, grab a standalone binary for macOS/Linux/Windows from
+            <a href="#releases">Releases</a>, or run directly from source with Bun.
+          </p>
+
+          <div class="terminal-block" data-tabs>
+            <div class="terminal-header">
+              <div class="tab-list" role="tablist" aria-label="Install methods">
+                <button
+                  class="tab-btn is-active"
+                  type="button"
+                  role="tab"
+                  aria-selected="true"
+                  data-tab-target="brew"
+                  data-filename="terminal"
+                >
+                  Homebrew
+                </button>
+                <button
+                  class="tab-btn"
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  data-tab-target="binary"
+                  data-filename="terminal"
+                >
+                  Pre-built Binary
+                </button>
+                <button
+                  class="tab-btn"
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  data-tab-target="source"
+                  data-filename="terminal"
+                >
+                  From Source (Bun)
+                </button>
+              </div>
+              <div class="terminal-actions">
+                <span class="terminal-filename" data-tab-filename>terminal</span>
+                <button class="copy-btn" type="button" data-copy-block>Copy</button>
+              </div>
+            </div>
+            <div class="terminal-body">
+              <div class="terminal-panel is-active" data-tab-panel="brew">
+                <pre><code>brew install zcaceres/tap/spotify-cli
+spotify --version
+spotify auth login --client-id &lt;your-client-id&gt;</code></pre>
+              </div>
+              <div class="terminal-panel" data-tab-panel="binary">
+                <pre><code># Download binary for your platform from GitHub Releases
+chmod +x spotify-darwin-arm64
+xattr -d com.apple.quarantine spotify-darwin-arm64  # macOS unsigned binary
+sudo mv spotify-darwin-arm64 /usr/local/bin/spotify
+spotify --version</code></pre>
+              </div>
+              <div class="terminal-panel" data-tab-panel="source">
+                <pre><code>git clone https://github.com/zcaceres/spotify-cli.git
+cd spotify-cli
+bun install
+bun run src/cli.ts --version</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="callout">
+            <div class="callout-body">
+              <div class="callout-heading">
+                <h3 class="callout-title">Spotify Developer App Setup</h3>
+                <span class="badge-highlight">No client secret</span>
+              </div>
+              <p class="callout-text">
+                Create an app in the Spotify Developer Dashboard, set its Redirect URI to
+                <code>http://127.0.0.1:8888/callback</code>, and copy the Client ID. Playback controls require Spotify
+                Premium; search, catalog, and library commands work on any account.
+              </p>
+            </div>
+            <a
+              class="callout-cta"
+              href="https://developer.spotify.com/dashboard"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Developer Dashboard ↗</a
+            >
+          </div>
+        </section>
+
+        <!-- 02 Auth & PKCE -->
+        <section id="auth" class="doc-section" data-section>
+          <div class="section-header">
+            <div class="section-title-group">
+              <span class="section-num">02</span>
+              <h2 class="section-title">Auth &amp; PKCE</h2>
+            </div>
+            <span class="section-meta">OAuth 2.0 PKCE · 16 scopes · 0600 storage</span>
+          </div>
+          <p class="section-prose">
+            Uses OAuth 2.0 PKCE without a client secret. Client IDs resolve in order
+            <code>--client-id</code> → <code>SPOTIFY_CLIENT_ID</code> → <code>~/.spotify-cli/config.json</code>.
+          </p>
+
+          <div class="terminal-block" data-tabs>
+            <div class="terminal-header">
+              <div class="tab-list" role="tablist" aria-label="Authentication flows">
+                <button
+                  class="tab-btn is-active"
+                  type="button"
+                  role="tab"
+                  aria-selected="true"
+                  data-tab-target="browser"
+                  data-filename="browser PKCE"
+                >
+                  Browser PKCE
+                </button>
+                <button
+                  class="tab-btn"
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  data-tab-target="headless"
+                  data-filename="SSH / headless"
+                >
+                  Headless (--no-browser)
+                </button>
+                <button
+                  class="tab-btn"
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  data-tab-target="status"
+                  data-filename="status &amp; logout"
+                >
+                  Status &amp; Logout
+                </button>
+              </div>
+              <div class="terminal-actions">
+                <span class="terminal-filename" data-tab-filename>browser PKCE</span>
+                <button class="copy-btn" type="button" data-copy-block>Copy</button>
+              </div>
+            </div>
+            <div class="terminal-body">
+              <div class="terminal-panel is-active" data-tab-panel="browser">
+                <pre><code># Opens browser and listens on http://127.0.0.1:8888/callback (120s timeout)
+spotify auth login --client-id &lt;your-client-id&gt;</code></pre>
+              </div>
+              <div class="terminal-panel" data-tab-panel="headless">
+                <pre><code># Prints authorize URL to stderr; paste the full redirected callback URL on stdin
+spotify auth login --no-browser --client-id &lt;your-client-id&gt;</code></pre>
+              </div>
+              <div class="terminal-panel" data-tab-panel="status">
+                <pre><code># Always exits 0: valid | expired | corrupted | not_logged_in
+spotify auth status --text
+
+# Idempotent logout (removes tokens.json, keeps config.json)
+spotify auth logout</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="spec-list">
+            <div class="spec-row">
+              <span class="spec-key">Atomic 0600 Storage</span>
+              <span class="spec-desc">
+                Persists <code>tokens.json</code> and <code>config.json</code> via temp-file rename inside a
+                <code>0700</code> <code>~/.spotify-cli/</code> directory, cleaning up temp files on failure.
+              </span>
+              <span class="spec-tag">local only</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">Proactive + 401 Refresh</span>
+              <span class="spec-desc">
+                Refreshes automatically within 60 seconds of expiry and reactively once on HTTP <code>401</code>,
+                preserving existing <code>refresh_token</code> and <code>scope</code> when omitted by Spotify.
+              </span>
+              <span class="spec-tag">automatic</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">16 OAuth Scopes</span>
+              <span class="spec-desc">
+                Covers playback state/control, podcast playback position (<code>user-read-playback-position</code>),
+                playlists, library, follow, user profile, history, and top items.
+              </span>
+              <span class="spec-tag">string[]</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">Corrupt Token Detection</span>
+              <span class="spec-desc">
+                <code>auth status</code> always exits <code>0</code> and explicitly surfaces
+                <code>TOKEN_CORRUPTED</code> rather than silently collapsing broken files into
+                <code>not_logged_in</code>.
+              </span>
+              <span class="spec-tag">exit 0</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 03 JSON & --text -->
+        <section id="output" class="doc-section" data-section>
+          <div class="section-header">
+            <div class="section-title-group">
+              <span class="section-num">03</span>
+              <h2 class="section-title">JSON &amp; <code>--text</code> Output</h2>
+            </div>
+            <span class="section-meta">Dual-mode · full field parity</span>
+          </div>
+          <p class="section-prose">
+            Every command writes structured JSON to <code>stdout</code> by default for <code>jq</code>, scripts, and AI
+            agents. Pass <code>--text</code> (or <code>--text=false</code>) anywhere before <code>--</code> for concise,
+            low-token plain text with the same fields. Operational notices and errors always write to
+            <code>stderr</code>.
+          </p>
+
+          <div class="terminal-block" data-tabs>
+            <div class="terminal-header">
+              <div class="tab-list" role="tablist" aria-label="Output format comparison">
+                <button
+                  class="tab-btn is-active"
+                  type="button"
+                  role="tab"
+                  aria-selected="true"
+                  data-tab-target="json"
+                  data-filename="JSON (default)"
+                >
+                  JSON (default)
+                </button>
+                <button
+                  class="tab-btn"
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  data-tab-target="text"
+                  data-filename="--text mode"
+                >
+                  --text mode
+                </button>
+              </div>
+              <div class="terminal-actions">
+                <span class="terminal-filename" data-tab-filename>JSON (default)</span>
+                <button class="copy-btn" type="button" data-copy-block>Copy</button>
+              </div>
+            </div>
+            <div class="terminal-body">
+              <div class="terminal-panel is-active" data-tab-panel="json">
+                <pre><code>$ spotify queue add "never gonna give you up"
+{
+  "status": "added_to_queue",
+  "uri": "spotify:track:4cOdK2wGLETKBW3PvgPWqT",
+  "items": [{ "type": "track", "id": "4cOdK2wGLETKBW3PvgPWqT", "name": "Never Gonna Give You Up", "artist": "Rick Astley", "album": "Whenever You Need Somebody" }],
+  "searched": [{ "query": "never gonna give you up", "match": { "type": "track", "id": "4cOdK2wGLETKBW3PvgPWqT", "name": "Never Gonna Give You Up", "artist": "Rick Astley", "album": "Whenever You Need Somebody" } }]
+}
+
+$ spotify track saved --limit 50 | jq '[.items[].item.name]'</code></pre>
+              </div>
+              <div class="terminal-panel" data-tab-panel="text">
+                <pre><code>$ spotify now --text
+Playing: Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody)
+Progress: 42000 / 213573 ms
+
+$ spotify show episodes "Lex Fridman" --limit 2 --text
+Show episodes (1-2 of 507):
+1. #506 – Threat of Superintelligent AI (2026-12-01, 227:40) [id=7Cc2IgwpnRm2OS32OWIPqX]
+2. #505 – GTA 6, Crime, Jewel Heists... (2026-11-19, 206:36) [id=3pMbOrsJ33K61lgOBsUrq5]
+
+# Errors on stderr include the typed ErrorCode
+Error: Player command failed: No active device found [NO_ACTIVE_DEVICE]</code></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 04 Commands -->
+        <section id="commands" class="doc-section" data-section>
+          <div class="section-header">
+            <div class="section-title-group">
+              <span class="section-num">04</span>
+              <h2 class="section-title">Command Reference</h2>
+            </div>
+            <span class="section-meta">81 commands · 12 groups</span>
+          </div>
+          <p class="section-prose">
+            Organized into canonical resource groups with ergonomic top-level shortcuts for playback, user, and artist
+            follow actions. Every subcommand supports <code>-h</code> / <code>--help</code>, <code>--text</code>, and
+            <code>--no-cache</code>.
+          </p>
+
+          <div class="spec-tabs" data-tabs>
+            <div class="spec-tab-bar" role="tablist" aria-label="Command groups">
+              <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab-target="cmd-player">
+                Player (15)
+              </button>
+              <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab-target="cmd-music">
+                Search &amp; Music (18)
+              </button>
+              <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab-target="cmd-audio">
+                Podcasts &amp; Books (14)
+              </button>
+              <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab-target="cmd-playlists">
+                Playlists (8)
+              </button>
+              <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab-target="cmd-account">
+                User, Auth &amp; Cache (7)
+              </button>
+            </div>
+
+            <!-- Player -->
+            <div class="spec-panel is-active" data-tab-panel="cmd-player">
+              <div class="spec-list">
+                <div class="spec-row">
+                  <span class="spec-key">player state</span>
+                  <span class="spec-desc">Full active playback state (device, shuffle, repeat, track/episode/ad, progress, context) or <code>not_playing</code>.</span>
+                  <span class="spec-tag">inspect</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">now</span>
+                  <span class="spec-desc">Currently playing track, episode, or ad and progress. Also <code>player now</code>.</span>
+                  <span class="spec-tag">shortcut</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">play [&lt;target&gt;]</span>
+                  <span class="spec-desc">Resume or start playback (auto-routes track/episode vs album/playlist/artist/show). Supports <code>--uri</code>, <code>--context</code>, <code>--type</code>, <code>--offset</code>, <code>--position</code>, <code>--device</code>.</span>
+                  <span class="spec-tag">transport</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">pause / next / prev</span>
+                  <span class="spec-desc">Pause playback or skip to the next/previous item. All accept <code>--device &lt;id&gt;</code> and <code>player &lt;cmd&gt;</code>.</span>
+                  <span class="spec-tag">transport</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">seek &lt;ms&gt;</span>
+                  <span class="spec-desc">Seek to a non-negative millisecond position in the active track or episode.</span>
+                  <span class="spec-tag">transport</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">volume &lt;0-100&gt;</span>
+                  <span class="spec-desc">Set playback volume percentage (integer <code>0</code>–<code>100</code>).</span>
+                  <span class="spec-tag">transport</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">shuffle &lt;on|off&gt;</span>
+                  <span class="spec-desc">Toggle shuffle mode (accepts <code>on</code>, <code>off</code>, <code>true</code>, <code>false</code>).</span>
+                  <span class="spec-tag">transport</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">repeat &lt;mode&gt;</span>
+                  <span class="spec-desc">Set repeat mode: <code>off</code>, <code>track</code>, or <code>context</code>.</span>
+                  <span class="spec-tag">transport</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">queue / queue add</span>
+                  <span class="spec-desc">Inspect upcoming tracks and episodes, or queue a track/episode with <code>--type track|episode</code> and <code>--device</code>.</span>
+                  <span class="spec-tag">queue</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">devices / transfer</span>
+                  <span class="spec-desc">List Spotify Connect devices or transfer playback via <code>transfer &lt;device_id&gt; [--play[=true|false]]</code>.</span>
+                  <span class="spec-tag">connect</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">recent</span>
+                  <span class="spec-desc">Recently played history with timestamps and contexts (<code>--limit 1-50</code>, <code>--after</code> or <code>--before</code> ms).</span>
+                  <span class="spec-tag">history</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Search & Music -->
+            <div class="spec-panel" data-tab-panel="cmd-music">
+              <div class="spec-list">
+                <div class="spec-row">
+                  <span class="spec-key">search &lt;query&gt;</span>
+                  <span class="spec-desc">Multi-type search across <code>track,album,artist,playlist,show,episode,audiobook</code> with <code>--limit</code> &amp; <code>--offset</code> (null slots stripped).</span>
+                  <span class="spec-tag">search</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">track &lt;target&gt;</span>
+                  <span class="spec-desc">Get normalized track details by URI, URL, ID, or query.</span>
+                  <span class="spec-tag">track</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">track find</span>
+                  <span class="spec-desc">Exact-match track lookup via <code>--title &lt;title&gt; --artist &lt;artist&gt;</code> (exits <code>NOT_FOUND</code> on zero match).</span>
+                  <span class="spec-tag">track</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">track saved/save/remove</span>
+                  <span class="spec-desc">List saved tracks (<code>SavedItem&lt;Track&gt;</code>) or save/remove via positionals, <code>--uris-file</code>, or <code>stdin -</code> (40-URI chunking).</span>
+                  <span class="spec-tag">library</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">track features / recommendations</span>
+                  <span class="spec-desc">Deprecated Nov 2024 Spotify endpoints kept for extended-quota apps; returns <code>DEPRECATED</code> (exit <code>3</code>) on restricted apps.</span>
+                  <span class="spec-tag">extended</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">album / album tracks</span>
+                  <span class="spec-desc">Inspect album details or list paginated album tracks (<code>--limit 1-50</code>, <code>--offset</code>).</span>
+                  <span class="spec-tag">album</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">album saved/save/remove</span>
+                  <span class="spec-desc">List saved albums or save/remove albums via <code>/me/library</code> with batch inputs.</span>
+                  <span class="spec-tag">library</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">artist / artist albums</span>
+                  <span class="spec-desc">Inspect an artist or list releases filtered by <code>--include-groups album,single,appears_on,compilation</code>.</span>
+                  <span class="spec-tag">artist</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">artist following/follow/unfollow</span>
+                  <span class="spec-desc">List followed artists (<code>--after</code> cursor) or follow/unfollow artists. Top-level shortcuts: <code>following</code>, <code>follow</code>, <code>unfollow</code>.</span>
+                  <span class="spec-tag">shortcut</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Podcasts & Audiobooks -->
+            <div class="spec-panel" data-tab-panel="cmd-audio">
+              <div class="spec-list">
+                <div class="spec-row">
+                  <span class="spec-key">show &lt;target&gt;</span>
+                  <span class="spec-desc">Inspect podcast show details (publisher, episode count, explicit flag, description).</span>
+                  <span class="spec-tag">show</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">show episodes &lt;target&gt;</span>
+                  <span class="spec-desc">List paginated episodes for a podcast show (<code>--limit 1-50</code>, <code>--offset</code>).</span>
+                  <span class="spec-tag">show</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">show saved/save/remove</span>
+                  <span class="spec-desc">List saved shows or save/remove shows via <code>/me/library</code> with batch inputs.</span>
+                  <span class="spec-tag">library</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">episode &lt;target&gt;</span>
+                  <span class="spec-desc">Get normalized podcast episode metadata (show, release date, duration, resume progress).</span>
+                  <span class="spec-tag">episode</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">episode saved/save/remove</span>
+                  <span class="spec-desc">List saved episodes or save/remove episodes via <code>/me/library</code> with batch inputs.</span>
+                  <span class="spec-tag">library</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">audiobook &lt;target&gt;</span>
+                  <span class="spec-desc">Get audiobook details (authors, narrators, publisher, chapter count, description).</span>
+                  <span class="spec-tag">audiobook</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">audiobook chapters &lt;target&gt;</span>
+                  <span class="spec-desc">List paginated chapters for an audiobook (<code>--limit 1-50</code>, <code>--offset</code>).</span>
+                  <span class="spec-tag">audiobook</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">audiobook saved/save/remove</span>
+                  <span class="spec-desc">List saved audiobooks or save/remove audiobooks via <code>/me/library</code> with batch inputs.</span>
+                  <span class="spec-tag">library</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Playlists -->
+            <div class="spec-panel" data-tab-panel="cmd-playlists">
+              <div class="spec-list">
+                <div class="spec-row">
+                  <span class="spec-key">playlist &lt;target&gt;</span>
+                  <span class="spec-desc">Inspect playlist metadata (owner, item count, followers, visibility, <code>snapshot_id</code>).</span>
+                  <span class="spec-tag">read</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">playlist list</span>
+                  <span class="spec-desc">List the current user's playlists (<code>--limit 1-50</code>, <code>--offset</code>).</span>
+                  <span class="spec-tag">read</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">playlist items &lt;target&gt;</span>
+                  <span class="spec-desc">List playlist items with <code>additional_types=track,episode</code> and raw 1-based slots across tracks, episodes, local, and unavailable entries.</span>
+                  <span class="spec-tag">Feb 2026</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">playlist create &lt;name&gt;</span>
+                  <span class="spec-desc">Create a playlist (<code>--description</code>, <code>--public</code>/<code>--private</code>, <code>--collaborative</code>).</span>
+                  <span class="spec-tag">write</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">playlist update &lt;id|uri|url&gt;</span>
+                  <span class="spec-desc">Update <code>--name</code>, <code>--description</code> (pass <code>""</code> to clear), <code>--public</code>/<code>--private</code>, <code>--collaborative</code>/<code>--no-collaborative</code>.</span>
+                  <span class="spec-tag">write</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">playlist add &lt;id|uri|url&gt;</span>
+                  <span class="spec-desc">Append or insert tracks/episodes (<code>--type track|episode</code>, <code>--position &lt;n&gt;</code>, <code>--uris-file</code>, <code>-</code>; auto-chunks at 100 URIs).</span>
+                  <span class="spec-tag">100-URI chunk</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">playlist replace &lt;id|uri|url&gt;</span>
+                  <span class="spec-desc">Replace all items (first 100 via <code>PUT</code>, remainder via <code>POST</code>) or empty a playlist with <code>--clear</code>.</span>
+                  <span class="spec-tag">100-URI chunk</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">playlist remove &lt;id|uri|url&gt;</span>
+                  <span class="spec-desc">Remove items by URI/query, <code>--uris-file</code>/<code>-</code>, <code>--match &lt;query&gt;</code>, or raw 1-based <code>--index &lt;n&gt;</code> (100-URI <code>DELETE</code> chunks).</span>
+                  <span class="spec-tag">100-URI chunk</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- User, Auth & Cache -->
+            <div class="spec-panel" data-tab-panel="cmd-account">
+              <div class="spec-list">
+                <div class="spec-row">
+                  <span class="spec-key">user me / me</span>
+                  <span class="spec-desc">Fetch the authenticated user's profile (display name, email, country, product tier, followers).</span>
+                  <span class="spec-tag">shortcut</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">user top / top &lt;type&gt;</span>
+                  <span class="spec-desc">Top <code>artists</code> or <code>tracks</code> with <code>--time-range short|medium|long</code> (or <code>*_term</code>), <code>--limit 1-50</code>, <code>--offset</code>.</span>
+                  <span class="spec-tag">shortcut</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">auth login / logout / status</span>
+                  <span class="spec-desc">PKCE sign-in (browser or <code>--no-browser</code>), idempotent token removal, and exit-<code>0</code> session inspection.</span>
+                  <span class="spec-tag">auth</span>
+                </div>
+                <div class="spec-row">
+                  <span class="spec-key">cache status / cache clear</span>
+                  <span class="spec-desc">Inspect local v2 metadata cache counts/expiry (always exits <code>0</code>) or purge <code>~/.spotify-cli/cache.json</code> idempotently.</span>
+                  <span class="spec-tag">cache</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 05 Inputs & Batching -->
+        <section id="batch" class="doc-section" data-section>
+          <div class="section-header">
+            <div class="section-title-group">
+              <span class="section-num">05</span>
+              <h2 class="section-title">Entity Resolution &amp; Batch Inputs</h2>
+            </div>
+            <span class="section-meta">URIs · URLs · IDs · Queries · Files · stdin</span>
+          </div>
+          <p class="section-prose">
+            Every command parses targets through one strict boundary parser. Malformed URIs/URLs and wrong entity types
+            fail fast client-side (<code>INVALID_ARGUMENT</code>, exit <code>1</code>) before touching Spotify's API.
+          </p>
+
+          <div class="terminal-block" data-tabs>
+            <div class="terminal-header">
+              <div class="tab-list" role="tablist" aria-label="Batch input examples">
+                <button
+                  class="tab-btn is-active"
+                  type="button"
+                  role="tab"
+                  aria-selected="true"
+                  data-tab-target="uris-file"
+                  data-filename="tracks.txt"
+                >
+                  --uris-file
+                </button>
+                <button
+                  class="tab-btn"
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  data-tab-target="stdin-pipe"
+                  data-filename="stdin pipeline"
+                >
+                  Piped stdin (-)
+                </button>
+              </div>
+              <div class="terminal-actions">
+                <span class="terminal-filename" data-tab-filename>tracks.txt</span>
+                <button class="copy-btn" type="button" data-copy-block>Copy</button>
+              </div>
+            </div>
+            <div class="terminal-body">
+              <div class="terminal-panel is-active" data-tab-panel="uris-file">
+                <pre><code># Blank lines and # comments are ignored; mix URIs, share URLs, IDs, or queries
+spotify playlist add 37i9dQZF1DXcBWIGoYBM5M --uris-file tracks.txt
+
+# Replace a playlist with 150+ items (auto-chunks: 100 via PUT + 50 via POST)
+spotify playlist replace 37i9dQZF1DXcBWIGoYBM5M --uris-file full-setlist.txt</code></pre>
+              </div>
+              <div class="terminal-panel" data-tab-panel="stdin-pipe">
+                <pre><code># Pipe URIs from another command into library save (auto-chunks at 40 URIs)
+spotify album tracks 4aawyAB9vmqN3uQ7FjRGTy | jq -r '.items[].uri' | spotify track save -
+
+# Combine positional items with stdin
+printf 'spotify:track:4cOdK2wGLETKBW3PvgPWqT\n' | spotify track remove -</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="spec-list">
+            <div class="spec-row">
+              <span class="spec-key">Accepted Formats</span>
+              <span class="spec-desc">
+                <code>spotify:&lt;type&gt;:&lt;id&gt;</code> (including legacy <code>spotify:user:&lt;u&gt;:playlist:&lt;id&gt;</code>),
+                <code>https://open.spotify.com/&lt;type&gt;/&lt;id&gt;</code>, 22-char base-62 IDs, and search queries.
+              </span>
+              <span class="spec-tag">unified</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">Search-then-Act</span>
+              <span class="spec-desc">
+                Natural-language queries resolve the top non-null match (fetching <code>limit=10</code> to skip Spotify
+                <code>null</code> slots) and include <code>searched</code> in the response; 0 matches exit
+                <code>NOT_FOUND</code> (3).
+              </span>
+              <span class="spec-tag">null-safe</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">Safe Write Targets</span>
+              <span class="spec-desc">
+                Playlist mutations (<code>update</code>, <code>add</code>, <code>replace</code>, <code>remove</code>)
+                require an explicit playlist URI, URL, or ID so fuzzy search never mutates the wrong playlist.
+              </span>
+              <span class="spec-tag">fail-fast</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">Automatic Chunking</span>
+              <span class="spec-desc">
+                Batches automatically split into <code>100</code>-URI requests on <code>/playlists/{id}/items</code>
+                and <code>40</code>-URI requests on <code>/me/library</code>.
+              </span>
+              <span class="spec-tag">40 / 100</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 06 Metadata Cache -->
+        <section id="cache" class="doc-section" data-section>
+          <div class="section-header">
+            <div class="section-title-group">
+              <span class="section-num">06</span>
+              <h2 class="section-title">Metadata Cache</h2>
+            </div>
+            <span class="section-meta">v2 · 500-entry LRU · 30-day TTL</span>
+          </div>
+          <p class="section-prose">
+            Mutating commands enrich IDs with human-readable names. To avoid redundant lookups,
+            <code>spotify-cli</code> passively caches item summaries from single-item reads, search-then-act, and
+            enrichment in <code>~/.spotify-cli/cache.json</code> (flushing at most once per command).
+          </p>
+
+          <div class="terminal-block">
+            <div class="terminal-header">
+              <div class="tab-list">
+                <span class="terminal-filename">cache inspection &amp; bypass</span>
+              </div>
+              <div class="terminal-actions">
+                <button class="copy-btn" type="button" data-copy-block>Copy</button>
+              </div>
+            </div>
+            <div class="terminal-body">
+              <pre><code># Inspect status (ready | empty | corrupted, entry &amp; expired counts)
+spotify cache status --text
+
+# Bypass reading AND writing cache.json on any command (zero cache I/O)
+spotify track save spotify:track:4cOdK2wGLETKBW3PvgPWqT --no-cache
+
+# Clear cache idempotently
+spotify cache clear</code></pre>
+            </div>
+          </div>
+
+          <div class="spec-list">
+            <div class="spec-row">
+              <span class="spec-key">Namespaced Keys</span>
+              <span class="spec-desc">
+                Entries key by <code>&lt;type&gt;:&lt;id&gt;</code> under schema <code>version: 2</code> so track,
+                album, artist, playlist, show, episode, and audiobook summaries never collide.
+              </span>
+              <span class="spec-tag">schema v2</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">Fixed TTL + Sliding LRU</span>
+              <span class="spec-desc">
+                <code>cachedAt</code> enforces a fixed 30-day TTL (stale entries re-fetch), while
+                <code>accessedAt</code> drives 500-entry LRU eviction.
+              </span>
+              <span class="spec-tag">30d / 500</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">Degrades Gracefully</span>
+              <span class="spec-desc">
+                Corrupted files, legacy v1 caches, or disk flush failures never break Spotify commands—writes are atomic
+                <code>0600</code> and best-effort.
+              </span>
+              <span class="spec-tag">0600 atomic</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 07 Exit Codes & HTTP Resilience -->
+        <section id="errors" class="doc-section" data-section>
+          <div class="section-header">
+            <div class="section-title-group">
+              <span class="section-num">07</span>
+              <h2 class="section-title">Exit Codes &amp; HTTP Resilience</h2>
+            </div>
+            <span class="section-meta">15s timeout · bounded 429 retry</span>
+          </div>
+          <p class="section-prose">
+            Every failure emits a typed error on <code>stderr</code> and exits with a deterministic code. All Spotify
+            payloads are validated at the integration boundary with Zod.
+          </p>
+
+          <div class="spec-list">
+            <div class="spec-row">
+              <span class="spec-key">0 · SUCCESS</span>
+              <span class="spec-desc">Command completed cleanly (including <code>auth status</code> and <code>cache status</code> across all states).</span>
+              <span class="spec-tag">stdout</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">1 · ARGS</span>
+              <span class="spec-desc"><code>MISSING_ARGUMENT</code>, <code>INVALID_ARGUMENT</code>, <code>UNKNOWN_COMMAND</code> — strict flag, integer, file, and URI validation.</span>
+              <span class="spec-tag">client-side</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">2 · AUTH</span>
+              <span class="spec-desc"><code>NOT_LOGGED_IN</code>, <code>TOKEN_EXPIRED</code>, <code>TOKEN_CORRUPTED</code>, <code>MISSING_CLIENT_ID</code>, <code>OAUTH_FAILED</code>.</span>
+              <span class="spec-tag">re-auth</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">3 · API</span>
+              <span class="spec-desc"><code>API_ERROR</code>, <code>RATE_LIMITED</code>, <code>NOT_FOUND</code>, <code>FORBIDDEN</code>, <code>DEPRECATED</code>, <code>NO_ACTIVE_DEVICE</code>, <code>PREMIUM_REQUIRED</code>.</span>
+              <span class="spec-tag">Spotify API</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">4 · NETWORK</span>
+              <span class="spec-desc"><code>NETWORK_ERROR</code> — DNS/connection failure or 15-second per-request timeout.</span>
+              <span class="spec-tag">15s timeout</span>
+            </div>
+          </div>
+
+          <h3 class="subsection-kicker">Rate-Limit &amp; Retry Policy</h3>
+          <div class="spec-list">
+            <div class="spec-row">
+              <span class="spec-key">429-Only Retries</span>
+              <span class="spec-desc">
+                Retries up to 3 total attempts only on HTTP <code>429</code>, emitting a clean
+                <code>rate_limited</code> notice to <code>stderr</code> without sleeping after the final attempt.
+              </span>
+              <span class="spec-tag">max 3</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">Retry-After Bounds</span>
+              <span class="spec-desc">
+                Floors <code>Retry-After: 0</code> to <code>1s</code> and caps waits at <code>60s</code>—if Spotify
+                demands longer than 60s, fails immediately with <code>RATE_LIMITED</code> without sleeping.
+              </span>
+              <span class="spec-tag">1s – 60s</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">Fail-Fast 5xx / Network</span>
+              <span class="spec-desc">
+                Server <code>5xx</code> and network/timeout failures return immediately so callers and scripts control
+                retry strategy.
+              </span>
+              <span class="spec-tag">no hidden spin</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 08 Releases & Binaries -->
+        <section id="releases" class="doc-section" data-section>
+          <div class="section-header">
+            <div class="section-title-group">
+              <span class="section-num">08</span>
+              <h2 class="section-title">Releases &amp; Binaries</h2>
+            </div>
+            <span class="section-meta">macOS · Linux · Windows</span>
+          </div>
+          <p class="section-prose">
+            Self-contained binaries compiled with Bun for 5 targets, plus automatic updates to
+            <code>zcaceres/homebrew-tap</code>.
+          </p>
+
+          <div id="releases-list" class="releases-box">
+            <p class="releases-status">Loading releases from GitHub…</p>
+          </div>
+        </section>
+
+        <!-- 09 v1.0 Migration -->
+        <section id="migration" class="doc-section" data-section>
+          <div class="section-header">
+            <div class="section-title-group">
+              <span class="section-num">09</span>
+              <h2 class="section-title">Upgrading from 0.x to v1.0</h2>
+            </div>
+            <span class="section-meta">Feb 2026 Spotify API alignment</span>
+          </div>
+          <p class="section-prose">
+            v1.0 aligns the CLI with Spotify's February 2026 playlist/library endpoints and normalizes output schemas
+            across all 81 commands.
+          </p>
+
+          <div class="spec-list">
+            <div class="spec-row">
+              <span class="spec-key">playlist tracks → items</span>
+              <span class="spec-desc">
+                Renamed to <code>playlist items</code> and migrated mutations to <code>/playlists/{id}/items</code>;
+                removed redundant <code>playlist rename</code> (use <code>playlist update &lt;id&gt; --name</code>).
+              </span>
+              <span class="spec-tag">breaking</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">SavedItem.item</span>
+              <span class="spec-desc">
+                All <code>&lt;type&gt; saved</code> commands now return uniform <code>{ item, added_at? }</code>
+                entries (e.g. <code>jq '.items[].item.name'</code>).
+              </span>
+              <span class="spec-tag">breaking</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">Auth Output &amp; 16th Scope</span>
+              <span class="spec-desc">
+                <code>auth login</code> and <code>auth status</code> emit <code>scope</code> as <code>string[]</code>
+                and <code>expires_at</code> in Unix ms. Re-run <code>spotify auth login</code> to add
+                <code>user-read-playback-position</code>.
+              </span>
+              <span class="spec-tag">re-login</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">Metadata Cache v2</span>
+              <span class="spec-desc">
+                Upgraded <code>~/.spotify-cli/cache.json</code> to <code>version: 2</code> (<code>&lt;type&gt;:&lt;id&gt;</code>
+                keys, 30-day TTL). Legacy v1 caches degrade cleanly to empty and rebuild automatically.
+              </span>
+              <span class="spec-tag">automatic</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 10 More Projects -->
+        <section id="more-projects" class="doc-section" data-section>
+          <div class="section-header">
+            <div class="section-title-group">
+              <span class="section-num">10</span>
+              <h2 class="section-title">More Projects</h2>
+            </div>
+            <span class="section-meta">MCP servers &amp; agent CLIs by zach.dev</span>
+          </div>
+          <p class="section-prose">
+            Other MCP servers and agent-friendly command-line tools I build and maintain.
+          </p>
+
+          <div class="spec-list">
+            <a
+              class="spec-row spec-row-link"
+              href="https://fetch.zach.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span class="spec-key">fetch-mcp ↗</span>
+              <span class="spec-desc">
+                SSRF-hardened MCP server (stdio &amp; Streamable HTTP) and CLI for web pages and YouTube transcripts.
+              </span>
+              <span class="spec-tag">MCP · CLI</span>
+            </a>
+            <a
+              class="spec-row spec-row-link"
+              href="https://gtasks.zach.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span class="spec-key">gtasks-mcp ↗</span>
+              <span class="spec-desc">
+                Google Tasks MCP server and local CLI for managing task lists, tasks, and subtasks with read-only mode.
+              </span>
+              <span class="spec-tag">MCP · CLI</span>
+            </a>
+            <a
+              class="spec-row spec-row-link"
+              href="https://markdownify.zach.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span class="spec-key">markdownify-mcp ↗</span>
+              <span class="spec-desc">
+                Convert PDFs, Office docs, images, audio, web pages, and Git repositories into clean Markdown over MCP.
+              </span>
+              <span class="spec-tag">MCP · CLI</span>
+            </a>
+            <a
+              class="spec-row spec-row-link"
+              href="https://builtwith.zach.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span class="spec-key">builtwith-mcp ↗</span>
+              <span class="spec-desc">
+                Query website technology stacks via BuiltWith over MCP or the CLI.
+              </span>
+              <span class="spec-tag">MCP · CLI</span>
+            </a>
+          </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="site-footer">
+          <span>
+            spotify-cli.zach.dev · MIT License · Not affiliated with Spotify AB · Built by
+            <a class="footer-link" href="https://zach.dev" target="_blank" rel="noopener noreferrer">zach.dev</a>
+          </span>
+          <div class="footer-links">
+            <a
+              class="footer-link"
+              href="https://x.com/zachcaceres"
+              target="_blank"
+              rel="noopener noreferrer"
+              >X (@zachcaceres) ↗</a
+            >
+            <a
+              class="footer-link"
+              href="https://github.com/zcaceres"
+              target="_blank"
+              rel="noopener noreferrer"
+              >GitHub (@zcaceres) ↗</a
+            >
+            <a
+              class="footer-link"
+              href="https://github.com/zcaceres/spotify-cli"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Repo ↗</a
+            >
+            <a
+              class="footer-link"
+              href="https://github.com/zcaceres/spotify-cli/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Releases ↗</a
+            >
+            <a class="footer-link" href="./llms.txt">llms.txt</a>
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <div id="zach-footer-logo" class="zach-footer-logo">
+      <button id="zach-footer-dismiss" class="zach-footer-dismiss" type="button" aria-label="Dismiss">&times;</button>
+      <a href="https://zach.dev" target="_blank" rel="noopener noreferrer">
+        <img src="https://zach.dev/images/statue.png" alt="zach.dev" class="zach-footer-statue" width="64" height="64" />
+        <span class="zach-footer-text">Built by zach.dev</span>
+      </a>
+    </div>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

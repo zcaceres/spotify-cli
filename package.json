@@ -20,10 +20,10 @@
     "build:linux-x64": "bun build --compile --target=bun-linux-x64 src/cli.ts --outfile dist/spotify-linux-x64",
     "build:linux-arm64": "bun build --compile --target=bun-linux-arm64 src/cli.ts --outfile dist/spotify-linux-arm64",
     "build:windows-x64": "bun build --compile --target=bun-windows-x64 src/cli.ts --outfile dist/spotify-windows-x64.exe",
-    "docs:api": "typedoc && cp docs/_api-index.md docs/api/index.md",
-    "docs:dev": "vitepress dev docs",
-    "docs:build": "bun run docs:api && vitepress build docs",
-    "docs:preview": "vitepress preview docs"
+    "docs:api": "typedoc",
+    "docs:dev": "python3 -m http.server 4173 --directory site",
+    "docs:build": "bun run docs:api && test -f site/index.html && test -f site/styles.css && test -f site/app.js && test -f site/llms.txt && test -f site/assets/logo.jpg",
+    "docs:preview": "python3 -m http.server 4173 --directory site"
   },
   "dependencies": {
     "zod": "^4.6.6"
@@ -33,7 +33,6 @@
     "@types/bun": "^1.2.0",
     "typedoc": "^0.28.17",
     "typedoc-plugin-markdown": "^4.10.0",
-    "typescript": "^5.7.0",
-    "vitepress": "^1.6.4"
+    "typescript": "^5.7.0"
   }
 }

@@ -6,7 +6,7 @@
 
 Secure, agent (and human) friendly CLI for playback, search, playlists, and library management. JSON output. PKCE auth.
 
-**[Documentation](https://spotify-cli.zach.dev/)** · **[Command Reference](https://spotify-cli.zach.dev/commands)** · **[Releases](https://github.com/zcaceres/spotify-cli/releases)**
+**[Documentation](https://spotify-cli.zach.dev/)** · **[Commands](https://spotify-cli.zach.dev/#commands)** · **[llms.txt](https://spotify-cli.zach.dev/llms.txt)** · **[Releases](https://github.com/zcaceres/spotify-cli/releases)**
 
 ## Quick start
 

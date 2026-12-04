@@ -1,0 +1,198 @@
+# Spotify CLI (`spotify-cli` v1.0.0)
+
+> Dual-mode JSON and `--text` CLI for the Spotify Web API — PKCE authentication, playback control, catalog search across tracks/albums/artists/shows/episodes/audiobooks, Feb 2026 `/items` playlists, library management, batch inputs (`--uris-file`, `stdin -`), and a local 30-day LRU metadata cache. Ships as zero-dependency standalone binaries for macOS, Linux, and Windows, or runs from source with Bun.
+
+- Site: https://spotify-cli.zach.dev
+- Source: https://github.com/zcaceres/spotify-cli
+- Releases: https://github.com/zcaceres/spotify-cli/releases
+- Homebrew: `brew install zcaceres/tap/spotify-cli`
+- Author: https://zach.dev | X: https://x.com/zachcaceres | GitHub: https://github.com/zcaceres
+- Requirements & Invariants: https://github.com/zcaceres/spotify-cli/blob/main/REQUIREMENTS.md
+- Command Reference: https://github.com/zcaceres/spotify-cli/blob/main/docs/commands.md
+
+## Installation
+
+### Homebrew (macOS & Linux)
+
+```bash
+brew install zcaceres/tap/spotify-cli
+```
+
+### Pre-built Binaries
+
+Download from https://github.com/zcaceres/spotify-cli/releases (`spotify-darwin-arm64`, `spotify-darwin-x64`, `spotify-linux-x64`, `spotify-linux-arm64`, `spotify-windows-x64.exe`):
+
+```bash
+chmod +x spotify-darwin-arm64
+xattr -d com.apple.quarantine spotify-darwin-arm64  # macOS only
+sudo mv spotify-darwin-arm64 /usr/local/bin/spotify
+```
+
+### From Source (Bun)
+
+```bash
+git clone https://github.com/zcaceres/spotify-cli.git
+cd spotify-cli
+bun install
+bun run src/cli.ts --version
+```
+
+## Authentication (OAuth 2.0 PKCE)
+
+Register a Spotify Developer App at https://developer.spotify.com/dashboard with Redirect URI `http://127.0.0.1:8888/callback` (no client secret needed).
+
+Client ID resolution order: `--client-id <id>` -> `SPOTIFY_CLIENT_ID` -> `~/.spotify-cli/config.json`.
+
+```bash
+# Browser PKCE login (16 scopes including user-read-playback-position)
+spotify auth login --client-id <your-client-id>
+
+# Headless / SSH login (paste full redirected callback URL for CSRF state check)
+spotify auth login --no-browser --client-id <your-client-id>
+
+# Inspect session status (always exits 0: valid | expired | corrupted | not_logged_in)
+spotify auth status
+spotify auth status --text
+
+# Idempotent logout (removes tokens.json, preserves config.json)
+spotify auth logout
+```
+
+- Tokens and config are stored atomically (`0600` in a `0700` directory) at `~/.spotify-cli/tokens.json` and `~/.spotify-cli/config.json`.
+- Tokens refresh proactively within 60 seconds of expiry and reactively once on HTTP `401`, preserving existing `refresh_token` and `scope` if Spotify omits them.
+- Both `auth login` and `auth status` emit `scope` as `string[]` and `expires_at` in Unix milliseconds.
+
+## Global Flags & Output Contract
+
+- Default output is structured JSON on `stdout`; errors and operational notices (`waiting_for_login`, `rate_limited`) go to `stderr`.
+- `--text` (or `--text=true` / `--text=false`): Human-readable, low-token plain text with full field parity.
+- `--no-cache` (or `--no-cache=true` / `--no-cache=false`): Pure zero-I/O bypass of `~/.spotify-cli/cache.json` (skips both cache reads and writes).
+- `--`: Stops option parsing so literal arguments starting with `-` pass through untouched.
+- `-h` / `--help` on any command prints structured usage; `--version` / `-V` prints `1.0.0`.
+
+## Entity Resolution & Batch Inputs
+
+Every entity target accepts:
+1. Canonical Spotify URI: `spotify:<type>:<id>` (plus legacy `spotify:user:<user>:playlist:<id>`).
+2. Share URL: `https://open.spotify.com/<type>/<id>` (including `/intl-xx/` prefixes and query params).
+3. Bare 22-character base-62 Spotify ID.
+4. Natural-language search query (search-then-act; resolved match is reported in `searched`; fails fast with `NOT_FOUND` on zero matches).
+
+All multi-item mutations (`playlist add/replace/remove`, `<type> save/remove`, `artist follow/unfollow`) accept positional items, `--uris-file <path>` (ignoring blank lines and `#` comments), and piped `stdin -`, and automatically chunk requests to Spotify limits (`100` URIs for `/playlists/{id}/items`, `40` URIs for `/me/library`).
+
+## Commands (81 Registered Commands Across 12 Groups)
+
+### Auth (3)
+- `auth login [--client-id <id>] [--no-browser]`
+- `auth logout`
+- `auth status`
+
+### Player (15 canonical `player <subcommand>` + 14 top-level shortcuts)
+- `player state` — Full active playback state (device, shuffle, repeat, track/episode/ad, progress, context) or `not_playing`.
+- `player now` / `now` — Currently playing item and progress.
+- `player play` / `play [<id|uri|url|query>] [--uri <uri>] [--context <uri>] [--type track|album|artist|playlist|show|episode] [--offset <n>] [--position <ms>] [--device <id>]` — Resume or start playback (auto-routes track/episode vs album/playlist/artist/show).
+- `player pause` / `pause [--device <id>]`
+- `player next` / `next [--device <id>]`
+- `player prev` / `prev [--device <id>]`
+- `player seek` / `seek <position_ms> [--device <id>]`
+- `player volume` / `volume <0-100> [--device <id>]`
+- `player shuffle` / `shuffle <on|off|true|false> [--device <id>]`
+- `player repeat` / `repeat <off|track|context> [--device <id>]`
+- `player queue` / `queue` — Inspect active queue (tracks and episodes).
+- `player queue add` / `queue add <id|uri|url|query> [--type track|episode] [--device <id>]`
+- `player devices` / `devices` — List Spotify Connect devices.
+- `player transfer` / `transfer <device_id> [--play[=true|false]]`
+- `player recent` / `recent [--limit <1-50>] [--after <ms> | --before <ms>]`
+
+### Search (1)
+- `search <query> [--type track,album,artist,playlist,show,episode,audiobook] [--limit <1-50>] [--offset <n>]`
+
+### Tracks (7)
+- `track <id|uri|url|query>`
+- `track find --title <title> --artist <artist>`
+- `track saved [--limit <1-50>] [--offset <n>]`
+- `track save [<item>...] [--uris-file <path>] [-]`
+- `track remove [<item>...] [--uris-file <path>] [-]`
+- `track features <id|uri|url|query>` *(deprecated by Spotify Nov 2024 for dev-mode apps; returns `DEPRECATED`)*
+- `track recommendations [--seed-tracks ...] [--seed-artists ...] [--seed-genres ...] [--limit <1-100>]` *(deprecated by Spotify Nov 2024 for dev-mode apps; returns `DEPRECATED`)*
+
+### Albums (5)
+- `album <id|uri|url|query>`
+- `album tracks <id|uri|url|query> [--limit <1-50>] [--offset <n>]`
+- `album saved [--limit <1-50>] [--offset <n>]`
+- `album save [<item>...] [--uris-file <path>] [-]`
+- `album remove [<item>...] [--uris-file <path>] [-]`
+
+### Artists (5 canonical + 3 top-level shortcuts)
+- `artist <id|uri|url|query>`
+- `artist albums <id|uri|url|query> [--include-groups album,single,appears_on,compilation] [--limit <1-50>] [--offset <n>]`
+- `artist following` / `following [--limit <1-50>] [--after <artist_id>]`
+- `artist follow` / `follow [<item>...] [--uris-file <path>] [-]`
+- `artist unfollow` / `unfollow [<item>...] [--uris-file <path>] [-]`
+
+### Shows (5)
+- `show <id|uri|url|query>`
+- `show episodes <id|uri|url|query> [--limit <1-50>] [--offset <n>]`
+- `show saved [--limit <1-50>] [--offset <n>]`
+- `show save [<item>...] [--uris-file <path>] [-]`
+- `show remove [<item>...] [--uris-file <path>] [-]`
+
+### Episodes (4)
+- `episode <id|uri|url|query>`
+- `episode saved [--limit <1-50>] [--offset <n>]`
+- `episode save [<item>...] [--uris-file <path>] [-]`
+- `episode remove [<item>...] [--uris-file <path>] [-]`
+
+### Audiobooks (5)
+- `audiobook <id|uri|url|query>`
+- `audiobook chapters <id|uri|url|query> [--limit <1-50>] [--offset <n>]`
+- `audiobook saved [--limit <1-50>] [--offset <n>]`
+- `audiobook save [<item>...] [--uris-file <path>] [-]`
+- `audiobook remove [<item>...] [--uris-file <path>] [-]`
+
+### Playlists (8 — Feb 2026 `/items` contract)
+- `playlist <id|uri|url|query>`
+- `playlist list [--limit <1-50>] [--offset <n>]`
+- `playlist items <id|uri|url|query> [--limit <1-50>] [--offset <n>]` — Raw 1-based slots across tracks, episodes, local, and unavailable items.
+- `playlist create <name> [--description <text>] [--public|--private] [--collaborative]`
+- `playlist update <id|uri|url> [--name <name>] [--description <text>] [--public|--private] [--collaborative|--no-collaborative]`
+- `playlist add <id|uri|url> [<item>...] [--uris-file <path>] [-] [--type track|episode] [--position <n>]`
+- `playlist replace <id|uri|url> ([<item>...] [--uris-file <path>] [-] [--type track|episode] | --clear)`
+- `playlist remove <id|uri|url> [<item>...] [--uris-file <path>] [-] [--type track|episode] [--match <query>] [--index <1-based>]`
+
+### User (2 canonical + 2 top-level shortcuts)
+- `user me` / `me`
+- `user top` / `top <artists|tracks> [--time-range short|medium|long|short_term|medium_term|long_term] [--limit <1-50>] [--offset <n>]`
+
+### Metadata Cache (2)
+- `cache status` — Always exits `0`; reports `ready | empty | corrupted`, entry/expired counts, max entries (`500`), TTL (`30` days), and path (`~/.spotify-cli/cache.json`).
+- `cache clear` — Idempotently deletes `~/.spotify-cli/cache.json`.
+
+## Exit Codes & Error Codes
+
+- `0` (`SUCCESS`): Command succeeded.
+- `1` (`ARGS`): `MISSING_ARGUMENT`, `INVALID_ARGUMENT`, `UNKNOWN_COMMAND`.
+- `2` (`AUTH`): `NOT_LOGGED_IN`, `TOKEN_EXPIRED`, `TOKEN_CORRUPTED`, `MISSING_CLIENT_ID`, `OAUTH_FAILED`.
+- `3` (`API`): `API_ERROR`, `RATE_LIMITED`, `NOT_FOUND`, `FORBIDDEN`, `DEPRECATED`, `NO_ACTIVE_DEVICE`, `PREMIUM_REQUIRED`.
+- `4` (`NETWORK`): `NETWORK_ERROR` (network failure or 15s request timeout).
+
+## HTTP Resilience & Security Defaults
+
+- Per-request HTTP timeout of 15 seconds (`AbortSignal.timeout`).
+- Retries only HTTP `429` (max 3 total attempts, 1s `Retry-After` floor, 60s cap — fails immediately with `RATE_LIMITED` if `Retry-After > 60s`, never sleeps after the final attempt).
+- All Spotify Web API responses are validated at the integration edge with Zod (`zod >= 4.6.6`), skipping Spotify leading `null` search slots (`limit: 10`).
+- Local auth files (`tokens.json`, `config.json`) and metadata cache (`cache.json`, schema `v2`) are written via atomic temp-file rename with `0600` permissions inside a `0700` directory, cleaning up temp files on failure.
+
+## Upgrading from v0.x to v1.0
+
+- `playlist tracks` renamed to `playlist items`; `playlist rename` removed (use `playlist update <id> --name <name>`).
+- `<type> saved` returns uniform `SavedItem<T>` objects with an `item` key (e.g. `.items[].item.name`).
+- `auth login` and `auth status` emit `scope` as `string[]` and `expires_at` in Unix ms; re-run `spotify auth login` to grant `user-read-playback-position`.
+- Metadata cache upgraded to `version: 2` (`<type>:<id>` keys, 30-day TTL, 500-entry LRU); legacy v1 cache files degrade cleanly to empty.
+
+## More Projects by zach.dev
+
+- [fetch-mcp](https://fetch.zach.dev): SSRF-hardened MCP server and CLI for fetching public web pages and YouTube transcripts.
+- [gtasks-mcp](https://gtasks.zach.dev): Google Tasks MCP server and local CLI with read-only mode.
+- [markdownify-mcp](https://markdownify.zach.dev): Convert PDFs, Office docs, images, audio, web pages, and Git repositories into clean Markdown over MCP or the CLI.
+- [builtwith-mcp](https://builtwith.zach.dev): Query website technology stacks via BuiltWith over MCP or the CLI.
