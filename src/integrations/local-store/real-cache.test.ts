@@ -25,7 +25,7 @@ const episodeSummary: ItemSummary = {
   show: "Systems Podcast",
 };
 
-describe("createRealCacheStore (CA-1..CA-4, D8, D48, I4, I10)", () => {
+describe("createRealCacheStore (CA-1..CA-4, D8, I4, I10)", () => {
   let tempDir: string;
 
   beforeEach(async () => {

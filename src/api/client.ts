@@ -1,8 +1,8 @@
 /**
  * Low-level HTTP client for the Spotify Web API.
  *
- * Delegates session validation, proactive/reactive refresh (D11, D15, D21),
- * 15s request timeout, `429`-only bounded retries (D9, D16, I5), clean
+ * Delegates session validation, proactive/reactive refresh (D11, D15),
+ * 15s request timeout, `429`-only bounded retries (D9, I5), clean
  * `stderr` notices, and status classification to `src/auth/` and `src/http/`.
  *
  * @module
@@ -148,7 +148,7 @@ export function createSpotifyFetch(deps: SpotifyFetchDeps): FetchFn {
         throw apiError(plan.error.message, { code: ErrorCode.RATE_LIMITED, status: 429 });
       }
 
-      // D9 & D16: emit clean rate_limited notice without Error: prefix, then sleep.
+      // D9: emit clean rate_limited notice without Error: prefix, then sleep.
       deps.writeNotice("rate_limited", { retry_after_ms: plan.waitMs });
       await deps.sleep(plan.waitMs);
     }
@@ -183,7 +183,7 @@ export function createSpotifyFetch(deps: SpotifyFetchDeps): FetchFn {
 
     let response = await sendWith429Retry(url, buildInit(session.accessToken));
 
-    // AU-8, D11 & D21: reactive refresh and single retry on HTTP 401 (independent of proactive refresh).
+    // AU-8, D11: reactive refresh and single retry on HTTP 401 (independent of proactive refresh).
     if (response.status === 401) {
       session = await refreshAndPersist(session);
       response = await sendWith429Retry(url, buildInit(session.accessToken));

@@ -308,7 +308,7 @@ function isArtistAlbumGroup(value: string): value is ArtistAlbumGroup {
 }
 
 /**
- * Validate optional `--limit` and `--offset` flags as strict base-10 integers (D13, D44, I7).
+ * Validate optional `--limit` and `--offset` flags as strict base-10 integers (D13, I7).
  *
  * @param input - Raw string flag values from the CLI or harness.
  * @param maxLimit - Upper bound for `--limit` (defaults to {@link CATALOG_MAX_PAGE_LIMIT}).
@@ -344,7 +344,7 @@ export function validateCatalogPagination(
 }
 
 /**
- * Validate `spotify search` query, `--type`, `--limit`, and `--offset` flags (CL-1, D40, D44, I7).
+ * Validate `spotify search` query, `--type`, `--limit`, and `--offset` flags (CL-1, D2, D13, I7).
  *
  * @param raw - Raw search inputs from the CLI or harness.
  * @returns Validated {@link SearchInput} or `INVALID_ARGUMENT`.
@@ -388,7 +388,7 @@ export function validateSearchInput(raw: RawSearchInput): Result<SearchInput, Ca
 }
 
 /**
- * Validate a single catalog target argument (URI, share URL, bare 22-char ID, or search query) (D7, D42, I3).
+ * Validate a single catalog target argument (URI, share URL, bare 22-char ID, or search query) (D7, D10, I3).
  *
  * @param raw - Raw positional argument from the CLI or harness.
  * @param expectedType - Expected Spotify entity type for URI/URL validation.
@@ -426,7 +426,7 @@ export function validateCatalogTarget(
 }
 
 /**
- * Validate `spotify track find --title <title> --artist <artist>` flags (CL-2, D44, I7).
+ * Validate `spotify track find --title <title> --artist <artist>` flags (CL-2, D13, I7).
  *
  * @param raw - Raw `--title` and `--artist` flag values.
  * @returns Validated {@link TrackFindInput} with escaped Spotify search query, or `INVALID_ARGUMENT`.
@@ -447,7 +447,7 @@ export function validateTrackFindInput(raw: RawTrackFindInput): Result<TrackFind
 }
 
 /**
- * Validate optional `--include-groups` values on `artist albums` (CL-4, D44, I7).
+ * Validate optional `--include-groups` values on `artist albums` (CL-4, D13, I7).
  *
  * @param raw - Raw comma-separated `--include-groups` flag value.
  * @returns Deduplicated array of valid groups (or `undefined` if omitted), or `INVALID_ARGUMENT`.
@@ -498,7 +498,7 @@ function parseBucket<T>(
 
 /**
  * Validate and normalize a raw Spotify `GET /search` payload into {@link SearchResults},
- * dropping Spotify `null` slots cleanly (CL-1, D5, D44, D45, I2).
+ * dropping Spotify `null` slots cleanly (CL-1, D5, D13, I2).
  *
  * @param raw - Untrusted JSON body from Spotify `GET /search`.
  * @param query - Original trimmed search query.
@@ -840,7 +840,7 @@ export function parseArtistAlbums(
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /shows/{id}` object into {@link Show} (CL-5, D5, D40, I2).
+ * Validate and normalize a raw Spotify `GET /shows/{id}` object into {@link Show} (CL-5, D2, D5, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @param searched - Optional search-then-act trace.
@@ -865,7 +865,7 @@ export function parseShow(raw: unknown, searched?: readonly ResolvedMatch[]): Re
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /shows/{id}/episodes` page, dropping `null` slots cleanly (CL-5, D5, D40, I2).
+ * Validate and normalize a raw Spotify `GET /shows/{id}/episodes` page, dropping `null` slots cleanly (CL-5, D2, D5, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @param searched - Optional search-then-act trace.
@@ -908,7 +908,7 @@ export function parseShowEpisodes(
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /episodes/{id}` object into {@link Episode} (CL-6, D5, D40, I2).
+ * Validate and normalize a raw Spotify `GET /episodes/{id}` object into {@link Episode} (CL-6, D2, D5, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @param searched - Optional search-then-act trace.
@@ -934,7 +934,7 @@ export function parseEpisode(raw: unknown, searched?: readonly ResolvedMatch[]):
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /audiobooks/{id}` object into {@link Audiobook} (CL-7, D5, D40, I2).
+ * Validate and normalize a raw Spotify `GET /audiobooks/{id}` object into {@link Audiobook} (CL-7, D2, D5, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @param searched - Optional search-then-act trace.
@@ -961,7 +961,7 @@ export function parseAudiobook(raw: unknown, searched?: readonly ResolvedMatch[]
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /audiobooks/{id}/chapters` page, dropping `null` slots cleanly (CL-7, D5, D40, D45, I2).
+ * Validate and normalize a raw Spotify `GET /audiobooks/{id}/chapters` page, dropping `null` slots cleanly (CL-7, D2, D5, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @param searched - Optional search-then-act trace.
@@ -1004,7 +1004,7 @@ export function parseAudiobookChapters(
 }
 
 /**
- * Validate cursor pagination (`--limit 1..50` and optional non-empty `--after`) for `artist following` (CL-8, D44, I7).
+ * Validate cursor pagination (`--limit 1..50` and optional non-empty `--after`) for `artist following` (CL-8, D13, I7).
  *
  * @param input - Raw cursor pagination flag values.
  * @returns Validated {@link FollowingPagination} or `INVALID_ARGUMENT`.
@@ -1200,7 +1200,7 @@ export function parseSavedAlbums(raw: unknown): Result<CatalogPage<SavedItem<Alb
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /me/shows` page (CL-8, D5, D40, I2).
+ * Validate and normalize a raw Spotify `GET /me/shows` page (CL-8, D2, D5, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @returns Normalized {@link CatalogPage} of saved shows or `API_ERROR`.
@@ -1210,7 +1210,7 @@ export function parseSavedShows(raw: unknown): Result<CatalogPage<SavedItem<Show
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /me/episodes` page (CL-8, D5, D40, I2).
+ * Validate and normalize a raw Spotify `GET /me/episodes` page (CL-8, D2, D5, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @returns Normalized {@link CatalogPage} of saved episodes or `API_ERROR`.
@@ -1222,7 +1222,7 @@ export function parseSavedEpisodes(raw: unknown): Result<CatalogPage<SavedItem<E
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /me/audiobooks` page (CL-8, D5, D40, I2).
+ * Validate and normalize a raw Spotify `GET /me/audiobooks` page (CL-8, D2, D5, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @returns Normalized {@link CatalogPage} of saved audiobooks or `API_ERROR`.
@@ -1250,7 +1250,7 @@ export function parseSavedAudiobooks(raw: unknown): Result<CatalogPage<SavedItem
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /me/following?type=artist` cursor page (CL-8, D5, D41, I2).
+ * Validate and normalize a raw Spotify `GET /me/following?type=artist` cursor page (CL-8, D5, D6, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @returns Normalized {@link FollowedArtistsPage} or `API_ERROR`.
@@ -1280,7 +1280,7 @@ export function parseFollowedArtists(raw: unknown): Result<FollowedArtistsPage, 
 }
 
 /**
- * Validate `user top` inputs (`artists|tracks`, normalized `--time-range`, and pagination) (CL-10, D41, D44, I7).
+ * Validate `user top` inputs (`artists|tracks`, normalized `--time-range`, and pagination) (CL-10, D6, D13, I7).
  *
  * @param raw - Raw CLI/harness flags and positional type.
  * @returns Validated {@link TopInput} or `INVALID_ARGUMENT`.
@@ -1330,7 +1330,7 @@ function parseSeedList(raw: string | undefined): Result<readonly string[] | unde
 }
 
 /**
- * Validate `track recommendations` seeds and optional `--limit` (`1..100`) (CL-11, D3, D44, I7).
+ * Validate `track recommendations` seeds and optional `--limit` (`1..100`) (CL-11, D3, D13, I7).
  *
  * @param raw - Raw seed and limit flag values.
  * @returns Validated {@link RecommendationsInput} or `INVALID_ARGUMENT`.
@@ -1362,7 +1362,7 @@ export function validateRecommendationsInput(raw: RawRecommendationsInput): Resu
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /me` object into {@link UserProfile} (CL-10, D5, D41, I2).
+ * Validate and normalize a raw Spotify `GET /me` object into {@link UserProfile} (CL-10, D5, D6, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @returns Normalized {@link UserProfile} or `API_ERROR`.
@@ -1393,7 +1393,7 @@ export function parseUserProfile(raw: unknown): Result<UserProfile, CatalogError
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /me/top/{type}` page into {@link TopItemsPage} (CL-10, D5, D41, I2).
+ * Validate and normalize a raw Spotify `GET /me/top/{type}` page into {@link TopItemsPage} (CL-10, D5, D6, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @param type - Requested top item type (`"artists"` or `"tracks"`).
@@ -1448,7 +1448,7 @@ export function parseTopItems(raw: unknown, type: TopType): Result<TopItemsPage,
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /audio-features/{id}` object into {@link AudioFeatures} (CL-11, D3, D5, D45, I2).
+ * Validate and normalize a raw Spotify `GET /audio-features/{id}` object into {@link AudioFeatures} (CL-11, D3, D5, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @param searched - Optional search-then-act trace.
@@ -1484,7 +1484,7 @@ export function parseAudioFeatures(
 }
 
 /**
- * Validate and normalize a raw Spotify `GET /recommendations` object into {@link Recommendations} (CL-11, D3, D5, D45, I2).
+ * Validate and normalize a raw Spotify `GET /recommendations` object into {@link Recommendations} (CL-11, D3, D5, I2).
  *
  * @param raw - Untrusted JSON body from Spotify.
  * @returns Normalized {@link Recommendations} or `API_ERROR`.

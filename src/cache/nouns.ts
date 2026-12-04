@@ -1,21 +1,21 @@
 import type { EntityType, ItemSummary } from "../shared/entity.ts";
 
-/** Current on-disk Metadata Cache schema version (D8, D48). */
+/** Current on-disk Metadata Cache schema version (D8). */
 export const CACHE_SCHEMA_VERSION = 2 as const;
 
 /** Maximum number of entries retained in the Metadata Cache LRU store (D8, I4). */
 export const CACHE_MAX_ENTRIES = 500;
 
-/** Fixed time-to-live for cached metadata entries in whole days (D8, D48, I4). */
+/** Fixed time-to-live for cached metadata entries in whole days (D8, I4). */
 export const CACHE_TTL_DAYS = 30;
 
-/** Fixed time-to-live for cached metadata entries in milliseconds (D8, D48, I4). */
+/** Fixed time-to-live for cached metadata entries in milliseconds (D8, I4). */
 export const CACHE_TTL_MS = CACHE_TTL_DAYS * 24 * 60 * 60 * 1000;
 
 /** Namespaced Metadata Cache key (`<type>:<id>`) isolating entity types (D8, I4). */
 export type CacheKey = `${EntityType}:${string}`;
 
-/** Single stored record inside Metadata Cache pairing an Item Summary with timestamps (D8, D48, D49). */
+/** Single stored record inside Metadata Cache pairing an Item Summary with timestamps (D8). */
 export type CacheEntry = {
   /** Normalized metadata summary cached for enrichment. */
   readonly summary: ItemSummary;
@@ -25,7 +25,7 @@ export type CacheEntry = {
   readonly accessedAt: number;
 };
 
-/** Serialized version 2 Metadata Cache structure persisted to `~/.spotify-cli/cache.json` (D8, D48). */
+/** Serialized version 2 Metadata Cache structure persisted to `~/.spotify-cli/cache.json` (D8). */
 export type MetadataCache = {
   /** Schema version (`2`). */
   readonly version: typeof CACHE_SCHEMA_VERSION;
@@ -39,13 +39,13 @@ export const EMPTY_METADATA_CACHE: MetadataCache = {
   entries: {},
 };
 
-/** Result of reading and validating `~/.spotify-cli/cache.json` from storage (D5, D48). */
+/** Result of reading and validating `~/.spotify-cli/cache.json` from storage (D5, D8). */
 export type StoredCacheRead =
   | { readonly kind: "missing" }
   | { readonly kind: "corrupted"; readonly reason: string }
   | { readonly kind: "present"; readonly data: MetadataCache };
 
-/** Derived Cache Status computed from stored cache file state and Clock (D8, D47, D48, D49). */
+/** Derived Cache Status computed from stored cache file state and Clock (D8). */
 export type CacheStatus = {
   /** Overall cache file state (`ready`, `empty`, or `corrupted`). */
   readonly status: "ready" | "empty" | "corrupted";
@@ -61,7 +61,7 @@ export type CacheStatus = {
   readonly path: string;
 };
 
-/** Result emitted by `spotify cache clear` (D1, D8, D12, D48). */
+/** Result emitted by `spotify cache clear` (D1, D8, D12). */
 export type CacheClearResult = {
   /** Constant action status (`"cleared"`). */
   readonly status: "cleared";
@@ -69,10 +69,10 @@ export type CacheClearResult = {
   readonly cleared_entries: number;
 };
 
-/** Error codes returned by Metadata Cache operations (D9, D13, D48). */
+/** Error codes returned by Metadata Cache operations (D8, D9, D13). */
 export type CacheErrorCode = "INVALID_ARGUMENT" | "API_ERROR";
 
-/** Structured error returned by Metadata Cache ports or validation (D9, D13, D48). */
+/** Structured error returned by Metadata Cache ports or validation (D8, D9, D13). */
 export type CacheError = {
   /** CLI exit code (`1` args, `3` API/storage failure). */
   readonly exitCode: 1 | 3;
@@ -82,7 +82,7 @@ export type CacheError = {
   readonly message: string;
 };
 
-/** Outcome of looking up a single `<type>:<id>` entry in {@link MetadataCache} (D8, D48, D50, I4). */
+/** Outcome of looking up a single `<type>:<id>` entry in {@link MetadataCache} (D8, I4). */
 export type CacheLookupResult =
   | {
       /** Cache hit with a fresh (non-expired) summary and updated LRU `accessedAt`. */

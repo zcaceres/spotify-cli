@@ -62,7 +62,7 @@ PUT /me/player/repeat?state=context
 > repeat track --text
 Repeat track
 
-# PB-9 & D13 & D30 & I1 & I7: transfer honors bare --play, --play=true, --play=false, and omitted --play accurately
+# PB-9 & D13 & I1 & I7: transfer honors bare --play, --play=true, --play=false, and omitted --play accurately
 > transfer dev_phone
 {"status":"transferred","device_id":"dev_phone"}
 
@@ -96,7 +96,7 @@ error: [1/INVALID_ARGUMENT] Invalid value for --play: bogus
 > transfer dev_phone --play=
 error: [1/INVALID_ARGUMENT] Invalid value for --play: 
 
-# PB-10 & D13 & D30 & I7: Strict client-side numeric and enum validation fails fast before calling Spotify
+# PB-10 & D13 & I7: Strict client-side numeric and enum validation fails fast before calling Spotify
 > seek
 error: [1/INVALID_ARGUMENT] Usage: spotify seek <ms>
 

@@ -5,7 +5,7 @@ import type { World } from "./world.ts";
 
 /**
  * Per-command Metadata Cache helper for the harness linking `src/cache/` with `world.store` and `world.clock`
- * (CA-1, CA-2, CA-5, CA-6, D8, D47, D48, I4, I8).
+ * (CA-1, CA-2, CA-5, CA-6, D8, I4, I8).
  *
  * - When `world.noCache` is `true`, skips all cache reads and writes (pure zero-I/O bypass).
  * - Otherwise loads `cache.json` lazily at most once, degrades `missing`/`corrupted` to empty, and flushes
@@ -76,14 +76,14 @@ export function createHarnessCacheSession(world: World): HarnessCacheSession {
     flush: async () => {
       if (bypass || !dirty || loaded === undefined) return;
       dirty = false;
-      // Best-effort flush: swallow write errors so commands never fail due to cache disk issues (D48, I8).
+      // Best-effort flush: swallow write errors so commands never fail due to cache disk issues (D8, I8).
       await world.store.writeCache(loaded);
     },
   };
 }
 
 /**
- * Passively cache one or more {@link ItemSummary} values from a live read in a single flush (CA-5, D47).
+ * Passively cache one or more {@link ItemSummary} values from a live read in a single flush (CA-5, D8).
  *
  * @param world - Current harness {@link World}.
  * @param summaries - Item Summaries observed from Spotify.

@@ -20,7 +20,7 @@ export function formatLogin(result: LoginResult, format: OutputMode): readonly s
 }
 
 /**
- * Format an {@link AuthStatus} in JSON or `--text` mode with full field parity (D1, D11, D12, D17, I1, I9).
+ * Format an {@link AuthStatus} in JSON or `--text` mode with full field parity (D1, D11, D12, I1, I9).
  *
  * @param result - Derived auth status result.
  * @param format - Target output mode.
@@ -49,7 +49,7 @@ export function formatAuthStatus(result: AuthStatus, format: OutputMode): readon
 }
 
 /**
- * Format a {@link LogoutResult} in JSON or `--text` mode (D1, D17, I1).
+ * Format a {@link LogoutResult} in JSON or `--text` mode (D1, D11, I1).
  *
  * @param result - Logout result.
  * @param format - Target output mode.

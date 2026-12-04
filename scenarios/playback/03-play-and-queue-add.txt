@@ -1,4 +1,4 @@
-# PB-5 & D27 & I1: Bare play resumes playback (with optional --device and --position) and rejects --offset
+# PB-5 & D12 & I1: Bare play resumes playback (with optional --device and --position) and rejects --offset
 > play
 {"status":"playing"}
 
@@ -14,7 +14,7 @@ PUT /me/player/play?device_id=dev_macbook {"position_ms":15000}
 > play --offset 2
 error: [1/INVALID_ARGUMENT] --offset requires a target URI or --context
 
-# PB-6 & D7 & D25 & D27 & I1 & I8: play resolves track URI, share URL, bare ID, container URIs, and search queries with auto-routing and enrichment
+# PB-6 & D7 & D12 & D25 & I1 & I8: play resolves track URI, share URL, bare ID, container URIs, and search queries with auto-routing and enrichment
 > play spotify:track:4cOdK2wGLETKBW3PvgPWqT
 {"status":"playing","uri":"spotify:track:4cOdK2wGLETKBW3PvgPWqT","items":[{"type":"track","id":"4cOdK2wGLETKBW3PvgPWqT","name":"Never Gonna Give You Up","artist":"Rick Astley","album":"Whenever You Need Somebody"}]}
 
@@ -49,7 +49,7 @@ Searched: "Systems Podcast" -> Systems Podcast - Systems Media
 > spotify last-query
 PUT /me/player/play {"context_uri":"spotify:show:4rOoJ6Egrf8K2IrywzwOMk"}
 
-# PB-6 & D27: Best-effort enrichment falls back cleanly without failing playback when metadata lookup fails
+# PB-6 & D12: Best-effort enrichment falls back cleanly without failing playback when metadata lookup fails
 > spotify lookup-fail
 next metadata lookup will fail
 
@@ -59,7 +59,7 @@ Playing: spotify:episode:512ojhOuo1ktJprKbVcKyQ
 > spotify last-query
 PUT /me/player/play {"uris":["spotify:episode:512ojhOuo1ktJprKbVcKyQ"]}
 
-# PB-7 & D7 & D25 & D30 & I3 & I7: play rejects conflicting flags, malformed inputs, invalid types/ints, and 0-match queries
+# PB-7 & D7 & D13 & D25 & I3 & I7: play rejects conflicting flags, malformed inputs, invalid types/ints, and 0-match queries
 > play spotify:track:4cOdK2wGLETKBW3PvgPWqT --context spotify:album:4aawyAB9vmqN3uQ7FjRGTy
 error: [1/INVALID_ARGUMENT] Cannot specify both a target URI and --context
 
@@ -87,7 +87,7 @@ next search will return 0 matches
 > play "nonexistent song"
 error: [3/NOT_FOUND] No track found matching "nonexistent song"
 
-# PB-11 & D7 & D12 & D26 & D27 & I1 & I3 & I8: queue-add accepts tracks & episodes with consistent enrichment across URIs, URLs, IDs, and queries
+# PB-11 & D7 & D12 & D26 & I1 & I3 & I8: queue-add accepts tracks & episodes with consistent enrichment across URIs, URLs, IDs, and queries
 > queue-add spotify:track:4cOdK2wGLETKBW3PvgPWqT
 {"status":"added_to_queue","uri":"spotify:track:4cOdK2wGLETKBW3PvgPWqT","items":[{"type":"track","id":"4cOdK2wGLETKBW3PvgPWqT","name":"Never Gonna Give You Up","artist":"Rick Astley","album":"Whenever You Need Somebody"}]}
 

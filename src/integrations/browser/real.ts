@@ -17,7 +17,7 @@ export function buildBrowserCommand(url: string, platform: NodeJS.Platform = pro
 }
 
 /**
- * Create the real OS browser opener implementing {@link OpenBrowser} (D11, D18).
+ * Create the real OS browser opener implementing {@link OpenBrowser} (D11).
  *
  * Never throws on launch failure (e.g. headless Linux missing `xdg-open`), returning `err(...)` so the caller can keep
  * the local callback server alive while the user opens the printed URL manually.

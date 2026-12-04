@@ -60,7 +60,7 @@ function appendSearchBucket<T>(
 }
 
 /**
- * Format {@link SearchResults} in JSON or `--text` mode with full field parity (CL-1, D1, D45, I1).
+ * Format {@link SearchResults} in JSON or `--text` mode with full field parity (CL-1, D1, I1).
  *
  * @param results - Normalized multi-bucket search results.
  * @param mode - Output mode (`"json"` or `"text"`).
@@ -366,7 +366,7 @@ export function formatAudiobookLines(audiobook: Audiobook, mode: OutputMode): re
 }
 
 /**
- * Format a paginated list of {@link Chapter} items for `audiobook chapters` (CL-7, D1, D45, I1).
+ * Format a paginated list of {@link Chapter} items for `audiobook chapters` (CL-7, D1, I1).
  *
  * @param page - Normalized audiobook chapters page.
  * @param mode - Output mode (`"json"` or `"text"`).
@@ -478,7 +478,7 @@ export function formatSavedAlbumsLines(page: CatalogPage<SavedItem<Album>>, mode
 }
 
 /**
- * Format saved shows page in JSON or `--text` mode (CL-8, D1, D40, I1).
+ * Format saved shows page in JSON or `--text` mode (CL-8, D1, D2, I1).
  *
  * @param page - Normalized saved shows page.
  * @param mode - Output mode (`"json"` or `"text"`).
@@ -503,7 +503,7 @@ export function formatSavedShowsLines(page: CatalogPage<SavedItem<Show>>, mode: 
 }
 
 /**
- * Format saved episodes page in JSON or `--text` mode (CL-8, D1, D40, I1).
+ * Format saved episodes page in JSON or `--text` mode (CL-8, D1, D2, I1).
  *
  * @param page - Normalized saved episodes page.
  * @param mode - Output mode (`"json"` or `"text"`).
@@ -529,7 +529,7 @@ export function formatSavedEpisodesLines(page: CatalogPage<SavedItem<Episode>>, 
 }
 
 /**
- * Format saved audiobooks page in JSON or `--text` mode (CL-8, D1, D40, I1).
+ * Format saved audiobooks page in JSON or `--text` mode (CL-8, D1, D2, I1).
  *
  * @param page - Normalized saved audiobooks page.
  * @param mode - Output mode (`"json"` or `"text"`).
@@ -558,7 +558,7 @@ export function formatSavedAudiobooksLines(
 }
 
 /**
- * Format cursor-paginated followed artists in JSON or `--text` mode (CL-8, D1, D41, I1).
+ * Format cursor-paginated followed artists in JSON or `--text` mode (CL-8, D1, D6, I1).
  *
  * @param page - Normalized followed artists cursor page.
  * @param mode - Output mode (`"json"` or `"text"`).
@@ -624,7 +624,7 @@ export function formatLibraryMutationLines(result: LibraryMutationResult, mode: 
 }
 
 /**
- * Format {@link UserProfile} in JSON or `--text` mode with full field parity (CL-10, D1, D41, I1).
+ * Format {@link UserProfile} in JSON or `--text` mode with full field parity (CL-10, D1, D6, I1).
  *
  * @param profile - Normalized user profile.
  * @param mode - Output mode (`"json"` or `"text"`).
@@ -645,7 +645,7 @@ export function formatUserProfileLines(profile: UserProfile, mode: OutputMode): 
 }
 
 /**
- * Format {@link TopItemsPage} (`tracks` or `artists`) in JSON or `--text` mode (CL-10, D1, D41, I1).
+ * Format {@link TopItemsPage} (`tracks` or `artists`) in JSON or `--text` mode (CL-10, D1, D6, I1).
  *
  * @param page - Normalized top items page.
  * @param mode - Output mode (`"json"` or `"text"`).
@@ -693,7 +693,7 @@ export function formatTopItemsLines(page: TopItemsPage, mode: OutputMode): reado
 }
 
 /**
- * Format {@link AudioFeatures} in JSON or `--text` mode with full field parity (CL-11, D1, D3, D45, I1).
+ * Format {@link AudioFeatures} in JSON or `--text` mode with full field parity (CL-11, D1, D3, I1).
  *
  * @param features - Normalized audio features.
  * @param mode - Output mode (`"json"` or `"text"`).
@@ -713,7 +713,7 @@ export function formatAudioFeaturesLines(features: AudioFeatures, mode: OutputMo
 }
 
 /**
- * Format {@link Recommendations} in JSON or `--text` mode with full field parity (CL-11, D1, D3, D45, I1).
+ * Format {@link Recommendations} in JSON or `--text` mode with full field parity (CL-11, D1, D3, I1).
  *
  * @param recommendations - Normalized recommendations list.
  * @param mode - Output mode (`"json"` or `"text"`).

@@ -70,7 +70,7 @@ export type SearchTopItem = (
   type: PlayTargetType,
 ) => Promise<Result<Extract<ItemSummary, { readonly type: PlayTargetType }> | undefined, PlaybackError>>;
 
-/** Port to fetch a normalized {@link ItemSummary} for best-effort enrichment (D12, D27, I8). */
+/** Port to fetch a normalized {@link ItemSummary} for best-effort enrichment (D12, I8). */
 export type LookupItemSummary = (
   type: PlayTargetType,
   id: string,

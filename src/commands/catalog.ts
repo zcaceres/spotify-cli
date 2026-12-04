@@ -3,7 +3,7 @@
  * `audiobook`, `user`, and top-level shortcuts `me`, `top`, `follow`, `unfollow`, `following`).
  *
  * Delegates all domain validation and parsing to `src/catalog/` verbs and wires the real Spotify Web API catalog
- * adapter at the edge (CL-1..CL-12, D3, D4, D6, D40-D45).
+ * adapter at the edge (CL-1..CL-12, D2, D3, D6, D10, D13, D43).
  *
  * @module
  */

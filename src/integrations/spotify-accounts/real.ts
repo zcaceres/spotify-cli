@@ -24,7 +24,7 @@ export type RealSpotifyAccountsOptions = {
 };
 
 /**
- * Create a real Spotify Accounts adapter enforcing the 15-second request timeout (D9, D11, D19, I5).
+ * Create a real Spotify Accounts adapter enforcing the 15-second request timeout (D9, D11, I5).
  *
  * @param options - Optional fetch and timeout overrides.
  * @returns Configured {@link RealSpotifyAccounts}.

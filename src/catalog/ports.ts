@@ -53,7 +53,7 @@ export type ListAudiobookChapters = (
   pagination: CatalogPagination,
 ) => Promise<Result<unknown, CatalogError>>;
 
-/** Search Spotify for the top non-null catalog item matching a query and type (D42). */
+/** Search Spotify for the top non-null catalog item matching a query and type (D10). */
 export type SearchTopCatalogItem = (
   query: string,
   type: CatalogEntityType,

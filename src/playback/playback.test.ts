@@ -57,7 +57,7 @@ const rawDevice = {
   volume_percent: 75,
 };
 
-describe("validateRecentQuery (PB-4, D13, D30, I7)", () => {
+describe("validateRecentQuery (PB-4, D13, I7)", () => {
   it("accepts empty options", () => {
     expect(validateRecentQuery({})).toEqual({ ok: true, value: {} });
   });
@@ -381,7 +381,7 @@ describe("formatters JSON/--text parity (D1, D28, I1)", () => {
   });
 });
 
-describe("transport & transfer validation (PB-8, PB-9, PB-10, D13, D30, I7)", () => {
+describe("transport & transfer validation (PB-8, PB-9, PB-10, D13, I7)", () => {
   it("validates seek position strictly", () => {
     expect(validateSeek("0")).toEqual({ ok: true, value: { positionMs: 0 } });
     expect(validateSeek("30000", "dev_1")).toEqual({
@@ -542,7 +542,7 @@ describe("formatTransportResult (PB-8, PB-9, D1, I1)", () => {
   });
 });
 
-describe("validatePlayInput & buildPlayRequest (PB-5, PB-6, PB-7, D25, D30)", () => {
+describe("validatePlayInput & buildPlayRequest (PB-5, PB-6, PB-7, D13, D25)", () => {
   it("validates bare resume and rejects --offset or --type on resume", () => {
     expect(validatePlayInput({ deviceId: "dev_1", position: "15000" })).toEqual({
       ok: true,
@@ -638,7 +638,7 @@ describe("validateQueueAddInput (PB-11, D26, I3)", () => {
   });
 });
 
-describe("formatPlayResult & formatQueueAddResult (PB-5, PB-6, PB-11, D27, I1)", () => {
+describe("formatPlayResult & formatQueueAddResult (PB-5, PB-6, PB-11, D12, I1)", () => {
   it("formats play and queue-add with items, searched, and fallback", () => {
     expect(formatPlayResult({ status: "playing" }, "text")).toEqual(["Playing"]);
     expect(

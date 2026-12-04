@@ -41,7 +41,7 @@ function setup() {
   };
 }
 
-describe("player state & now commands (PB-1, PB-12, D24, D26, D28)", () => {
+describe("player state & now commands (PB-1, PB-12, D6, D26, D28)", () => {
   test("outputs full active playback state and queries additional_types=track,episode", async () => {
     const { api, outputs, handlers } = setup();
     await handlers.playerStateCommand(args());
@@ -97,7 +97,7 @@ describe("player state & now commands (PB-1, PB-12, D24, D26, D28)", () => {
   });
 });
 
-describe("play command (PB-5, PB-6, PB-7, D25, D27, D30)", () => {
+describe("play command (PB-5, PB-6, PB-7, D12, D13, D25)", () => {
   test("resumes playback with no options and rejects --offset on resume", async () => {
     const { api, outputs, handlers } = setup();
     await handlers.playCommand(args([], { device: "dev_1", position: "15000" }));
@@ -152,7 +152,7 @@ describe("play command (PB-5, PB-6, PB-7, D25, D27, D30)", () => {
   });
 });
 
-describe("transport & transfer commands (PB-8, PB-9, PB-10, PB-12, D29, D30)", () => {
+describe("transport & transfer commands (PB-8, PB-9, PB-10, PB-12, D13, D29)", () => {
   test("pause, next, prev, seek, volume, shuffle, repeat emit structured output and validate strictly", async () => {
     const { api, outputs, handlers } = setup();
 

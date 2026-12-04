@@ -1,21 +1,21 @@
 import type { ItemSummary, ResolvedMatch } from "../shared/entity.ts";
 
-/** Maximum number of items Spotify accepts per `GET /search`, saved list, or catalog page (D44). */
+/** Maximum number of items Spotify accepts per `GET /search`, saved list, or catalog page (D13). */
 export const CATALOG_MAX_PAGE_LIMIT = 50;
 
 /** Maximum number of URIs Spotify accepts per `/me/library` mutation request (D43, I5). */
 export const LIBRARY_MAX_URIS_PER_REQUEST = 40;
 
-/** Catalog entity types supported by single-item lookups and `/me/library` operations (D2, D40, D41). */
+/** Catalog entity types supported by single-item lookups and `/me/library` operations (D2, D6). */
 export type CatalogEntityType = "track" | "album" | "artist" | "show" | "episode" | "audiobook";
 
-/** All entity types accepted by `spotify search --type` (D40, D44). */
+/** All entity types accepted by `spotify search --type` (D2, D13). */
 export type SearchType = CatalogEntityType | "playlist";
 
-/** Valid `--include-groups` values on `artist albums` (D44). */
+/** Valid `--include-groups` values on `artist albums` (D13). */
 export type ArtistAlbumGroup = "album" | "single" | "appears_on" | "compilation";
 
-/** Allowed error codes returned by catalog & library verbs and ports (D3, D9, D13, D16). */
+/** Allowed error codes returned by catalog & library verbs and ports (D3, D9, D13). */
 export type CatalogErrorCode =
   | "INVALID_ARGUMENT"
   | "NOT_FOUND"
@@ -35,12 +35,12 @@ export type CatalogError = {
   readonly message: string;
 };
 
-/** Validated catalog target reference ready for direct lookup or search-then-act (D7, D42). */
+/** Validated catalog target reference ready for direct lookup or search-then-act (D7, D10). */
 export type CatalogTarget =
   | { readonly kind: "id"; readonly id: string }
   | { readonly kind: "query"; readonly query: string };
 
-/** Raw pagination inputs from CLI flags prior to strict validation (D13, D44). */
+/** Raw pagination inputs from CLI flags prior to strict validation (D13). */
 export type RawCatalogPagination = {
   /** Optional `--limit` flag value. */
   readonly limit?: string;
@@ -48,7 +48,7 @@ export type RawCatalogPagination = {
   readonly offset?: string;
 };
 
-/** Validated pagination options for catalog reads (D44). */
+/** Validated pagination options for catalog reads (D13). */
 export type CatalogPagination = {
   /** Validated page size. */
   readonly limit?: number;
@@ -68,7 +68,7 @@ export type RawSearchInput = {
   readonly offset?: string;
 };
 
-/** Validated search parameters ready for `GET /search` (D40, D44). */
+/** Validated search parameters ready for `GET /search` (D2, D13). */
 export type SearchInput = {
   /** Non-empty trimmed search query. */
   readonly query: string;
@@ -88,7 +88,7 @@ export type RawTrackFindInput = {
   readonly artist?: string;
 };
 
-/** Validated `track find` input with escaped Spotify filter query (D44). */
+/** Validated `track find` input with escaped Spotify filter query (D13). */
 export type TrackFindInput = {
   /** Trimmed track title. */
   readonly title: string;
@@ -108,11 +108,11 @@ export type CatalogPage<T> = {
   readonly limit: number;
   /** Offset reported by Spotify. */
   readonly offset: number;
-  /** Search-then-act trace when parent entity was resolved by query (D10, D42, I8). */
+  /** Search-then-act trace when parent entity was resolved by query (D10, I8). */
   readonly searched?: readonly ResolvedMatch[];
 };
 
-/** Normalized Track returned by `GET /tracks/{id}` or `track find` (D2, D5, D42, D44). */
+/** Normalized Track returned by `GET /tracks/{id}` or `track find` (D2, D5, D10, D13). */
 export type Track = {
   /** Spotify track ID. */
   readonly id: string;
@@ -132,11 +132,11 @@ export type Track = {
   readonly track_number?: number;
   /** 1-based disc number, when provided. */
   readonly disc_number?: number;
-  /** Search-then-act trace when resolved from a query (D10, D42, I8). */
+  /** Search-then-act trace when resolved from a query (D10, I8). */
   readonly searched?: readonly ResolvedMatch[];
 };
 
-/** Normalized Album returned by `GET /albums/{id}` (D2, D5, D42). */
+/** Normalized Album returned by `GET /albums/{id}` (D2, D5, D10). */
 export type Album = {
   /** Spotify album ID. */
   readonly id: string;
@@ -154,7 +154,7 @@ export type Album = {
   readonly total_tracks: number;
   /** Record label, when provided. */
   readonly label?: string;
-  /** Search-then-act trace when resolved from a query (D10, D42, I8). */
+  /** Search-then-act trace when resolved from a query (D10, I8). */
   readonly searched?: readonly ResolvedMatch[];
 };
 
@@ -178,7 +178,7 @@ export type AlbumTrack = {
   readonly explicit: boolean;
 };
 
-/** Normalized Artist returned by `GET /artists/{id}` (D2, D5, D41, D42). */
+/** Normalized Artist returned by `GET /artists/{id}` (D2, D5, D6, D10). */
 export type Artist = {
   /** Spotify artist ID. */
   readonly id: string;
@@ -192,11 +192,11 @@ export type Artist = {
   readonly followers: number;
   /** Spotify popularity score (`0..100`), when provided. */
   readonly popularity?: number;
-  /** Search-then-act trace when resolved from a query (D10, D42, I8). */
+  /** Search-then-act trace when resolved from a query (D10, I8). */
   readonly searched?: readonly ResolvedMatch[];
 };
 
-/** Simplified album row returned by `GET /artists/{id}/albums` (D2, D5, D41). */
+/** Simplified album row returned by `GET /artists/{id}/albums` (D2, D5, D6). */
 export type ArtistAlbum = {
   /** Spotify album ID. */
   readonly id: string;
@@ -214,7 +214,7 @@ export type ArtistAlbum = {
   readonly total_tracks: number;
 };
 
-/** Normalized Show returned by `GET /shows/{id}` (D2, D5, D40, D42). */
+/** Normalized Show returned by `GET /shows/{id}` (D2, D5, D10). */
 export type Show = {
   /** Spotify show ID. */
   readonly id: string;
@@ -230,11 +230,11 @@ export type Show = {
   readonly total_episodes: number;
   /** Whether the show contains explicit content. */
   readonly explicit: boolean;
-  /** Search-then-act trace when resolved from a query (D10, D42, I8). */
+  /** Search-then-act trace when resolved from a query (D10, I8). */
   readonly searched?: readonly ResolvedMatch[];
 };
 
-/** Normalized Episode returned by `GET /episodes/{id}` or `GET /shows/{id}/episodes` (D2, D5, D40, D42). */
+/** Normalized Episode returned by `GET /episodes/{id}` or `GET /shows/{id}/episodes` (D2, D5, D10). */
 export type Episode = {
   /** Spotify episode ID. */
   readonly id: string;
@@ -252,11 +252,11 @@ export type Episode = {
   readonly release_date: string;
   /** Whether the episode contains explicit content. */
   readonly explicit: boolean;
-  /** Search-then-act trace when resolved from a query (D10, D42, I8). */
+  /** Search-then-act trace when resolved from a query (D10, I8). */
   readonly searched?: readonly ResolvedMatch[];
 };
 
-/** Normalized Audiobook returned by `GET /audiobooks/{id}` (D2, D5, D40, D42). */
+/** Normalized Audiobook returned by `GET /audiobooks/{id}` (D2, D5, D10). */
 export type Audiobook = {
   /** Spotify audiobook ID. */
   readonly id: string;
@@ -276,11 +276,11 @@ export type Audiobook = {
   readonly total_chapters: number;
   /** Whether the audiobook contains explicit content. */
   readonly explicit: boolean;
-  /** Search-then-act trace when resolved from a query (D10, D42, I8). */
+  /** Search-then-act trace when resolved from a query (D10, I8). */
   readonly searched?: readonly ResolvedMatch[];
 };
 
-/** Ordered Chapter of an Audiobook returned by `GET /audiobooks/{id}/chapters` (D2, D5, D40, D45). */
+/** Ordered Chapter of an Audiobook returned by `GET /audiobooks/{id}/chapters` (D2, D5). */
 export type Chapter = {
   /** Spotify chapter ID. */
   readonly id: string;
@@ -300,7 +300,7 @@ export type Chapter = {
   readonly explicit: boolean;
 };
 
-/** Track match inside {@link SearchResults} (D45). */
+/** Track match inside {@link SearchResults}. */
 export type SearchTrack = {
   /** Spotify track ID. */
   readonly id: string;
@@ -316,7 +316,7 @@ export type SearchTrack = {
   readonly duration_ms: number;
 };
 
-/** Album match inside {@link SearchResults} (D45). */
+/** Album match inside {@link SearchResults}. */
 export type SearchAlbum = {
   /** Spotify album ID. */
   readonly id: string;
@@ -332,7 +332,7 @@ export type SearchAlbum = {
   readonly total_tracks: number;
 };
 
-/** Artist match inside {@link SearchResults} (D45). */
+/** Artist match inside {@link SearchResults}. */
 export type SearchArtist = {
   /** Spotify artist ID. */
   readonly id: string;
@@ -346,7 +346,7 @@ export type SearchArtist = {
   readonly followers: number;
 };
 
-/** Playlist match inside {@link SearchResults} (D45). */
+/** Playlist match inside {@link SearchResults}. */
 export type SearchPlaylist = {
   /** Spotify playlist ID. */
   readonly id: string;
@@ -360,7 +360,7 @@ export type SearchPlaylist = {
   readonly total: number;
 };
 
-/** Show match inside {@link SearchResults} (D45). */
+/** Show match inside {@link SearchResults}. */
 export type SearchShow = {
   /** Spotify show ID. */
   readonly id: string;
@@ -374,7 +374,7 @@ export type SearchShow = {
   readonly total_episodes: number;
 };
 
-/** Episode match inside {@link SearchResults} (D45). */
+/** Episode match inside {@link SearchResults}. */
 export type SearchEpisode = {
   /** Spotify episode ID. */
   readonly id: string;
@@ -390,7 +390,7 @@ export type SearchEpisode = {
   readonly release_date: string;
 };
 
-/** Audiobook match inside {@link SearchResults} (D40, D45). */
+/** Audiobook match inside {@link SearchResults} (D2). */
 export type SearchAudiobook = {
   /** Spotify audiobook ID. */
   readonly id: string;
@@ -404,7 +404,7 @@ export type SearchAudiobook = {
   readonly total_chapters: number;
 };
 
-/** Typed multi-bucket results returned by `spotify search` with Spotify `null` slots removed (D5, D44, D45, I2). */
+/** Typed multi-bucket results returned by `spotify search` with Spotify `null` slots removed (D5, D13, I2). */
 export type SearchResults = {
   /** Original trimmed search query. */
   readonly query: string;
@@ -426,7 +426,7 @@ export type SearchResults = {
   readonly audiobooks?: CatalogPage<SearchAudiobook>;
 };
 
-/** Saved library wrapper preserving `added_at` when Spotify returns it (CL-8, D5, D40). */
+/** Saved library wrapper preserving `added_at` when Spotify returns it (CL-8, D2, D5). */
 export type SavedItem<T> = {
   /** ISO-8601 timestamp when the item was saved (omitted on audiobooks). */
   readonly added_at?: string;
@@ -442,7 +442,7 @@ export type RawFollowingPagination = {
   readonly after?: string;
 };
 
-/** Validated cursor pagination options for `GET /me/following?type=artist` (CL-8, D44). */
+/** Validated cursor pagination options for `GET /me/following?type=artist` (CL-8, D13). */
 export type FollowingPagination = {
   /** Validated page size (`1..50`). */
   readonly limit?: number;
@@ -450,7 +450,7 @@ export type FollowingPagination = {
   readonly after?: string;
 };
 
-/** Cursor-paginated list of followed artists returned by `GET /me/following?type=artist` (CL-8, D5, D41). */
+/** Cursor-paginated list of followed artists returned by `GET /me/following?type=artist` (CL-8, D5, D6). */
 export type FollowedArtistsPage = {
   /** Followed artists on the current page. */
   readonly items: readonly Artist[];
@@ -496,10 +496,10 @@ export type LibraryMutationResult = {
   readonly searched?: readonly ResolvedMatch[];
 };
 
-/** Maximum limit supported by `GET /recommendations` (D44). */
+/** Maximum limit supported by `GET /recommendations` (D13). */
 export const RECOMMENDATIONS_MAX_LIMIT = 100;
 
-/** Normalized current user profile returned by `GET /me` (CL-10, D5, D41). */
+/** Normalized current user profile returned by `GET /me` (CL-10, D5, D6). */
 export type UserProfile = {
   /** Spotify user ID. */
   readonly id: string;
@@ -517,10 +517,10 @@ export type UserProfile = {
   readonly followers: number;
 };
 
-/** Supported entity types for `user top` (CL-10, D41, D44). */
+/** Supported entity types for `user top` (CL-10, D6, D13). */
 export type TopType = "artists" | "tracks";
 
-/** Canonical Spotify time-range parameter for `GET /me/top/{type}` (D44). */
+/** Canonical Spotify time-range parameter for `GET /me/top/{type}` (D13). */
 export type TopTimeRange = "short_term" | "medium_term" | "long_term";
 
 /** Raw CLI/harness inputs for `user top` prior to validation. */
@@ -535,7 +535,7 @@ export type RawTopInput = {
   readonly offset?: string;
 };
 
-/** Validated parameters for `GET /me/top/{type}` (CL-10, D44). */
+/** Validated parameters for `GET /me/top/{type}` (CL-10, D13). */
 export type TopInput = {
   /** Top entity type (`artists` or `tracks`). */
   readonly type: TopType;
@@ -574,7 +574,7 @@ export type TopItemsPage =
       readonly offset: number;
     };
 
-/** Deprecated per-track audio analysis metrics returned by `GET /audio-features/{id}` (CL-11, D3, D45). */
+/** Deprecated per-track audio analysis metrics returned by `GET /audio-features/{id}` (CL-11, D3). */
 export type AudioFeatures = {
   /** Spotify track ID. */
   readonly id: string;
@@ -606,7 +606,7 @@ export type AudioFeatures = {
   readonly duration_ms: number;
   /** Estimated time signature (beats per bar). */
   readonly time_signature: number;
-  /** Search-then-act trace when resolved from a query (D10, D42, I8). */
+  /** Search-then-act trace when resolved from a query (D10, I8). */
   readonly searched?: readonly ResolvedMatch[];
 };
 
@@ -622,7 +622,7 @@ export type RawRecommendationsInput = {
   readonly limit?: string;
 };
 
-/** Validated query parameters for `GET /recommendations` (CL-11, D3, D44). */
+/** Validated query parameters for `GET /recommendations` (CL-11, D3, D13). */
 export type RecommendationsInput = {
   /** Seed track IDs, when provided. */
   readonly seedTracks?: readonly string[];
@@ -634,7 +634,7 @@ export type RecommendationsInput = {
   readonly limit?: number;
 };
 
-/** Deprecated seed-based track recommendations returned by `GET /recommendations` (CL-11, D3, D45). */
+/** Deprecated seed-based track recommendations returned by `GET /recommendations` (CL-11, D3). */
 export type Recommendations = {
   /** Recommended tracks. */
   readonly tracks: readonly Track[];

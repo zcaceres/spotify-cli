@@ -15,7 +15,7 @@ export type RealCacheStoreOptions = {
   readonly displayPath?: string;
 };
 
-/** Real filesystem-backed Metadata Cache store implementing cache persistence ports (CA-1..CA-4, D8, D48, I4). */
+/** Real filesystem-backed Metadata Cache store implementing cache persistence ports (CA-1..CA-4, D8, I4). */
 export type RealCacheStore = {
   /** Display path reported by `cache status`. */
   readonly displayPath: string;
@@ -29,7 +29,7 @@ export type RealCacheStore = {
 
 /**
  * Per-command Metadata Cache runtime session linking `src/cache/` pure verbs with storage and clock ports
- * (CA-1, CA-2, CA-5, CA-6, D8, D47, D48, I4, I8).
+ * (CA-1, CA-2, CA-5, CA-6, D8, I4, I8).
  */
 export type CacheSession = {
   /** Look up a fresh `<type>:<id>` entry in cache, updating `accessedAt` on hit. */
@@ -67,7 +67,7 @@ async function atomicWriteCacheJson(dir: string, filePath: string, data: Metadat
 }
 
 /**
- * Create a real filesystem-backed {@link RealCacheStore} with atomic `0o600` writes (CA-1..CA-4, D8, D48, I4).
+ * Create a real filesystem-backed {@link RealCacheStore} with atomic `0o600` writes (CA-1..CA-4, D8, I4).
  *
  * @param options - Optional directory and display path overrides.
  * @returns Configured {@link RealCacheStore}.
@@ -126,7 +126,7 @@ export function createRealCacheStore(options: RealCacheStoreOptions = {}): RealC
 /**
  * Create a scoped {@link CacheSession} backed by the given storage and clock ports.
  *
- * When `bypass` is `true` (`--no-cache`), performs zero reads and zero writes (CA-6, D47, I4).
+ * When `bypass` is `true` (`--no-cache`), performs zero reads and zero writes (CA-6, D8, I4).
  *
  * @param ports - Cache storage and clock ports.
  * @param bypass - Whether global `--no-cache` bypass is active.
@@ -184,7 +184,7 @@ export function createCacheSession(
     flush: async () => {
       if (bypass || !dirty || loaded === undefined) return;
       dirty = false;
-      // Best-effort flush: swallow write errors so commands never fail due to cache disk issues (D48, I8).
+      // Best-effort flush: swallow write errors so commands never fail due to cache disk issues (D8, I8).
       await ports.writeCache(loaded);
     },
   };
@@ -213,7 +213,7 @@ export function createRealCacheSessionFactory(
 }
 
 /**
- * Passively store one or more {@link ItemSummary} values from a live read in a single flush (CA-5, D47).
+ * Passively store one or more {@link ItemSummary} values from a live read in a single flush (CA-5, D8).
  *
  * @param makeSession - Per-command cache session factory.
  * @param bypass - Whether global `--no-cache` bypass is active.

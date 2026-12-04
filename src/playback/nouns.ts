@@ -3,10 +3,10 @@ import type { EntityReference, ItemSummary, ResolvedMatch } from "../shared/enti
 /** Query parameter value requesting both tracks and podcast episodes on playback endpoints (D26). */
 export const PLAYBACK_ADDITIONAL_TYPES = "track,episode";
 
-/** Minimum allowed value for `recent --limit` (D30). */
+/** Minimum allowed value for `recent --limit` (D13). */
 export const RECENT_LIMIT_MIN = 1;
 
-/** Maximum allowed value for `recent --limit` (D30). */
+/** Maximum allowed value for `recent --limit` (D13). */
 export const RECENT_LIMIT_MAX = 50;
 
 /** A Spotify Connect playback device (D1, D2, D28, I1). */
@@ -59,10 +59,10 @@ export type Episode = {
   readonly duration_ms: number;
 };
 
-/** Any playable catalog item returned by playback endpoints (D2, D26, D31, I2). */
+/** Any playable catalog item returned by playback endpoints (D2, D26, I2). */
 export type PlayableItem = Track | Episode;
 
-/** Container context (album, playlist, artist, or show) currently playing (D25, D28, D31). */
+/** Container context (album, playlist, artist, or show) currently playing (D25, D28). */
 export type PlaybackContext = {
   /** Context kind (`album`, `playlist`, `artist`, `show`, etc.). */
   readonly type: string;
@@ -100,7 +100,7 @@ export type PlaybackState =
       readonly context?: PlaybackContext;
     };
 
-/** Currently playing summary from `GET /me/player/currently-playing` (D28, D31). */
+/** Currently playing summary from `GET /me/player/currently-playing` (D28). */
 export type CurrentlyPlaying =
   | { readonly status: "not_playing" }
   | {
@@ -150,7 +150,7 @@ export type RecentQueryInput = {
   readonly before?: string;
 };
 
-/** Validated query parameters for `GET /me/player/recently-played` (D30). */
+/** Validated query parameters for `GET /me/player/recently-played` (D13). */
 export type RecentQuery = {
   /** Maximum number of entries to return (`1`–`50`). */
   readonly limit?: number;
@@ -169,7 +169,7 @@ export type PlaybackErrorCode =
   | "NOT_FOUND"
   | "FORBIDDEN";
 
-/** Structured failure returned by playback domain verbs (D13, D29, D30). */
+/** Structured failure returned by playback domain verbs (D13, D29). */
 export type PlaybackError = {
   /** CLI exit code (`1` args, `3` API). */
   readonly exitCode: 1 | 3;
@@ -179,7 +179,7 @@ export type PlaybackError = {
   readonly message: string;
 };
 
-/** Validated request payload for `seek` (D30). */
+/** Validated request payload for `seek` (D13). */
 export type SeekRequest = {
   /** Non-negative seek position in milliseconds. */
   readonly positionMs: number;
@@ -187,7 +187,7 @@ export type SeekRequest = {
   readonly deviceId?: string;
 };
 
-/** Validated request payload for `volume` (D30). */
+/** Validated request payload for `volume` (D13). */
 export type VolumeRequest = {
   /** Volume percentage (`0`–`100`). */
   readonly volumePercent: number;
@@ -211,7 +211,7 @@ export type RepeatRequest = {
   readonly deviceId?: string;
 };
 
-/** Validated request payload for `transfer` (D30). */
+/** Validated request payload for `transfer` (D13). */
 export type TransferRequest = {
   /** Target Spotify Connect device ID. */
   readonly deviceId: string;
@@ -219,7 +219,7 @@ export type TransferRequest = {
   readonly play?: boolean;
 };
 
-/** Output contract for transport and device-transfer commands (D1, D24, I1). */
+/** Output contract for transport and device-transfer commands (D1, D6, I1). */
 export type TransportResult =
   | { readonly status: "paused"; readonly device_id?: string }
   | { readonly status: "skipped_next"; readonly device_id?: string }
@@ -236,7 +236,7 @@ export type PlayTargetType = "track" | "album" | "artist" | "playlist" | "show" 
 /** Supported catalog types for `queue add` (D26). */
 export type QueueTargetType = "track" | "episode";
 
-/** Raw unvalidated input flags/arguments for `play` (D25, D30). */
+/** Raw unvalidated input flags/arguments for `play` (D13, D25). */
 export type PlayInput = {
   /** Positional target or `--uri` value. */
   readonly uriOrTarget?: string;
@@ -252,7 +252,7 @@ export type PlayInput = {
   readonly position?: string;
 };
 
-/** Validated `play` input before external catalog search or metadata lookup (D25, D30). */
+/** Validated `play` input before external catalog search or metadata lookup (D13, D25). */
 export type ValidatedPlayInput =
   | {
       /** Resume active playback without a new target. */
@@ -293,7 +293,7 @@ export type PlayRequest = {
   readonly positionMs?: number;
 };
 
-/** Structured output contract for `play` with optional enrichment and search attribution (D27, I8). */
+/** Structured output contract for `play` with optional enrichment and search attribution (D12, I8). */
 export type PlayResult = {
   /** Fixed status indicator. */
   readonly status: "playing";
@@ -333,7 +333,7 @@ export type QueueAddRequest = {
   readonly deviceId?: string;
 };
 
-/** Structured output contract for `queue add` with consistent best-effort enrichment (D27, I8). */
+/** Structured output contract for `queue add` with consistent best-effort enrichment (D12, I8). */
 export type QueueAddResult = {
   /** Fixed status indicator. */
   readonly status: "added_to_queue";

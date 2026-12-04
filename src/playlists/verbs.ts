@@ -210,7 +210,7 @@ export function validatePlaylistTarget(
 }
 
 /**
- * Validate `--limit` and `--offset` flags strictly as base-10 integers within endpoint bounds (D13, D38, I7).
+ * Validate `--limit` and `--offset` flags strictly as base-10 integers within endpoint bounds (D13, I7).
  *
  * @param input - Raw string flag values.
  * @param maxLimit - Upper inclusive limit (`50` for `playlist list`, `100` for `playlist items`).
@@ -379,7 +379,7 @@ export function validateCreatePlaylist(input: CreatePlaylistInput): Result<Creat
 }
 
 /**
- * Validate `playlist update` target and metadata flags strictly client-side (D4, D13, D34, D37, I3, I7).
+ * Validate `playlist update` target and metadata flags strictly client-side (D6, D13, D34, D37, I3, I7).
  *
  * @param input - Raw playlist update CLI inputs.
  * @returns Validated {@link UpdatePlaylistRequest} or `INVALID_ARGUMENT` {@link PlaylistError}.
@@ -437,7 +437,7 @@ export function validateUpdatePlaylist(input: UpdatePlaylistInput): Result<Updat
 }
 
 /**
- * Parse lines from `--uris-file` or stdin `-`, trimming whitespace and skipping blank lines and `#` comments (D10, D38).
+ * Parse lines from `--uris-file` or stdin `-`, trimming whitespace and skipping blank lines and `#` comments (D10, D13).
  *
  * @param content - Raw UTF-8 text content.
  * @returns Non-empty, non-comment input strings.
@@ -513,7 +513,7 @@ export function validatePlaylistItemInputs(
 }
 
 /**
- * Split a list of URIs into ordered chunks of at most `maxChunkSize` (`100` by default) (D9, D35, D36, I5).
+ * Split a list of URIs into ordered chunks of at most `maxChunkSize` (`100` by default) (D9, D36, I5).
  *
  * @param uris - Ordered Spotify URIs to partition.
  * @param maxChunkSize - Maximum URIs per chunk (defaults to {@link PLAYLIST_MAX_URIS_PER_REQUEST}).

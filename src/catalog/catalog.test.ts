@@ -59,7 +59,7 @@ import {
   validateTrackFindInput,
 } from "./verbs.ts";
 
-describe("validateCatalogPagination (D13, D44, I7)", () => {
+describe("validateCatalogPagination (D13, I7)", () => {
   it("accepts omitted bounds and valid integers within range", () => {
     expect(validateCatalogPagination({}, 50)).toEqual({ ok: true, value: {} });
     expect(validateCatalogPagination({ limit: "1", offset: "0" }, 50)).toEqual({
@@ -96,7 +96,7 @@ describe("validateCatalogPagination (D13, D44, I7)", () => {
   });
 });
 
-describe("validateSearchInput (CL-1, D40, D44, I7)", () => {
+describe("validateSearchInput (CL-1, D2, D13, I7)", () => {
   it("defaults --type to track and accepts deduplicated valid types including audiobook", () => {
     expect(validateSearchInput({ query: "daft punk" })).toEqual({
       ok: true,
@@ -139,7 +139,7 @@ describe("validateSearchInput (CL-1, D40, D44, I7)", () => {
   });
 });
 
-describe("validateCatalogTarget, validateTrackFindInput, validateArtistAlbumGroups (CL-2..CL-4, D7, D42, D44)", () => {
+describe("validateCatalogTarget, validateTrackFindInput, validateArtistAlbumGroups (CL-2..CL-4, D7, D10, D13)", () => {
   it("accepts matching URI, share URL, 22-char ID, and search query, and rejects mismatched URI types", () => {
     expect(
       validateCatalogTarget("spotify:track:4cOdK2wGLETKBW3PvgPWqT", "track", "Usage: spotify track <target>"),
@@ -215,7 +215,7 @@ describe("validateCatalogTarget, validateTrackFindInput, validateArtistAlbumGrou
   });
 });
 
-describe("parseSearchResults, parseTrack, parseAlbum, parseAlbumTracks, parseArtist, parseArtistAlbums (D5, D45, I2)", () => {
+describe("parseSearchResults, parseTrack, parseAlbum, parseAlbumTracks, parseArtist, parseArtistAlbums (D5, I2)", () => {
   it("strips null slots in search buckets and normalizes multi-type results", () => {
     const parsed = parseSearchResults(
       {
@@ -516,7 +516,7 @@ describe("parseSearchResults, parseTrack, parseAlbum, parseAlbumTracks, parseArt
   });
 });
 
-describe("Slice 02: shows, episodes, audiobooks, and chapters (CL-5..CL-7, CL-12, D40, D42, D45)", () => {
+describe("Slice 02: shows, episodes, audiobooks, and chapters (CL-5..CL-7, CL-12, D2, D10)", () => {
   it("normalizes and formats show, show episodes, episode, audiobook, and audiobook chapters with null-slot safety", () => {
     const show = parseShow(
       {
@@ -916,7 +916,7 @@ describe("Slice 03: library saved lists, followed artists, and 40-URI mutations 
   });
 });
 
-describe("Slice 04: user profile, top items, audio features, and recommendations (CL-10, CL-11, CL-12, D3, D41, D44, D45)", () => {
+describe("Slice 04: user profile, top items, audio features, and recommendations (CL-10, CL-11, CL-12, D3, D6, D13)", () => {
   it("validates user top inputs with shorthand --time-range normalization and recommendations seeds", () => {
     expect(validateTopInput({ type: "tracks", timeRange: "short", limit: "10", offset: "0" })).toEqual({
       ok: true,

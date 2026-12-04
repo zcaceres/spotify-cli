@@ -1,13 +1,13 @@
 /** Per-request HTTP timeout in milliseconds (D9, I5). */
 export const HTTP_TIMEOUT_MS = 15_000;
 
-/** Total attempts permitted for HTTP 429 rate-limited requests (1 initial + 2 retries, D16). */
+/** Total attempts permitted for HTTP 429 rate-limited requests (1 initial + 2 retries, D9). */
 export const MAX_429_ATTEMPTS = 3;
 
-/** Minimum wait duration in milliseconds on HTTP 429 (prevents spinning on `Retry-After: 0`, D16). */
+/** Minimum wait duration in milliseconds on HTTP 429 (prevents spinning on `Retry-After: 0`, D9). */
 export const RETRY_AFTER_FLOOR_MS = 1_000;
 
-/** Maximum wait duration in milliseconds on HTTP 429 before failing fast (D16). */
+/** Maximum wait duration in milliseconds on HTTP 429 before failing fast (D9). */
 export const RETRY_AFTER_CAP_MS = 60_000;
 
 /** Machine-readable error codes emitted by the HTTP resilience context. */
@@ -26,7 +26,7 @@ export type HttpError = {
   readonly message: string;
 };
 
-/** Outcome of evaluating how to handle an HTTP 429 response (D9, D16, I5). */
+/** Outcome of evaluating how to handle an HTTP 429 response (D9, I5). */
 export type RetryPlan =
   | { readonly kind: "retry"; readonly waitMs: number }
   | { readonly kind: "fail"; readonly error: HttpError };

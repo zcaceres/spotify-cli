@@ -1,10 +1,10 @@
 # Catalog & Library — Slice 01: Search & Core Catalog Reads
-# Covers CL-1, CL-2, CL-3, CL-4, CL-12 (D1, D2, D5, D6, D7, D10, D13, D16, D40-D42, D44, D45, I1, I2, I3, I7, I8)
+# Covers CL-1, CL-2, CL-3, CL-4, CL-12 (D1, D2, D5, D6, D7, D9, D10, D13, I1, I2, I3, I7, I8)
 
 > reset
 the world is back to its fixtures
 
-# CL-1 & D1 & D5 & D44 & D45 & I1 & I2: Multi-type search strips null Spotify slots and renders JSON and --text parity
+# CL-1 & D1 & D5 & D13 & I1 & I2: Multi-type search strips null Spotify slots and renders JSON and --text parity
 > search "rick astley" --type track,playlist --limit 5
 {"query":"rick astley","types":["track","playlist"],"tracks":{"items":[{"id":"4cOdK2wGLETKBW3PvgPWqT","uri":"spotify:track:4cOdK2wGLETKBW3PvgPWqT","name":"Never Gonna Give You Up","artists":["Rick Astley"],"album":"Whenever You Need Somebody","duration_ms":213573}],"total":1,"limit":5,"offset":0},"playlists":{"items":[{"id":"37i9dQZF1DXcBWIGoYBM5M","uri":"spotify:playlist:37i9dQZF1DXcBWIGoYBM5M","name":"Today's Top Hits","owner":"Spotify","total":2}],"total":2,"limit":5,"offset":0}}
 
@@ -17,7 +17,7 @@ Tracks (1-1 of 1):
 Playlists (1-1 of 2):
 1. Today's Top Hits by Spotify (2 items) [id=37i9dQZF1DXcBWIGoYBM5M]
 
-# CL-1 & D44 & I7: Reject empty search query, invalid --type, and out-of-range pagination client-side
+# CL-1 & D13 & I7: Reject empty search query, invalid --type, and out-of-range pagination client-side
 > search
 error: [1/INVALID_ARGUMENT] Usage: spotify search <query> [--type track,album,...] [--limit N] [--offset N]
 
@@ -30,7 +30,7 @@ error: [1/INVALID_ARGUMENT] --limit must be an integer between 1 and 50
 > search "daft punk" --offset -1
 error: [1/INVALID_ARGUMENT] --offset must be a non-negative integer
 
-# CL-2 & D1 & D7 & D42 & D44 & I1 & I3 & I8: Track lookup by URI, share URL, bare ID, search-then-act, and track-find
+# CL-2 & D1 & D7 & D10 & D13 & I1 & I3 & I8: Track lookup by URI, share URL, bare ID, search-then-act, and track-find
 > track spotify:track:4cOdK2wGLETKBW3PvgPWqT
 {"id":"4cOdK2wGLETKBW3PvgPWqT","uri":"spotify:track:4cOdK2wGLETKBW3PvgPWqT","name":"Never Gonna Give You Up","artists":["Rick Astley"],"album":"Whenever You Need Somebody","duration_ms":213573,"explicit":false,"track_number":1,"disc_number":1}
 
@@ -65,7 +65,7 @@ next search will return 0 matches
 > track-find --title "Missing" --artist "Nobody"
 error: [3/NOT_FOUND] No track found for title="Missing" artist="Nobody"
 
-# CL-3 & D1 & D7 & D42 & D44 & I1 & I3 & I7: Album lookup and paginated album tracks
+# CL-3 & D1 & D7 & D10 & D13 & I1 & I3 & I7: Album lookup and paginated album tracks
 > album 4aawyAB9vmqN3uQ7FjRGTy --text
 Whenever You Need Somebody - Rick Astley
 Type: album | Released: 1987-11-16 | Tracks: 10
@@ -83,7 +83,7 @@ error: [1/INVALID_ARGUMENT] Expected an album URI, got artist
 > album-tracks 4aawyAB9vmqN3uQ7FjRGTy --limit 0
 error: [1/INVALID_ARGUMENT] --limit must be an integer between 1 and 50
 
-# CL-4 & D1 & D7 & D41 & D42 & D44 & I1 & I3 & I7: Artist lookup and artist albums with --include-groups
+# CL-4 & D1 & D6 & D7 & D10 & D13 & I1 & I3 & I7: Artist lookup and artist albums with --include-groups
 > artist 0gxyHStUsqpMadRV0Di1Qt --text
 Rick Astley
 Genres: pop, synth-pop | Followers: 5100000
@@ -104,7 +104,7 @@ error: [1/INVALID_ARGUMENT] Invalid --include-groups value "mixtape". Valid valu
 > artist spotify:track:4cOdK2wGLETKBW3PvgPWqT
 error: [1/INVALID_ARGUMENT] Expected an artist URI, got track
 
-# CL-1 & CL-12 & D5 & D9 & D13 & D16 & I2: Empty results, malformed JSON, HTTP 404/403/429, and network errors
+# CL-1 & CL-12 & D5 & D9 & D13 & I2: Empty results, malformed JSON, HTTP 404/429, and timeout errors
 > spotify catalog empty
 spotify catalog=empty
 

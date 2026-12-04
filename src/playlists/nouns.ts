@@ -3,7 +3,7 @@ import type { ItemSummary, ResolvedMatch } from "../shared/entity.ts";
 /** Additional item types requested on playlist read endpoints so episodes are returned (D2, D33). */
 export const PLAYLIST_ADDITIONAL_TYPES = "track,episode";
 
-/** Maximum number of item URIs Spotify accepts per `/playlists/{id}/items` mutation request (D9, D35, D36, I5). */
+/** Maximum number of item URIs Spotify accepts per `/playlists/{id}/items` mutation request (D9, D36, I5). */
 export const PLAYLIST_MAX_URIS_PER_REQUEST = 100;
 
 /** Allowed error codes returned by playlist verbs and ports. */
@@ -41,7 +41,7 @@ export type PlaylistPaginationInput = {
   readonly offset?: string;
 };
 
-/** Validated pagination query parameters for playlist list and items endpoints (D13, D38). */
+/** Validated pagination query parameters for playlist list and items endpoints (D13). */
 export type PlaylistPagination = {
   /** Validated page size (`1..50` for `playlist list`, `1..100` for `playlist items`). */
   readonly limit?: number;
@@ -49,7 +49,7 @@ export type PlaylistPagination = {
   readonly offset?: number;
 };
 
-/** Normalized playlist summary returned by `GET /me/playlists` (D1, D5, D6, D39). */
+/** Normalized playlist summary returned by `GET /me/playlists` (D1, D5, D6). */
 export type PlaylistSummary = {
   /** Spotify playlist ID. */
   readonly id: string;
@@ -79,7 +79,7 @@ export type Playlist = PlaylistSummary & {
   readonly searched?: readonly ResolvedMatch[];
 };
 
-/** Discriminated payload for a single slot inside a playlist (D2, D32, D33, D39, I2). */
+/** Discriminated payload for a single slot inside a playlist (D2, D32, D33, I2). */
 export type PlaylistItemEntry =
   | {
       /** Music track entry. */
@@ -144,7 +144,7 @@ export type PlaylistItem = {
   readonly entry: PlaylistItemEntry;
 };
 
-/** Paginated list of the current user's playlists from `GET /me/playlists` (D1, D5, D38). */
+/** Paginated list of the current user's playlists from `GET /me/playlists` (D1, D5, D13). */
 export type PlaylistListPage = {
   /** Normalized playlists on this page. */
   readonly items: readonly PlaylistSummary[];
@@ -196,7 +196,7 @@ export type CreatePlaylistRequest = {
   readonly collaborative?: boolean;
 };
 
-/** Raw CLI inputs for `playlist update` prior to validation (D4, D34, D37). */
+/** Raw CLI inputs for `playlist update` prior to validation (D6, D34, D37). */
 export type UpdatePlaylistInput = {
   /** Raw target playlist reference (URI, legacy URI, share URL, or 22-char ID). */
   readonly target?: string;
@@ -273,7 +273,7 @@ export type PlaylistSnapshotResponse = {
   readonly snapshot_id: string;
 };
 
-/** Structured CLI output for `playlist add`, `playlist replace`, and `playlist remove` (D1, D12, D35, D36, I1, I8). */
+/** Structured CLI output for `playlist add`, `playlist replace`, and `playlist remove` (D1, D12, D36, I1, I8). */
 export type PlaylistMutationResult =
   | {
       /** Mutation outcome (`added`, `replaced`, or `removed`). */

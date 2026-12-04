@@ -19,7 +19,7 @@ describe("parseIntFlag", () => {
     expect(parseIntFlag("007", "--limit")).toBe(7);
   });
 
-  test("rejects decimal values and trailing garbage strictly (D13, D30, I7)", () => {
+  test("rejects decimal values and trailing garbage strictly (D13, I7)", () => {
     expect(() => parseIntFlag("3.14", "--limit")).toThrow(SpotifyCliError);
     expect(() => parseIntFlag("2abc", "--limit")).toThrow(SpotifyCliError);
   });
@@ -173,7 +173,7 @@ describe("requireIds", () => {
   });
 });
 
-describe("loadVariadicInputs error handling (D13, D38)", () => {
+describe("loadVariadicInputs error handling (D13)", () => {
   test("throws argsError with INVALID_ARGUMENT when --uris-file cannot be read", () => {
     try {
       loadVariadicInputs([], { "uris-file": "/nonexistent/path/to/uris.txt" });

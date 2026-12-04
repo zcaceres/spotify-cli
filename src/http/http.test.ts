@@ -3,7 +3,7 @@ import { HTTP_TIMEOUT_MS, MAX_429_ATTEMPTS, RETRY_AFTER_CAP_MS, RETRY_AFTER_FLOO
 import { classifyResponse, planRateLimitRetry } from "./verbs.ts";
 
 describe("http constants", () => {
-  it("matches decided resilience bounds (D9, D16, I5)", () => {
+  it("matches decided resilience bounds (D9, I5)", () => {
     expect(HTTP_TIMEOUT_MS).toBe(15_000);
     expect(MAX_429_ATTEMPTS).toBe(3);
     expect(RETRY_AFTER_FLOOR_MS).toBe(1_000);

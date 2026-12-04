@@ -11,7 +11,7 @@ import { identify } from "./identify.js";
 const STRICT_INT_RE = /^-?\d+$/;
 
 /**
- * Parses a string as a strict base-10 integer or throws an {@link argsError} (D13, D30, I7).
+ * Parses a string as a strict base-10 integer or throws an {@link argsError} (D13, I7).
  * @param value - The raw string value to parse.
  * @param name - Display name used in the error message (e.g. `"--limit"`).
  * @returns The parsed integer.

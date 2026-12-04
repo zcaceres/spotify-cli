@@ -43,5 +43,5 @@ export const REDIRECT_URI = OAUTH_REDIRECT_URI;
 /** Port used by the local OAuth callback server. */
 export const CALLBACK_PORT = 8888;
 
-/** Space-separated list of all 16 OAuth scopes requested during login (D19). */
+/** Space-separated list of all 16 OAuth scopes requested during login (D11). */
 export const SCOPES: string = REQUIRED_SCOPES.join(" ");

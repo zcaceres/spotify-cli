@@ -183,7 +183,7 @@ export function formatNow(data: unknown): string {
   return `Now playing: ${trackLine(item)}`;
 }
 
-/** Formats `spotify play` via `src/playback/format.ts` (D1, D27, I1). */
+/** Formats `spotify play` via `src/playback/format.ts` (D1, D12, I1). */
 export function formatPlay(data: unknown): string {
   if (typeof data === "object" && data !== null && (data as Rec).status === "playing") {
     return formatPlayResultLines(data as PlayResult, "text").join("\n");
@@ -355,7 +355,7 @@ export function formatQueue(data: unknown): string {
   return lines.join("\n");
 }
 
-/** Formats `spotify queue add` via `src/playback/format.ts` (D1, D27, I1). */
+/** Formats `spotify queue add` via `src/playback/format.ts` (D1, D12, I1). */
 export function formatQueueAdd(data: unknown): string {
   const d = data as Rec;
   if (d.status === "added_to_queue" && typeof d.uri === "string") {
@@ -419,7 +419,7 @@ const NormalizedResolvedMatchSchema = z.object({
   match: NormalizedItemSummarySchema,
 });
 
-// ── Catalog & Library Schemas (CL-1..CL-12, D1, D5, D40-D45, I1) ──
+// ── Catalog & Library Schemas (CL-1..CL-12, D1, D2, D5, D6, D10, D13, D43, I1) ──
 
 const CatalogSearchTypeSchema = z.enum(["track", "album", "artist", "playlist", "show", "episode", "audiobook"]);
 
@@ -785,7 +785,7 @@ function parseNormalizedLibraryMutation(data: unknown): LibraryMutationResult | 
 
 // ── Search ──
 
-/** Formats `spotify search` via `src/catalog/format.ts` with raw Spotify fallback (CL-1, D1, D45, I1). */
+/** Formats `spotify search` via `src/catalog/format.ts` with raw Spotify fallback (CL-1, D1, I1). */
 export function formatSearch(data: unknown): string {
   const normalized = parseNormalizedSearchResults(data);
   if (normalized !== undefined) {
@@ -936,7 +936,7 @@ export function formatTrackRemove(data: unknown): string {
   return itemsSummary(data as Rec, "Removed");
 }
 
-/** Formats `spotify track features` via `src/catalog/format.ts` with raw fallback (CL-11, D1, D45, I1). */
+/** Formats `spotify track features` via `src/catalog/format.ts` with raw fallback (CL-11, D1, I1). */
 export function formatAudioFeatures(data: unknown): string {
   const parsed = NormalizedAudioFeaturesSchema.safeParse(data);
   if (parsed.success) {
@@ -967,7 +967,7 @@ export function formatAudioFeatures(data: unknown): string {
   return lines.length > 0 ? lines.join("\n") : str(data);
 }
 
-/** Formats `spotify track recommendations` via `src/catalog/format.ts` with raw fallback (CL-11, D1, D45, I1). */
+/** Formats `spotify track recommendations` via `src/catalog/format.ts` with raw fallback (CL-11, D1, I1). */
 export function formatRecommendations(data: unknown): string {
   const parsed = NormalizedRecommendationsSchema.safeParse(data);
   if (parsed.success) {
@@ -981,7 +981,7 @@ export function formatRecommendations(data: unknown): string {
   return numberedList(tracks, trackLine);
 }
 
-// ── Artists, Shows, Episodes & Audiobooks (CL-4..CL-9, D40-D45) ──
+// ── Artists, Shows, Episodes & Audiobooks (CL-4..CL-9, D2, D6, D10, D13, D43) ──
 
 function formatRawNamedItems(data: unknown, emptyMessage: string): string {
   if (typeof data !== "object" || data === null) return emptyMessage;
@@ -994,7 +994,7 @@ function formatRawNamedItems(data: unknown, emptyMessage: string): string {
   );
 }
 
-/** Formats `spotify artist <target>` via `src/catalog/format.ts` (CL-4, D1, D41, I1). */
+/** Formats `spotify artist <target>` via `src/catalog/format.ts` (CL-4, D1, D6, I1). */
 export function formatArtist(data: unknown): string {
   const parsed = NormalizedCatalogArtistSchema.safeParse(data);
   if (parsed.success) {
@@ -1004,7 +1004,7 @@ export function formatArtist(data: unknown): string {
   return str((data as Rec).name ?? data);
 }
 
-/** Formats `spotify artist albums` via `src/catalog/format.ts` (CL-4, D1, D41, I1). */
+/** Formats `spotify artist albums` via `src/catalog/format.ts` (CL-4, D1, D6, I1). */
 export function formatArtistAlbums(data: unknown): string {
   const parsed = catalogPageSchema(NormalizedCatalogArtistAlbumSchema).safeParse(data);
   if (parsed.success) {
@@ -1014,7 +1014,7 @@ export function formatArtistAlbums(data: unknown): string {
   return formatRawNamedItems(data, "No albums for artist");
 }
 
-/** Formats `spotify show <target>` via `src/catalog/format.ts` (CL-5, D1, D40, I1). */
+/** Formats `spotify show <target>` via `src/catalog/format.ts` (CL-5, D1, D2, I1). */
 export function formatShow(data: unknown): string {
   const parsed = NormalizedCatalogShowSchema.safeParse(data);
   if (parsed.success) {
@@ -1024,7 +1024,7 @@ export function formatShow(data: unknown): string {
   return str((data as Rec).name ?? data);
 }
 
-/** Formats `spotify show episodes` via `src/catalog/format.ts` (CL-5, D1, D40, I1). */
+/** Formats `spotify show episodes` via `src/catalog/format.ts` (CL-5, D1, D2, I1). */
 export function formatShowEpisodes(data: unknown): string {
   const parsed = catalogPageSchema(NormalizedCatalogEpisodeSchema).safeParse(data);
   if (parsed.success) {
@@ -1034,7 +1034,7 @@ export function formatShowEpisodes(data: unknown): string {
   return formatRawNamedItems(data, "No episodes in show");
 }
 
-/** Formats `spotify show saved` via `src/catalog/format.ts` (CL-8, D1, D40, I1). */
+/** Formats `spotify show saved` via `src/catalog/format.ts` (CL-8, D1, D2, I1). */
 export function formatSavedShows(data: unknown): string {
   const parsed = catalogPageSchema(savedItemSchema(NormalizedCatalogShowSchema)).safeParse(data);
   if (parsed.success) {
@@ -1044,7 +1044,7 @@ export function formatSavedShows(data: unknown): string {
   return "No saved shows";
 }
 
-/** Formats `spotify episode <target>` via `src/catalog/format.ts` (CL-6, D1, D40, I1). */
+/** Formats `spotify episode <target>` via `src/catalog/format.ts` (CL-6, D1, D2, I1). */
 export function formatEpisode(data: unknown): string {
   const parsed = NormalizedCatalogEpisodeSchema.safeParse(data);
   if (parsed.success) {
@@ -1054,7 +1054,7 @@ export function formatEpisode(data: unknown): string {
   return str((data as Rec).name ?? data);
 }
 
-/** Formats `spotify episode saved` via `src/catalog/format.ts` (CL-8, D1, D40, I1). */
+/** Formats `spotify episode saved` via `src/catalog/format.ts` (CL-8, D1, D2, I1). */
 export function formatSavedEpisodes(data: unknown): string {
   const parsed = catalogPageSchema(savedItemSchema(NormalizedCatalogEpisodeSchema)).safeParse(data);
   if (parsed.success) {
@@ -1064,7 +1064,7 @@ export function formatSavedEpisodes(data: unknown): string {
   return "No saved episodes";
 }
 
-/** Formats `spotify audiobook <target>` via `src/catalog/format.ts` (CL-7, D1, D40, I1). */
+/** Formats `spotify audiobook <target>` via `src/catalog/format.ts` (CL-7, D1, D2, I1). */
 export function formatAudiobook(data: unknown): string {
   const parsed = NormalizedCatalogAudiobookSchema.safeParse(data);
   if (parsed.success) {
@@ -1074,7 +1074,7 @@ export function formatAudiobook(data: unknown): string {
   return str((data as Rec).name ?? data);
 }
 
-/** Formats `spotify audiobook chapters` via `src/catalog/format.ts` (CL-7, D1, D40, D45, I1). */
+/** Formats `spotify audiobook chapters` via `src/catalog/format.ts` (CL-7, D1, D2, I1). */
 export function formatAudiobookChapters(data: unknown): string {
   const parsed = catalogPageSchema(NormalizedChapterSchema).safeParse(data);
   if (parsed.success) {
@@ -1084,7 +1084,7 @@ export function formatAudiobookChapters(data: unknown): string {
   return formatRawNamedItems(data, "No chapters in audiobook");
 }
 
-/** Formats `spotify audiobook saved` via `src/catalog/format.ts` (CL-8, D1, D40, I1). */
+/** Formats `spotify audiobook saved` via `src/catalog/format.ts` (CL-8, D1, D2, I1). */
 export function formatSavedAudiobooks(data: unknown): string {
   const parsed = catalogPageSchema(savedItemSchema(NormalizedCatalogAudiobookSchema)).safeParse(data);
   if (parsed.success) {
@@ -1094,7 +1094,7 @@ export function formatSavedAudiobooks(data: unknown): string {
   return "No saved audiobooks";
 }
 
-/** Formats `show|episode|audiobook save|remove` via `src/catalog/format.ts` (CL-9, D1, D40, D43, I1). */
+/** Formats `show|episode|audiobook save|remove` via `src/catalog/format.ts` (CL-9, D1, D2, D43, I1). */
 export function formatLibraryMutation(data: unknown): string {
   const normalized = parseNormalizedLibraryMutation(data);
   if (normalized !== undefined) {
@@ -1306,7 +1306,7 @@ export function formatPlaylistAdd(data: unknown): string {
   return itemsSummary(data as Rec, "Added to playlist");
 }
 
-/** Formats `spotify playlist replace` via `src/playlists/format.ts` (D1, D3, D35, I1). */
+/** Formats `spotify playlist replace` via `src/playlists/format.ts` (D1, D3, D36, I1). */
 export function formatPlaylistReplace(data: unknown): string {
   const normalized = parseNormalizedPlaylistMutation(data);
   if (normalized !== undefined) {
@@ -1349,7 +1349,7 @@ export function formatPlaylistUpdate(data: unknown): string {
 
 // ── User ──
 
-/** Formats `spotify me` and `spotify user me` via `src/catalog/format.ts` with raw fallback (CL-10, D1, D41, I1). */
+/** Formats `spotify me` and `spotify user me` via `src/catalog/format.ts` with raw fallback (CL-10, D1, D6, I1). */
 export function formatMe(data: unknown): string {
   const parsed = NormalizedUserProfileSchema.safeParse(data);
   if (parsed.success) {
@@ -1369,7 +1369,7 @@ export function formatMe(data: unknown): string {
   return `${name}${followers}`;
 }
 
-/** Formats `spotify top` and `spotify user top` via `src/catalog/format.ts` with raw fallback (CL-10, D1, D41, I1). */
+/** Formats `spotify top` and `spotify user top` via `src/catalog/format.ts` with raw fallback (CL-10, D1, D6, I1). */
 export function formatTop(data: unknown): string {
   const parsed = NormalizedTopItemsPageSchema.safeParse(data);
   if (parsed.success) {
@@ -1391,7 +1391,7 @@ export function formatTop(data: unknown): string {
   });
 }
 
-/** Formats `spotify following` and `spotify artist following` via `src/catalog/format.ts` with raw fallback (CL-8, D1, D41, I1). */
+/** Formats `spotify following` and `spotify artist following` via `src/catalog/format.ts` with raw fallback (CL-8, D1, D6, I1). */
 export function formatFollowing(data: unknown): string {
   const parsed = NormalizedFollowedArtistsPageSchema.safeParse(data);
   if (parsed.success) {
@@ -1509,7 +1509,7 @@ const NormalizedCacheClearSchema = z.object({
   cleared_entries: z.number(),
 });
 
-/** Formats `spotify cache status` via `src/cache/format.ts` with JSON/`--text` parity (CA-3, D1, D47, D49, I1). */
+/** Formats `spotify cache status` via `src/cache/format.ts` with JSON/`--text` parity (CA-3, D1, D8, I1). */
 export function formatCacheStatus(data: unknown): string {
   const parsed = NormalizedCacheStatusSchema.safeParse(data);
   if (parsed.success) {
@@ -1518,7 +1518,7 @@ export function formatCacheStatus(data: unknown): string {
   return str(data);
 }
 
-/** Formats `spotify cache clear` via `src/cache/format.ts` with JSON/`--text` parity (CA-4, D1, D8, D48, I1). */
+/** Formats `spotify cache clear` via `src/cache/format.ts` with JSON/`--text` parity (CA-4, D1, D8, I1). */
 export function formatCacheClear(data: unknown): string {
   const parsed = NormalizedCacheClearSchema.safeParse(data);
   if (parsed.success) {

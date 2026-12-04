@@ -31,7 +31,7 @@ function isAddrInUse(error: unknown): boolean {
 }
 
 /**
- * Create a real local HTTP OAuth callback server implementing {@link StartCallbackServer} (D11, D18, D19).
+ * Create a real local HTTP OAuth callback server implementing {@link StartCallbackServer} (D11).
  *
  * - Catches `EADDRINUSE` and returns `OAUTH_FAILED` suggesting `--no-browser`.
  * - Ignores non-`/callback` requests (`404`) and stray `/callback` requests missing `code`, `state`, and `error`

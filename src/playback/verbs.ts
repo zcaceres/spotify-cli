@@ -154,7 +154,7 @@ function normalizeContext(raw: z.infer<typeof RawContextSchema> | null | undefin
 
 /**
  * Validate query flags for `recent` (`--limit 1..50`, non-negative `--after`/`--before`, mutually exclusive cursors;
- * D13, D30, I7).
+ * D13, I7).
  *
  * @param input - Raw CLI flag values.
  * @returns Validated {@link RecentQuery} or `INVALID_ARGUMENT` error.
@@ -365,7 +365,7 @@ const RawSpotifyErrorSchema = z.object({
 });
 
 /**
- * Validate `seek <ms>` position and optional target device (D13, D30, I7).
+ * Validate `seek <ms>` position and optional target device (D13, I7).
  *
  * @param positionRaw - Raw positional milliseconds string.
  * @param deviceId - Optional target device ID.
@@ -390,7 +390,7 @@ export function validateSeek(positionRaw: string | undefined, deviceId?: string)
 }
 
 /**
- * Validate `volume <0-100>` percentage and optional target device (D13, D30, I7).
+ * Validate `volume <0-100>` percentage and optional target device (D13, I7).
  *
  * @param volumeRaw - Raw positional volume string.
  * @param deviceId - Optional target device ID.
@@ -415,7 +415,7 @@ export function validateVolume(volumeRaw: string | undefined, deviceId?: string)
 }
 
 /**
- * Validate `shuffle <on|off>` mode and optional target device (D13, D30).
+ * Validate `shuffle <on|off>` mode and optional target device (D13).
  *
  * @param stateRaw - Raw positional shuffle string (`"on"` or `"off"`).
  * @param deviceId - Optional target device ID.
@@ -435,7 +435,7 @@ export function validateShuffle(
 }
 
 /**
- * Validate `repeat <off|track|context>` mode and optional target device (D13, D30).
+ * Validate `repeat <off|track|context>` mode and optional target device (D13).
  *
  * @param stateRaw - Raw positional repeat string.
  * @param deviceId - Optional target device ID.
@@ -452,7 +452,7 @@ export function validateRepeat(stateRaw: string | undefined, deviceId?: string):
 }
 
 /**
- * Validate `transfer <device_id> [--play[=true|false]]` arguments (D13, D30, I7).
+ * Validate `transfer <device_id> [--play[=true|false]]` arguments (D13, I7).
  *
  * @param deviceId - Raw target device ID.
  * @param playFlag - Raw `--play` flag value (`undefined` if omitted, `""` or `"true"` for `true`, `"false"` for `false`).
@@ -484,7 +484,7 @@ export function validateTransfer(
 
 /**
  * Classify a non-2xx Spotify playback HTTP error, mapping `NO_ACTIVE_DEVICE` (`404`) and `PREMIUM_REQUIRED` (`403`)
- * to dedicated error codes while preserving `NOT_FOUND`, `FORBIDDEN`, and `API_ERROR` (D9, D13, D29, D31).
+ * to dedicated error codes while preserving `NOT_FOUND`, `FORBIDDEN`, and `API_ERROR` (D9, D13, D29).
  *
  * @param status - HTTP status code returned by Spotify.
  * @param body - Raw parsed JSON error body (if any).
@@ -543,7 +543,7 @@ function isContainerType(value: PlayTargetType): boolean {
 }
 
 /**
- * Validate `play` arguments, flags, target reference, and context constraints (D7, D25, D30, I3, I7).
+ * Validate `play` arguments, flags, target reference, and context constraints (D7, D13, D25, I3, I7).
  *
  * @param input - Raw `play` CLI arguments and flags.
  * @returns Validated {@link ValidatedPlayInput} or `INVALID_ARGUMENT`.

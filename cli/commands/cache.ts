@@ -189,7 +189,7 @@ export const cachePutCmd: Command = {
     const stored = await world.store.readCache();
     const data = stored.kind === "present" ? stored.data : EMPTY_METADATA_CACHE;
     const nextData = putCacheEntry(data, summary, world.clock.now().getTime());
-    // Best-effort flush: swallow write errors so commands never fail due to cache disk issues (D48, I8).
+    // Best-effort flush: swallow write errors so commands never fail due to cache disk issues (D8, I8).
     await world.store.writeCache(nextData);
 
     return ok([

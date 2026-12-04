@@ -12,10 +12,10 @@ import type {
 /** Port fetching `GET /playlists/{id}?additional_types=track,episode` (D33). */
 export type GetPlaylist = (id: string) => Promise<Result<unknown, PlaylistError>>;
 
-/** Port fetching `GET /me/playlists` with optional pagination (D38). */
+/** Port fetching `GET /me/playlists` with optional pagination (D13). */
 export type ListUserPlaylists = (pagination: PlaylistPagination) => Promise<Result<unknown, PlaylistError>>;
 
-/** Port fetching `GET /playlists/{id}/items?additional_types=track,episode` with optional pagination (D6, D33, D38). */
+/** Port fetching `GET /playlists/{id}/items?additional_types=track,episode` with optional pagination (D6, D13, D33). */
 export type ListPlaylistItems = (id: string, pagination: PlaylistPagination) => Promise<Result<unknown, PlaylistError>>;
 
 /** Port searching Spotify catalog for the top matching playlist (D10, D34). */
@@ -36,7 +36,7 @@ export type AddPlaylistItems = (
   position?: number,
 ) => Promise<Result<PlaylistSnapshotResponse, PlaylistError>>;
 
-/** Port replacing playlist items (0..100 URIs) via `PUT /playlists/{id}/items` (D3, D35, I5). */
+/** Port replacing playlist items (0..100 URIs) via `PUT /playlists/{id}/items` (D3, D36, I5). */
 export type ReplacePlaylistItems = (
   id: string,
   uris: readonly string[],
@@ -60,8 +60,8 @@ export type LookupPlaylistItemSummary = (
   id: string,
 ) => Promise<Result<ItemSummary | undefined, PlaylistError>>;
 
-/** Port reading a UTF-8 batch input file for `--uris-file` (D10, D38). */
+/** Port reading a UTF-8 batch input file for `--uris-file` (D10, D13). */
 export type ReadBatchFile = (path: string) => Promise<Result<string, PlaylistError>>;
 
-/** Port reading piped stdin text for `-` batch input (D10, D38). */
+/** Port reading piped stdin text for `-` batch input (D10, D13). */
 export type ReadBatchStdin = () => Promise<Result<string, PlaylistError>>;

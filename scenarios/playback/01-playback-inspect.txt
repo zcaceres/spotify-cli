@@ -114,7 +114,7 @@ spotify queue=empty
 > queue --text
 Queue is empty
 
-# PB-4 & D1 & D30 & I1 & I7: Play history shows played_at and validates cursor/limit flags strictly client-side
+# PB-4 & D1 & D13 & I1 & I7: Play history shows played_at and validates cursor/limit flags strictly client-side
 > recent --limit 5 --after 1767600000000
 {"items":[{"played_at":"2026-01-05T08:45:00.000Z","track":{"type":"track","id":"4cOdK2wGLETKBW3PvgPWqT","uri":"spotify:track:4cOdK2wGLETKBW3PvgPWqT","name":"Never Gonna Give You Up","artists":["Rick Astley"],"album":"Whenever You Need Somebody","duration_ms":213573}}]}
 

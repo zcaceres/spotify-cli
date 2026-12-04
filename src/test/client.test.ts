@@ -117,7 +117,7 @@ describe("spotifyFetch", () => {
     }
   });
 
-  test("reactively refreshes and retries once on HTTP 401 (D11, D21)", async () => {
+  test("reactively refreshes and retries once on HTTP 401 (D11)", async () => {
     let calls = 0;
     const seenTokens: string[] = [];
     const ctx = await setupClient(async (_url, init) => {
@@ -171,7 +171,7 @@ describe("spotifyFetch", () => {
     expect(ctx.notices).toEqual([{ event: "rate_limited", details: { retry_after_ms: 1_000 } }]);
   });
 
-  test("fails fast without sleeping when Retry-After exceeds 60s (D16, I5)", async () => {
+  test("fails fast without sleeping when Retry-After exceeds 60s (D9, I5)", async () => {
     const ctx = await setupClient(
       async () => new Response("rate limited", { status: 429, headers: { "Retry-After": "120" } }),
     );

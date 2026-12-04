@@ -34,7 +34,7 @@ describe("createRealSpotifyPlaylists", () => {
     ]);
   });
 
-  it("sends Feb 2026 /items payloads for add, replace, remove, create, and update (D3, D35, D36, D37)", async () => {
+  it("sends Feb 2026 /items payloads for add, replace, remove, create, and update (D3, D36, D37)", async () => {
     const { fetch, calls } = createFakeFetch((path, options) => {
       if (path.endsWith("/items")) return { snapshot_id: "snap_1" };
       if (path === "/me/playlists" && options?.method === "POST") return { id: "new_pl" };

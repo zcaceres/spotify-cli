@@ -13,7 +13,7 @@ function makeArgs(positional: string[] = [], flags: Record<string, string> = {})
   return { positional, flags, multiFlags: {} };
 }
 
-describe("cache commands (CA-3, CA-4, D1, D13, D47-D49, I1, I7, I10)", () => {
+describe("cache commands (CA-3, CA-4, D1, D8, D13, I1, I7, I10)", () => {
   it("reports empty, ready (with expired count), and corrupted Cache Status with JSON/--text parity", async () => {
     const store = createLocalStoreMock();
     let nowMs = T0;

@@ -1,10 +1,10 @@
 # Catalog & Library — Slice 04: User Profile, Top Items & Deprecated Endpoints
-# Covers CL-10, CL-11, CL-12 (D1, D3, D5, D6, D7, D13, D41, D42, D44, D45, I1, I2, I3, I7)
+# Covers CL-10, CL-11, CL-12 (D1, D3, D5, D6, D7, D10, D13, I1, I2, I3, I7)
 
 > reset
 the world is back to its fixtures
 
-# CL-10 & D1 & D5 & D41 & I1: Current user profile in JSON and --text
+# CL-10 & D1 & D5 & D6 & I1: Current user profile in JSON and --text
 > user-me
 {"id":"jane_listener","uri":"spotify:user:jane_listener","display_name":"Jane Listener","email":"jane@example.com","country":"US","product":"premium","followers":42}
 
@@ -14,7 +14,7 @@ Product: premium | Country: US | Followers: 42
 Email: jane@example.com
 URI: spotify:user:jane_listener
 
-# CL-10 & D1 & D41 & D44 & I1 & I7: Top tracks and top artists with shorthand --time-range normalization
+# CL-10 & D1 & D6 & D13 & I1 & I7: Top tracks and top artists with shorthand --time-range normalization
 > user-top tracks --time-range short --limit 5 --offset 0 --text
 Top tracks (1-1 of 1):
 1. Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody, 3:34) [id=4cOdK2wGLETKBW3PvgPWqT]
@@ -38,7 +38,7 @@ error: [1/INVALID_ARGUMENT] Invalid --time-range "yearly". Must be short, medium
 > user-top tracks --limit 51
 error: [1/INVALID_ARGUMENT] --limit must be an integer between 1 and 50
 
-# CL-11 & D1 & D3 & D5 & D44 & D45 & I1 & I3 & I7: Track audio features and recommendations (happy path + validation + DEPRECATED 403/404)
+# CL-11 & D1 & D3 & D5 & D13 & I1 & I3 & I7: Track audio features and recommendations (happy path + validation + DEPRECATED 403/404)
 > track-features spotify:track:4cOdK2wGLETKBW3PvgPWqT --text
 Audio features (id=4cOdK2wGLETKBW3PvgPWqT):
 Tempo: 113.3 BPM | Key: 1 | Mode: 1 | Time signature: 4 | Duration: 3:34

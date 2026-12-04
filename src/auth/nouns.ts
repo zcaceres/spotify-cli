@@ -23,7 +23,7 @@ export const OAUTH_REDIRECT_URI = "http://127.0.0.1:8888/callback";
 export const EXPIRY_BUFFER_MS = 60_000;
 
 /**
- * All 16 OAuth scopes requested during PKCE login (D19).
+ * All 16 OAuth scopes requested during PKCE login (D11).
  */
 export const REQUIRED_SCOPES: readonly string[] = [
   "user-read-playback-state",
@@ -137,7 +137,7 @@ export type AuthError = {
   readonly message: string;
 };
 
-/** Output contract for `auth status` (always exits `0`, D17). */
+/** Output contract for `auth status` (always exits `0`, D11). */
 export type AuthStatus =
   | { readonly status: "not_logged_in" }
   | { readonly status: "corrupted"; readonly error: "TOKEN_CORRUPTED" }
@@ -154,7 +154,7 @@ export type LoginResult = {
   readonly scope: readonly string[];
 };
 
-/** Output contract for `auth logout` (D17). */
+/** Output contract for `auth logout` (D11). */
 export type LogoutResult = {
   /** Fixed status indicator. */
   readonly status: "logged_out";

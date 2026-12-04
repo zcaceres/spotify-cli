@@ -1,10 +1,10 @@
 # Metadata Cache — Slice 02: Cached Enrichment, Passive Reads & --no-cache
-# Covers CA-1, CA-2, CA-5, CA-6 (D8, D12, D13, D47, D48, D49, I4, I7, I8)
+# Covers CA-1, CA-2, CA-5, CA-6 (D8, D12, D13, I4, I7, I8)
 
 > reset
 the world is back to its fixtures
 
-# CA-5 & D47 & I4: Direct single-item read hits Spotify live and passively populates Metadata Cache
+# CA-5 & D8 & I4: Direct single-item read hits Spotify live and passively populates Metadata Cache
 > track spotify:track:4cOdK2wGLETKBW3PvgPWqT --text
 Never Gonna Give You Up - Rick Astley
 Album: Whenever You Need Somebody
@@ -20,7 +20,7 @@ Entries: 1 / 500 (expired: 0)
 TTL: 30 days
 Path: ~/.spotify-cli/cache.json
 
-# CA-5 & D8 & D12 & D47 & I8: Subsequent mutations reuse warm cached ItemSummary with 0 extra Spotify lookup calls
+# CA-5 & D8 & D12 & I8: Subsequent mutations reuse warm cached ItemSummary with 0 extra Spotify lookup calls
 > queue-add spotify:track:4cOdK2wGLETKBW3PvgPWqT --text
 Added to queue: Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody) (spotify:track:4cOdK2wGLETKBW3PvgPWqT)
 
@@ -34,7 +34,7 @@ Saved to library (1 items):
 > spotify calls
 api_calls=3
 
-# CA-1 & CA-5 & D8 & D48: Multi-item mutation flushes cache at most once per command (1 cached hit + 1 uncached miss = 1 write)
+# CA-1 & CA-5 & D8: Multi-item mutation flushes cache at most once per command (1 cached hit + 1 uncached miss = 1 write)
 > store cache-io
 reads=4 writes=3
 
@@ -52,7 +52,7 @@ reads=5 writes=4
 > cache-status
 {"status":"ready","entries":2,"expired_entries":0,"max_entries":500,"ttl_days":30,"path":"~/.spotify-cli/cache.json"}
 
-# CA-5 & D10 & D47: Search-then-act populates cache so follow-up mutation skips Spotify lookup
+# CA-5 & D8 & D10: Search-then-act populates cache so follow-up mutation skips Spotify lookup
 > artist-follow "Rick Astley" --text
 Followed (1 artists):
 1. Rick Astley
@@ -68,7 +68,7 @@ Unfollowed (1 artists):
 > spotify calls
 api_calls=8
 
-# CA-2 & CA-5 & D8 & D48 & I4: Advancing Clock 30 days expires entry so next mutation re-fetches metadata from Spotify
+# CA-2 & CA-5 & D8 & I4: Advancing Clock 30 days expires entry so next mutation re-fetches metadata from Spotify
 > clock advance 30d
 2026-02-04T09:00:00.000Z
 
@@ -79,7 +79,7 @@ Saved to library (1 items):
 > spotify calls
 api_calls=10
 
-# CA-2 & D48 & I8: Best-effort cache write failure never fails a Spotify mutation
+# CA-2 & D8 & I8: Best-effort cache write failure never fails a Spotify read
 > store cache-write-fail
 next cache write will fail
 
@@ -88,7 +88,7 @@ Whenever You Need Somebody - Rick Astley
 Type: album | Released: 1987-11-16 | Tracks: 10
 URI: spotify:album:4aawyAB9vmqN3uQ7FjRGTy
 
-# CA-6 & D8 & D13 & D47 & I4 & I7: Global --no-cache performs pure zero-I/O bypass (0 cache reads and 0 cache writes)
+# CA-6 & D8 & D13 & I4 & I7: Global --no-cache performs pure zero-I/O bypass (0 cache reads and 0 cache writes)
 > store cache-io
 reads=10 writes=7
 
@@ -110,7 +110,7 @@ URI: spotify:album:4aawyAB9vmqN3uQ7FjRGTy
 > store cache-io
 reads=10 writes=7
 
-# CA-6 & D13 & D47 & I7: --no-cache=false keeps normal caching enabled; invalid --no-cache=<value> fails fast client-side
+# CA-6 & D8 & D13 & I7: --no-cache=false keeps normal caching enabled; invalid --no-cache=<value> fails fast client-side
 > track-save spotify:track:4cOdK2wGLETKBW3PvgPWqT --no-cache=false --text
 Saved to library (1 items):
 1. Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody)

@@ -78,7 +78,7 @@ error: [2/TOKEN_EXPIRED] Unauthorized (token may be expired)
 > store writes
 session_writes=4
 
-# AU-8 & D21: Proactive refresh and reactive 401 refresh operate independently (up to 2 refreshes in one request)
+# AU-8 & D11: Proactive refresh and reactive 401 refresh operate independently (up to 2 refreshes in one request)
 > clock advance 59m
 2026-01-05T10:58:00.000Z
 

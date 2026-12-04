@@ -5,10 +5,8 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 
 ## Sources
 
-The designs, flows, tickets and documents behind this journey, from its design session.
+Living external contracts behind this journey.
 
-- [REQUIREMENTS.md](../../../REQUIREMENTS.md): D1, D5, D9, D11–D13, D15–D23, and I1, I5–I7, I9–I10.
-- Auth & HTTP implementation: `src/auth/`, `src/http/`, `src/commands/auth.ts`, `src/api/client.ts`, `src/errors.ts`, `src/config.ts`.
 - [Spotify Web API OAuth 2.0 PKCE docs](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow): authorization code with PKCE, token refresh, scopes, and `429` rate limiting.
 
 ## Shape
@@ -48,22 +46,15 @@ Every system outside ours is mocked in `src/integrations/<system>/`; world comma
 ## Slices
 
 Each slice is one capability, wired through every part of the system (harness commands, verbs, ports, mocks) with
-a scenario that runs it. The first is the **tracer bullet**: the narrowest path a user would recognize, and nothing
-else. Each later slice adds one capability, chosen from the criteria not yet met or from what running the journey
-turned up. Each has a [spec](specs/) and a scenario in `scenarios/auth/`.
+a scenario in `scenarios/auth/` and manual checks in [runbook.md](runbook.md).
 
 ### Done
 
-1. **01: PKCE login, status & logout.** Tracer bullet: local-callback PKCE `auth login` (Client ID resolution, 16 scopes, atomic `0o600` persistence, callback/exchange failure handling), `auth status` (`not_logged_in`, `valid`, `expired`, `corrupted`), and idempotent `auth logout` with JSON & `--text` parity. Covers AU-1, AU-2, AU-3, AU-5, AU-11.
-   ([spec](specs/01-pkce-login/spec.md), `scenarios/auth/01-pkce-login.txt`)
-2. **02: Headless `--no-browser` login.** Skips OS browser and local callback server, reads pasted full redirect URL from `stdin`, and validates CSRF `state` and `code`. Covers AU-4.
-   ([spec](specs/02-no-browser-login/spec.md), `scenarios/auth/02-no-browser-login.txt`)
-3. **03: Proactive & reactive token refresh.** Refreshes within 60s of expiry and reactively once on HTTP `401`, preserving `refresh_token`/`scope` on omission and writing atomically once. Covers AU-6, AU-7, AU-8.
-   ([spec](specs/03-token-refresh/spec.md), `scenarios/auth/03-token-refresh.txt`)
-4. **04: HTTP resilience & error/exit contract.** Enforces 15s timeout, `429`-only retries (3 attempts, 1s floor, 60s cap, no post-final sleep), clean `stderr` notices, and full status → `ErrorCode`/`ExitCode` mapping. Covers AU-9, AU-10.
-   ([spec](specs/04-http-resilience/spec.md), `scenarios/auth/04-http-resilience.txt`)
-5. **05: Real CLI & OS integration wiring.** Wires the real `spotify` binary (`src/cli.ts`, `src/commands/auth.ts`, `src/api/client.ts`, `src/errors.ts`, `src/output.ts`) onto `src/auth/` and `src/http/` with real atomic `0o600` disk adapters, Windows `cmd /c start`, `AbortSignal.timeout(15_000)`, `OAUTH_FAILED`, and clean `stderr` notices. Covers AU-1..AU-11 in production CLI.
-   ([spec](specs/05-cli-wiring/spec.md))
+1. **01: PKCE login, status & logout.** Tracer bullet: local-callback PKCE `auth login` (Client ID resolution, 16 scopes, atomic `0o600` persistence, callback/exchange failure handling), `auth status` (`not_logged_in`, `valid`, `expired`, `corrupted`), and idempotent `auth logout` with JSON & `--text` parity. Covers AU-1, AU-2, AU-3, AU-5, AU-11. (`scenarios/auth/01-pkce-login.txt`)
+2. **02: Headless `--no-browser` login.** Skips OS browser and local callback server, reads pasted full redirect URL from `stdin`, and validates CSRF `state` and `code`. Covers AU-4. (`scenarios/auth/02-no-browser-login.txt`)
+3. **03: Proactive & reactive token refresh.** Refreshes within 60s of expiry and reactively once on HTTP `401`, preserving `refresh_token`/`scope` on omission and writing atomically once. Covers AU-6, AU-7, AU-8. (`scenarios/auth/03-token-refresh.txt`)
+4. **04: HTTP resilience & error/exit contract.** Enforces 15s timeout, `429`-only retries (3 attempts, 1s floor, 60s cap, no post-final sleep), clean `stderr` notices, and full status → `ErrorCode`/`ExitCode` mapping. Covers AU-9, AU-10. (`scenarios/auth/04-http-resilience.txt`)
+5. **05: Real CLI & OS integration wiring.** Wires the real `spotify` binary (`src/cli.ts`, `src/commands/auth.ts`, `src/api/client.ts`, `src/errors.ts`, `src/output.ts`) onto `src/auth/` and `src/http/` with real atomic `0o600` disk adapters, Windows `cmd /c start`, `AbortSignal.timeout(15_000)`, `OAUTH_FAILED`, and clean `stderr` notices. Covers AU-1..AU-11 in production CLI. ([runbook.md](runbook.md))
 
 ### Next
 

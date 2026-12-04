@@ -108,7 +108,7 @@ function optionalDevice(flags: Record<string, string>): string | undefined {
 }
 
 /**
- * Create playback CLI command handlers backed by `src/playback/` domain verbs and injectable ports (D24–D30).
+ * Create playback CLI command handlers backed by `src/playback/` domain verbs and injectable ports (D6, D12, D13, D25, D26, D28, D29).
  *
  * @param deps - Playback port adapter and output sink.
  * @returns Bound {@link PlaybackCommands}.
@@ -213,7 +213,7 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
             await cache.put(lookedUp.value);
           }
         } catch {
-          // Best-effort enrichment (D27) — never fail an already-succeeded playback mutation.
+          // Best-effort enrichment (D12) — never fail an already-succeeded playback mutation.
         }
       }
     }
@@ -390,7 +390,7 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
             await cache.put(lookedUp.value);
           }
         } catch {
-          // Best-effort enrichment (D27).
+          // Best-effort enrichment (D12).
         }
       }
     }

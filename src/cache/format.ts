@@ -2,7 +2,7 @@ import type { OutputMode } from "../shared/types.ts";
 import type { CacheClearResult, CacheStatus } from "./nouns.ts";
 
 /**
- * Format {@link CacheStatus} in JSON or `--text` mode with full field parity (CA-3, D1, D47, D49, I1).
+ * Format {@link CacheStatus} in JSON or `--text` mode with full field parity (CA-3, D1, D8, I1).
  *
  * @param status - Derived Cache Status snapshot.
  * @param mode - Output mode (`"json"` or `"text"`).
@@ -21,7 +21,7 @@ export function formatCacheStatusLines(status: CacheStatus, mode: OutputMode): r
 }
 
 /**
- * Format {@link CacheClearResult} in JSON or `--text` mode with full field parity (CA-4, D1, D8, D12, D48, I1).
+ * Format {@link CacheClearResult} in JSON or `--text` mode with full field parity (CA-4, D1, D8, D12, I1).
  *
  * @param result - Cache clear outcome.
  * @param mode - Output mode (`"json"` or `"text"`).

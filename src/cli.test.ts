@@ -35,7 +35,7 @@ describe("subcommand resolution", () => {
     expect(result.args.positional).toEqual([]);
   });
 
-  test("resolves auth login, auth logout, and auth status subcommands (D4, D6)", () => {
+  test("resolves auth login, auth logout, and auth status subcommands (D6)", () => {
     expect(parseArgs(argv("auth", "login", "--no-browser", "--client-id", "abc"))).toEqual({
       command: "auth login",
       args: { positional: [], flags: { "no-browser": "", "client-id": "abc" }, multiFlags: {} },
@@ -122,7 +122,7 @@ describe("subcommand resolution", () => {
     expect(result.args.positional).toEqual([]);
   });
 
-  test("resolves playlist items and playlist replace subcommands (D3, D4, D6, D35)", () => {
+  test("resolves playlist items and playlist replace subcommands (D3, D6, D36)", () => {
     const itemsRes = parseArgs(argv("playlist", "items", "abc123"));
     expect(itemsRes.command).toBe("playlist items");
     expect(itemsRes.args.positional).toEqual(["abc123"]);
@@ -198,7 +198,7 @@ describe("--help flag", () => {
     expect(result.args.flags.help).toBe("");
   });
 
-  test("resolves 2-word and 3-word canonical player subcommands (D24)", () => {
+  test("resolves 2-word and 3-word canonical player subcommands (D6)", () => {
     expect(parseArgs(argv("player", "state")).command).toBe("player state");
     const qa = parseArgs(argv("player", "queue", "add", "spotify:track:4cOdK2wGLETKBW3PvgPWqT", "--device", "d1"));
     expect(qa.command).toBe("player queue add");
@@ -206,7 +206,7 @@ describe("--help flag", () => {
     expect(qa.args.flags.device).toBe("d1");
   });
 
-  test("resolves canonical artist, show, episode, audiobook, and user subcommands (D40, D41)", () => {
+  test("resolves canonical artist, show, episode, audiobook, and user subcommands (D2, D6)", () => {
     expect(parseArgs(argv("artist", "0OdUWJ0sBjDrqHygGUXeCF")).command).toBe("artist");
     expect(parseArgs(argv("artist", "albums", "AC/DC", "--include-groups", "album,single")).command).toBe(
       "artist albums",
@@ -296,7 +296,7 @@ describe("--text flag", () => {
     expect(() => extractGlobalFlags(argv("auth", "status", "--text=bogus"))).toThrow(/Invalid value for --text/);
   });
 
-  test("extractGlobalFlags honors --no-cache[=true|false], stops at --, and rejects invalid values (CA-6, D13, D47, I7)", () => {
+  test("extractGlobalFlags honors --no-cache[=true|false], stops at --, and rejects invalid values (CA-6, D8, D13, I7)", () => {
     expect(extractGlobalFlags(argv("track", "abc")).noCache).toBe(false);
     const bare = extractGlobalFlags(argv("track", "abc", "--no-cache"));
     expect(bare.noCache).toBe(true);
@@ -311,7 +311,7 @@ describe("--text flag", () => {
     );
   });
 
-  test("resolves cache status and cache clear subcommands (CA-3, CA-4, D6, D47)", () => {
+  test("resolves cache status and cache clear subcommands (CA-3, CA-4, D6, D8)", () => {
     expect(parseArgs(argv("cache", "status")).command).toBe("cache status");
     expect(parseArgs(argv("cache", "clear")).command).toBe("cache clear");
   });

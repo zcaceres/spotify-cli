@@ -1,5 +1,5 @@
 # Slice 01: Playlist Inspect
-# Covers PL-1, PL-2, PL-3, PL-10 (D1, D2, D5, D6, D7, D10, D13, D32, D33, D34, D38, I1, I2, I3, I7, I8)
+# Covers PL-1, PL-2, PL-3, PL-10 (D1, D2, D5, D6, D7, D10, D13, D32, D33, D34, I1, I2, I3, I7, I8)
 
 # PL-1 & D33 & D34 & I1: Get playlist by URI, legacy user URI, share URL, bare ID, and search query with additional_types=track,episode
 > playlist spotify:playlist:37i9dQZF1DXcBWIGoYBM5M
@@ -45,7 +45,7 @@ next search will return 0 matches
 > playlist "nonexistent playlist"
 error: [3/NOT_FOUND] No playlist found matching "nonexistent playlist"
 
-# PL-2 & D1 & D38 & I1 & I7: List user's playlists with pagination, empty state, and strict bounds
+# PL-2 & D1 & D13 & I1 & I7: List user's playlists with pagination, empty state, and strict bounds
 > playlist-list --limit 20 --offset 0
 {"items":[{"id":"37i9dQZF1DXcBWIGoYBM5M","uri":"spotify:playlist:37i9dQZF1DXcBWIGoYBM5M","name":"Today's Top Hits","description":"Top hits right now","owner":"Spotify","public":true,"collaborative":false,"total":2,"snapshot_id":"snap_pl_1"},{"id":"2xK9mN4pQ8rS1tV5wX7yZ0","uri":"spotify:playlist:2xK9mN4pQ8rS1tV5wX7yZ0","name":"Weekend Mix","description":"","owner":"Alice","public":false,"collaborative":true,"total":12,"snapshot_id":"snap_pl_2"}],"total":2,"limit":20,"offset":0}
 
@@ -75,7 +75,7 @@ error: [1/INVALID_ARGUMENT] --limit must be an integer between 1 and 50
 > playlist-list --offset -1
 error: [1/INVALID_ARGUMENT] --offset must be a non-negative integer
 
-# PL-3 & D6 & D32 & D33 & D34 & D38 & I1 & I2: List playlist items with raw 1-based slots across track, episode, unavailable, and local entries
+# PL-3 & D6 & D13 & D32 & D33 & D34 & I1 & I2: List playlist items with raw 1-based slots across track, episode, unavailable, and local entries
 > spotify playlist mixed
 spotify playlist=mixed
 

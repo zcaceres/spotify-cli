@@ -77,7 +77,7 @@ export function resolveClientId(sources: ClientIdSources): Result<ClientId, Auth
 }
 
 /**
- * Build a PKCE S256 {@link LoginPlan} requesting all 16 required scopes (D11, D19).
+ * Build a PKCE S256 {@link LoginPlan} requesting all 16 required scopes (D11).
  *
  * @param clientId - Resolved Spotify app Client ID.
  * @param pkce - Generated PKCE code verifier and S256 challenge.
@@ -104,7 +104,7 @@ export function startLogin(clientId: ClientId, pkce: PkceChallenge, state: strin
 }
 
 /**
- * Parse a pasted OAuth redirect URL from `stdin` (`--no-browser`) into an {@link OAuthCallback} (D11, D18, D19).
+ * Parse a pasted OAuth redirect URL from `stdin` (`--no-browser`) into an {@link OAuthCallback} (D11).
  *
  * @param rawInput - Raw line read from `stdin`.
  * @returns Parsed {@link OAuthCallback} or an `OAUTH_FAILED` {@link AuthError}.
@@ -149,7 +149,7 @@ export function parseCallbackUrl(rawInput: string): Result<OAuthCallback, AuthEr
 }
 
 /**
- * Validate an incoming {@link OAuthCallback} against the expected CSRF `state` (D11, D18, D19).
+ * Validate an incoming {@link OAuthCallback} against the expected CSRF `state` (D11).
  *
  * @param callback - Raw callback query parameters.
  * @param expectedState - CSRF state sent in the authorize URL.
@@ -281,7 +281,7 @@ export function completeRefresh(rawResponse: unknown, prior: AuthSession, now: D
 }
 
 /**
- * Compute the idempotent {@link LogoutResult} (D17).
+ * Compute the idempotent {@link LogoutResult} (D11).
  *
  * @returns `{ status: "logged_out" }`.
  */

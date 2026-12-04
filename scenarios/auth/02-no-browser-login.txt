@@ -1,4 +1,4 @@
-# AU-4 & D18: --no-browser skips browser and local callback server (even when port 8888 is in use and browser fails)
+# AU-4 & D11: --no-browser skips browser and local callback server (even when port 8888 is in use and browser fails)
 > oauth port-in-use
 next callback bind will fail with EADDRINUSE
 
@@ -35,7 +35,7 @@ Scopes: user-read-playback-state, user-modify-playback-state, user-read-currentl
 > auth-login --no-browser=bogus --client-id my_client_id
 error: [1/INVALID_ARGUMENT] Invalid value for --no-browser: bogus
 
-# AU-4 & D18 & D19 & D20 & I6: Reject empty stdin, bare code, wrong redirect URI, OAuth error, missing state, and CSRF mismatch
+# AU-4 & D11 & I6: Reject empty stdin, bare code, wrong redirect URI, OAuth error, missing state, and CSRF mismatch
 > reset
 the world is back to its fixtures
 

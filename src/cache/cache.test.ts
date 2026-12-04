@@ -42,7 +42,7 @@ const audiobookItem: ItemSummary = {
   authors: "Martin Kleppmann",
 };
 
-describe("cacheKey and parseStoredCache (CA-1, CA-2, D5, D8, D48, I4)", () => {
+describe("cacheKey and parseStoredCache (CA-1, CA-2, D5, D8, I4)", () => {
   it("builds <type>:<id> keys isolating distinct entity types with the same ID", () => {
     expect(cacheKey("track", "abc")).toBe("track:abc");
     expect(cacheKey("album", "abc")).toBe("album:abc");
@@ -85,7 +85,7 @@ describe("cacheKey and parseStoredCache (CA-1, CA-2, D5, D8, D48, I4)", () => {
   });
 });
 
-describe("putCacheEntry and getCacheEntry (CA-1, CA-2, D8, D48, D50, I4)", () => {
+describe("putCacheEntry and getCacheEntry (CA-1, CA-2, D8, I4)", () => {
   it("isolates entries by <type>:<id>, updates accessedAt on hit, and keeps cachedAt fixed for 30-day TTL", () => {
     let cache = putCacheEntry(EMPTY_METADATA_CACHE, trackItem, T0);
     cache = putCacheEntry(cache, albumItem, T0);
@@ -138,7 +138,7 @@ describe("putCacheEntry and getCacheEntry (CA-1, CA-2, D8, D48, D50, I4)", () =>
   });
 });
 
-describe("cacheStatus, clearCache, and formatters (CA-3, CA-4, D1, D47-D49, I1)", () => {
+describe("cacheStatus, clearCache, and formatters (CA-3, CA-4, D1, D8, I1)", () => {
   it("derives empty, ready (with expired count), and corrupted CacheStatus and renders JSON/--text parity", () => {
     const emptyStatus = cacheStatus({ kind: "missing" }, T0, "~/.spotify-cli/cache.json");
     expect(emptyStatus).toEqual({
@@ -201,7 +201,7 @@ describe("cacheStatus, clearCache, and formatters (CA-3, CA-4, D1, D47-D49, I1)"
   });
 });
 
-describe("putCacheEntries and extractNoCacheFlag (CA-1, CA-6, D13, D47, I7)", () => {
+describe("putCacheEntries and extractNoCacheFlag (CA-1, CA-6, D8, D13, I7)", () => {
   it("stores a batch of Item Summaries in one pure update", () => {
     const next = putCacheEntries(EMPTY_METADATA_CACHE, [trackItem, albumItem, audiobookItem], T0);
     expect(Object.keys(next.entries)).toHaveLength(3);

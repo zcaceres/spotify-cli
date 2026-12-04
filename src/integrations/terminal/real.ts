@@ -15,7 +15,7 @@ async function readFirstPipedLine(): Promise<string> {
 }
 
 /**
- * Create a real terminal `stdin` line reader implementing {@link ReadCallbackUrl} for `--no-browser` login (D1, D11, D18).
+ * Create a real terminal `stdin` line reader implementing {@link ReadCallbackUrl} for `--no-browser` login (D1, D11).
  *
  * Prompts on `stderr` only when `stdin` is an interactive TTY; when piped (non-TTY), reads directly from `stdin`
  * without writing non-JSON text to `stderr`.

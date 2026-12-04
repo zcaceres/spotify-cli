@@ -36,7 +36,7 @@ const MetadataCacheSchema = z.object({
 });
 
 /**
- * Parse and validate raw `cache.json` text into a {@link StoredCacheRead} (CA-2, D5, D8, D48).
+ * Parse and validate raw `cache.json` text into a {@link StoredCacheRead} (CA-2, D5, D8).
  *
  * Rejects invalid JSON, unsupported versions (including legacy v1), and malformed entries as `{ kind: "corrupted" }`.
  *
@@ -67,7 +67,7 @@ export function parseStoredCache(raw: string): StoredCacheRead {
 
 /**
  * Look up a single `<type>:<id>` entry in {@link MetadataCache}, honoring the fixed 30-day TTL and
- * updating `accessedAt` on fresh hits for sliding LRU (CA-1, CA-2, D8, D48, D50, I4).
+ * updating `accessedAt` on fresh hits for sliding LRU (CA-1, CA-2, D8, I4).
  *
  * @param data - Current in-memory Metadata Cache snapshot.
  * @param type - Entity type to look up.
@@ -104,7 +104,7 @@ export function getCacheEntry(data: MetadataCache, type: EntityType, id: string,
 
 /**
  * Insert or overwrite an {@link ItemSummary} under `<type>:<id>` and evict least-recently-accessed entries
- * beyond `maxEntries` (default 500) (CA-1, D8, D48, I4).
+ * beyond `maxEntries` (default 500) (CA-1, D8, I4).
  *
  * @param data - Current in-memory Metadata Cache snapshot.
  * @param summary - Normalized Item Summary to store.
@@ -152,7 +152,7 @@ export function putCacheEntry(
 
 /**
  * Insert or overwrite a batch of {@link ItemSummary} values in one pure update, evicting least-recently-accessed
- * entries beyond `maxEntries` (default 500) (CA-1, CA-5, D8, D48, I4).
+ * entries beyond `maxEntries` (default 500) (CA-1, CA-5, D8, I4).
  *
  * @param data - Current in-memory Metadata Cache snapshot.
  * @param summaries - Normalized Item Summaries to store in order.
@@ -175,7 +175,7 @@ export function putCacheEntries(
 }
 
 /**
- * Strip and validate the global `--no-cache[=true|false]` flag from CLI tokens before `--` (CA-6, D13, D47, I7).
+ * Strip and validate the global `--no-cache[=true|false]` flag from CLI tokens before `--` (CA-6, D8, D13, I7).
  *
  * @param rawArgs - Raw command-line tokens.
  * @returns Cleaned tokens and resolved `noCache` boolean, or `INVALID_ARGUMENT` {@link CacheError}.
@@ -218,7 +218,7 @@ export function extractNoCacheFlag(
 }
 
 /**
- * Compute the idempotent `CacheClearResult` for clearing Metadata Cache (CA-4, D8, D12, D48).
+ * Compute the idempotent `CacheClearResult` for clearing Metadata Cache (CA-4, D8, D12).
  *
  * @param stored - Cache file state observed prior to deletion.
  * @returns Clear outcome (`CacheClearResult`) reporting cleared entry count (`0` when missing or corrupted).

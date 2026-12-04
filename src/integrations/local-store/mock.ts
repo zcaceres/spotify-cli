@@ -42,11 +42,11 @@ export type LocalStoreMock = {
   readonly removeTextFile: (path: string) => void;
   /** Read an in-memory UTF-8 text file for `--uris-file`, returning `INVALID_ARGUMENT` if missing. */
   readonly readTextFile: ReadBatchFile;
-  /** Read and validate the in-memory `cache.json` file (CA-1..CA-4, D8, D48). */
+  /** Read and validate the in-memory `cache.json` file (CA-1..CA-4, D8). */
   readonly readCache: ReadMetadataCache;
   /** Persist `cache.json` atomically with `0o600` permissions (CA-1, D8, I4). */
   readonly writeCache: WriteMetadataCache;
-  /** Delete `cache.json` idempotently, failing only when simulated OS failure is queued (CA-4, D48). */
+  /** Delete `cache.json` idempotently, failing only when simulated OS failure is queued (CA-4, D8). */
   readonly deleteCache: DeleteMetadataCache;
   /** Corrupt `cache.json` with invalid JSON for testing corruption recovery. */
   readonly corruptCache: () => void;

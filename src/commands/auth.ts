@@ -125,7 +125,7 @@ export function createAuthCommands(deps: AuthCommandDeps): {
       if (!listener.ok) throw toCliError(listener.error);
 
       deps.writeNotice("waiting_for_login", { url: plan.authorizeUrl });
-      // D18: keep callback server alive even if OS browser launch fails.
+      // D11: keep callback server alive even if OS browser launch fails.
       await deps.openBrowser(plan.authorizeUrl);
 
       const received = await listener.value.wait();
@@ -147,7 +147,7 @@ export function createAuthCommands(deps: AuthCommandDeps): {
     const completed = completeLogin(rawTokens.value, deps.now());
     if (!completed.ok) throw toCliError(completed.error);
 
-    // D20: persist Client Config alongside Auth Session only after token exchange succeeds.
+    // I6: persist Client Config alongside Auth Session only after token exchange succeeds.
     await deps.writeClientConfig({ clientId });
     await deps.writeSession(completed.value.session);
 

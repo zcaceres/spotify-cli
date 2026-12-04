@@ -1,7 +1,7 @@
 # Slice 03: Playlist Item Mutations (add, replace, remove)
-# Covers PL-6, PL-7, PL-8, PL-9 (D1, D3, D7, D9, D10, D12, D13, D32, D33, D34, D35, D36, D38, I1, I3, I5, I7, I8)
+# Covers PL-6, PL-7, PL-8, PL-9 (D1, D3, D7, D9, D10, D12, D13, D32, D33, D34, D36, I1, I3, I5, I7, I8)
 
-# PL-6 & D10 & D12 & D33 & D38 & I1 & I8: Add tracks & episodes combining positional, --uris-file, stdin -, and search-then-act
+# PL-6 & D10 & D12 & D13 & D33 & I1 & I8: Add tracks & episodes combining positional, --uris-file, stdin -, and search-then-act
 > store write-file batch.txt "# comment\n\nhttps://open.spotify.com/episode/512ojhOuo1ktJprKbVcKyQ\n"
 wrote file batch.txt
 
@@ -42,7 +42,7 @@ Added to playlist (105 items, snapshot=snap_add_5):
 POST /playlists/37i9dQZF1DXcBWIGoYBM5M/items (100 uris, position=5)
 POST /playlists/37i9dQZF1DXcBWIGoYBM5M/items (5 uris, position=105)
 
-# PL-7 & D3 & D35 & I5: Replace >100 items via PUT (first 100) + sequential POST chunks, and clear via --clear
+# PL-7 & D3 & D36 & I5: Replace >100 items via PUT (first 100) + sequential POST chunks, and clear via --clear
 > spotify clear-queries
 cleared spotify queries
 
@@ -102,7 +102,7 @@ error: [1/INVALID_ARGUMENT] Invalid --index value: "1.5" (must be a positive 1-b
 > playlist-remove 37i9dQZF1DXcBWIGoYBM5M --match "no such song"
 error: [3/NOT_FOUND] No items matching "no such song" found in playlist
 
-# PL-9 & D7 & D13 & D33 & D34 & D35 & D38 & I3 & I7: Reject invalid targets, incompatible types, unreadable files, empty inputs, --clear conflict, and 0-match search
+# PL-9 & D7 & D13 & D33 & D34 & D36 & I3 & I7: Reject invalid targets, incompatible types, unreadable files, empty inputs, --clear conflict, and 0-match search
 > playlist-add "Today's Top Hits" spotify:track:4cOdK2wGLETKBW3PvgPWqT
 error: [1/INVALID_ARGUMENT] Playlist mutations require a playlist URI, URL, or 22-character ID (got query: "Today's Top Hits")
 

@@ -33,7 +33,7 @@ function getSubcommands(parent: string): Record<string, string> {
 
 /**
  * Strip global `--text[=true|false]` and `--no-cache[=true|false]` flags before `--` and return the cleaned argv
- * plus resolved flags (CA-6, D13, D47, I7).
+ * plus resolved flags (CA-6, D8, D13, I7).
  *
  * @param rawArgv - Full `process.argv` array.
  * @returns Cleaned argv, resolved `isTextMode`, and resolved `noCache`.

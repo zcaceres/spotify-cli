@@ -119,7 +119,7 @@ describe("auth login command", () => {
     }
   });
 
-  test("rejects port conflict with OAUTH_FAILED suggesting --no-browser and leaves config untouched (D20)", async () => {
+  test("rejects port conflict with OAUTH_FAILED suggesting --no-browser and leaves config untouched (I6)", async () => {
     const ctx = setupAuth();
     ctx.callbackServer.failNextBindPortInUse();
 

@@ -49,7 +49,7 @@ function setup(files: Record<string, string> = {}, stdinText = "") {
   return { mock, store, outputs, cmds };
 }
 
-describe("catalog search & core music commands (CL-1..CL-4, D40-D42, D44)", () => {
+describe("catalog search & core music commands (CL-1..CL-4, D2, D6, D10, D13)", () => {
   it("runs multi-type search (including audiobook), track, track find, album, album tracks, artist, and artist albums", async () => {
     const { mock, outputs, cmds } = setup();
 
@@ -135,7 +135,7 @@ describe("catalog search & core music commands (CL-1..CL-4, D40-D42, D44)", () =
   });
 });
 
-describe("shows, episodes, and audiobooks commands (CL-5..CL-7, D40, D42, D45)", () => {
+describe("shows, episodes, and audiobooks commands (CL-5..CL-7, D2, D10)", () => {
   it("fetches show, show episodes, episode, audiobook, and audiobook chapters", async () => {
     const { outputs, cmds } = setup();
 
@@ -236,7 +236,7 @@ describe("library saved lists, followed artists, and 40-URI /me/library mutation
   });
 });
 
-describe("user profile, top items, deprecated endpoints, and error propagation (CL-10..CL-12, D3, D44)", () => {
+describe("user profile, top items, deprecated endpoints, and error propagation (CL-10..CL-12, D3, D13)", () => {
   it("normalizes shorthand --time-range, handles user me, and maps 403/404 to DEPRECATED and 429 to RATE_LIMITED", async () => {
     const { mock, outputs, cmds } = setup();
 
@@ -350,7 +350,7 @@ describe("user profile, top items, deprecated endpoints, and error propagation (
     expect(store.cacheWriteCount()).toBe(writesBefore);
   });
 
-  it("passively warms cache on track features search-then-act so library save skips lookup, and honors --no-cache zero I/O (CA-5, CA-6, D47)", async () => {
+  it("passively warms cache on track features search-then-act so library save skips lookup, and honors --no-cache zero I/O (CA-5, CA-6, D8)", async () => {
     const { mock, store, cmds } = setup();
     await cmds.audioFeaturesCommand(args(["Never Gonna Give You Up"]));
     expect(mock.callCount()).toBe(2); // search + GET /audio-features/{id}

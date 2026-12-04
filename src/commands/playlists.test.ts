@@ -50,7 +50,7 @@ function setup(files: Record<string, string> = {}, stdinText = "") {
   return { mock, store, outputs, cmds };
 }
 
-describe("playlist inspect commands (PL-1, PL-2, PL-3, PL-10, D32-D34, D38)", () => {
+describe("playlist inspect commands (PL-1, PL-2, PL-3, PL-10, D32-D34, D13)", () => {
   it("fetches playlist by URI, share URL, bare ID, and search query with additional_types=track,episode", async () => {
     const { mock, outputs, cmds } = setup();
 
@@ -105,7 +105,7 @@ describe("playlist inspect commands (PL-1, PL-2, PL-3, PL-10, D32-D34, D38)", ()
   });
 });
 
-describe("playlist create & update commands (PL-4, PL-5, D4, D34, D37)", () => {
+describe("playlist create & update commands (PL-4, PL-5, D6, D34, D37)", () => {
   it("creates and updates playlists while rejecting invalid targets and conflicting flags", async () => {
     const { mock, outputs, cmds } = setup();
 
@@ -131,7 +131,7 @@ describe("playlist create & update commands (PL-4, PL-5, D4, D34, D37)", () => {
   });
 });
 
-describe("playlist add, replace, and remove commands (PL-6..PL-9, D32-D36, D38, I5)", () => {
+describe("playlist add, replace, and remove commands (PL-6..PL-9, D13, D32, D33, D34, D36, I5)", () => {
   it("adds >100 items from --uris-file advancing --position per 100-URI chunk, and rejects missing files", async () => {
     const bulk = Array.from({ length: 105 }, (_, i) => `spotify:track:bulk${String(i + 1).padStart(18, "0")}`).join(
       "\n",
@@ -241,7 +241,7 @@ describe("playlist add, replace, and remove commands (PL-6..PL-9, D32-D36, D38, 
     });
   });
 
-  it("maps readStdin failure on '-' batch input to INVALID_ARGUMENT (exit 1) (PL-9, D13, D38)", async () => {
+  it("maps readStdin failure on '-' batch input to INVALID_ARGUMENT (exit 1) (PL-9, D13)", async () => {
     const mock = createSpotifyApiMock();
     const cmds = createPlaylistCommands({
       playlists: mock,
@@ -266,7 +266,7 @@ describe("playlist add, replace, and remove commands (PL-6..PL-9, D32-D36, D38, 
   });
 });
 
-describe("playlist boolean flags with =false (D13, D35, D37, I7)", () => {
+describe("playlist boolean flags with =false (D13, D36, D37, I7)", () => {
   it("does not clear playlist when --clear=false is passed via parseArgs", async () => {
     const { mock, cmds } = setup();
 
@@ -351,7 +351,7 @@ describe("playlist boolean flags with =false (D13, D35, D37, I7)", () => {
   });
 });
 
-describe("playlist error propagation (D9, D13, D16)", () => {
+describe("playlist error propagation (D9, D13)", () => {
   it("preserves ErrorCode.RATE_LIMITED from real-playlists adapter on HTTP 429 failures", async () => {
     const fetch: FetchFn = async () => {
       throw new SpotifyCliError("Rate limited", ExitCode.API, {

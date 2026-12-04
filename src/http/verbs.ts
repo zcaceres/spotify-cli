@@ -9,7 +9,7 @@ import {
 } from "./nouns.ts";
 
 /**
- * Plan whether to retry or fail fast on an HTTP `429 Too Many Requests` response (D9, D16, I5).
+ * Plan whether to retry or fail fast on an HTTP `429 Too Many Requests` response (D9, I5).
  *
  * - Never sleeps after the final failed attempt (`attempt >= MAX_429_ATTEMPTS`).
  * - Fails immediately without sleeping if `Retry-After` exceeds 60 seconds.
@@ -53,7 +53,7 @@ export function planRateLimitRetry(attempt: number, retryAfterHeader: string | u
 
 /**
  * Classify a non-401 HTTP response into either an {@link HttpResponseOutcome} or a typed {@link HttpError}
- * (D9, D13, D16).
+ * (D9, D13).
  *
  * @param status - HTTP status code.
  * @param body - Parsed JSON body when available.

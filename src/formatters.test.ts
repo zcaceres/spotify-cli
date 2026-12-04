@@ -648,7 +648,7 @@ describe("formatPlaylistCreate", () => {
     expect(formatPlaylistCreate(fixtures.playlistCreated)).toBe("Created playlist: Test Playlist");
   });
 
-  test("formats normalized playlist, playlist items, and playlist replace/clear with full parity (D1, D32, D35)", () => {
+  test("formats normalized playlist, playlist items, and playlist replace/clear with full parity (D1, D32, D36)", () => {
     expect(
       formatPlaylistItems({
         items: [
@@ -813,7 +813,7 @@ describe("formatCommandHelp", () => {
   });
 });
 
-// ── Normalized Catalog & Library Formatters (CL-1..CL-12, D1, D40-D45, I1) ──
+// ── Normalized Catalog & Library Formatters (CL-1..CL-12, D1, D2, D6, D10, D13, D43, I1) ──
 
 describe("normalized Catalog & Library formatters", () => {
   test("formats normalized SearchResults including audiobooks", () => {

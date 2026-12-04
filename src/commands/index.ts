@@ -16,7 +16,7 @@ export interface ParsedArgs {
   flags: Record<string, string>;
   /** Flags that appeared more than once. All values collected in order. */
   multiFlags: Record<string, string[]>;
-  /** Global `--no-cache` bypass state set by `src/cli.ts` before dispatch (CA-6, D47). */
+  /** Global `--no-cache` bypass state set by `src/cli.ts` before dispatch (CA-6, D8). */
   noCache?: boolean;
 }
 
@@ -101,7 +101,7 @@ import {
 
 /** Registry of all CLI commands, keyed by command name (space-separated for subcommands). */
 export const commands = new Map<string, CommandDef>([
-  // Auth (D4, D6)
+  // Auth (D6)
   [
     "auth login",
     {
@@ -130,7 +130,7 @@ export const commands = new Map<string, CommandDef>([
     },
   ],
 
-  // Player — canonical `player <subcommand>` group and top-level playback shortcuts (D3, D6, D24)
+  // Player — canonical `player <subcommand>` group and top-level playback shortcuts (D3, D6)
   [
     "player state",
     {
@@ -390,7 +390,7 @@ export const commands = new Map<string, CommandDef>([
     },
   ],
 
-  // Search (CL-1, D40, D44)
+  // Search (CL-1, D2, D13)
   [
     "search",
     {
@@ -402,7 +402,7 @@ export const commands = new Map<string, CommandDef>([
     },
   ],
 
-  // Tracks (CL-2, CL-8, CL-9, CL-11, D42, D43, D44)
+  // Tracks (CL-2, CL-8, CL-9, CL-11, D10, D13, D43)
   [
     "track",
     {
@@ -468,7 +468,7 @@ export const commands = new Map<string, CommandDef>([
     },
   ],
 
-  // Albums (CL-3, CL-8, CL-9, D42, D43, D44)
+  // Albums (CL-3, CL-8, CL-9, D10, D13, D43)
   [
     "album",
     {
@@ -515,7 +515,7 @@ export const commands = new Map<string, CommandDef>([
     },
   ],
 
-  // Artists (CL-4, CL-8, CL-9, D41, D42, D43, D44)
+  // Artists (CL-4, CL-8, CL-9, D6, D10, D13, D43)
   [
     "artist",
     {
@@ -563,7 +563,7 @@ export const commands = new Map<string, CommandDef>([
     },
   ],
 
-  // Shows (CL-5, CL-8, CL-9, D40, D42, D43, D44)
+  // Shows (CL-5, CL-8, CL-9, D2, D10, D13, D43)
   [
     "show",
     {
@@ -610,7 +610,7 @@ export const commands = new Map<string, CommandDef>([
     },
   ],
 
-  // Episodes (CL-6, CL-8, CL-9, D40, D42, D43, D44)
+  // Episodes (CL-6, CL-8, CL-9, D2, D10, D13, D43)
   [
     "episode",
     {
@@ -648,7 +648,7 @@ export const commands = new Map<string, CommandDef>([
     },
   ],
 
-  // Audiobooks (CL-7, CL-8, CL-9, D40, D42, D43, D44)
+  // Audiobooks (CL-7, CL-8, CL-9, D2, D10, D13, D43)
   [
     "audiobook",
     {
@@ -773,7 +773,7 @@ export const commands = new Map<string, CommandDef>([
     },
   ],
 
-  // User — canonical `user <subcommand>` group and top-level shortcuts (CL-10, D41, D43, D44)
+  // User — canonical `user <subcommand>` group and top-level shortcuts (CL-10, D6, D13, D43)
   [
     "user me",
     { handler: meCommand, description: "Current user profile", usage: "spotify user me", textFormat: fmt.formatMe },
@@ -825,7 +825,7 @@ export const commands = new Map<string, CommandDef>([
     },
   ],
 
-  // Metadata Cache (CA-3, CA-4, D6, D8, D47, D48)
+  // Metadata Cache (CA-3, CA-4, D6, D8)
   [
     "cache status",
     {

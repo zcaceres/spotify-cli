@@ -112,7 +112,7 @@ export const authLogin: Command = {
 
     let callback: OAuthCallback;
     if (parsedArgs.value.noBrowser) {
-      // D11 & D18: --no-browser prints authorize URL immediately, skips local server/browser, and reads stdin.
+      // D11: --no-browser prints authorize URL immediately, skips local server/browser, and reads stdin.
       emit(`notice: waiting_for_login ${plan.authorizeUrl}`);
       const rawLine = await world.terminal.readLine();
       if (!rawLine.ok) return err(formatAuthError(rawLine.error));
@@ -124,7 +124,7 @@ export const authLogin: Command = {
       const listener = await world.callbackServer.start(plan.state);
       if (!listener.ok) return err(formatAuthError(listener.error));
 
-      // D11 & D18: print authorize URL immediately before launching browser or waiting for callback.
+      // D11: print authorize URL immediately before launching browser or waiting for callback.
       emit(`notice: waiting_for_login ${plan.authorizeUrl}`);
       await world.browser.open(plan.authorizeUrl);
 
@@ -147,7 +147,7 @@ export const authLogin: Command = {
     const completed = completeLogin(rawTokens.value, world.clock.now());
     if (!completed.ok) return err(formatAuthError(completed.error));
 
-    // D20: persist Client Config alongside Auth Session only after token exchange succeeds.
+    // I6: persist Client Config alongside Auth Session only after token exchange succeeds.
     await world.store.writeClientConfig({ clientId });
     await world.store.writeSession(completed.value.session);
 
@@ -227,7 +227,7 @@ async function sendWith429Retry(
       return err(formatHttpError(plan.error));
     }
 
-    // D9 & D16: emit clean rate_limited notice without Error: prefix and advance simulated Clock.
+    // D9: emit clean rate_limited notice without Error: prefix and advance simulated Clock.
     emit(`notice: rate_limited retry_after_ms=${plan.waitMs}`);
     world.clock.advance({ ms: plan.waitMs });
   }
@@ -257,7 +257,7 @@ export const apiRequest: Command = {
     let response = await sendWith429Retry(session.accessToken, path, world, emit);
     if (!response.ok) return response;
 
-    // AU-8, D11 & D21: reactive refresh and single retry on HTTP 401 (independent of proactive refresh).
+    // AU-8, D11: reactive refresh and single retry on HTTP 401 (independent of proactive refresh).
     if (response.value.status === 401) {
       const refreshed = await refreshAndPersist(session, world);
       if (!refreshed.ok) return refreshed;

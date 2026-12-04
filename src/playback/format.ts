@@ -214,7 +214,7 @@ export function formatPlayHistory(history: PlayHistory, mode: OutputMode): reado
 }
 
 /**
- * Format a {@link TransportResult} in JSON or `--text` mode with full field parity (D1, D24, I1).
+ * Format a {@link TransportResult} in JSON or `--text` mode with full field parity (D1, D6, I1).
  *
  * @param result - Structured transport or transfer result.
  * @param mode - Target output mode.
@@ -277,7 +277,7 @@ function formatSearchedLines(searched: readonly ResolvedMatch[] | undefined): re
 }
 
 /**
- * Format a {@link PlayResult} in JSON or `--text` mode with full field parity (D1, D27, I1, I8).
+ * Format a {@link PlayResult} in JSON or `--text` mode with full field parity (D1, D12, I1, I8).
  *
  * @param result - Structured `play` result.
  * @param mode - Target output mode.
@@ -298,7 +298,7 @@ export function formatPlayResult(result: PlayResult, mode: OutputMode): readonly
 }
 
 /**
- * Format a {@link QueueAddResult} in JSON or `--text` mode with full field parity (D1, D27, I1, I8).
+ * Format a {@link QueueAddResult} in JSON or `--text` mode with full field parity (D1, D12, I1, I8).
  *
  * @param result - Structured `queue add` result.
  * @param mode - Target output mode.

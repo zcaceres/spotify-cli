@@ -1,10 +1,10 @@
 # Catalog & Library — Slice 03: Library & Follow Management
-# Covers CL-8, CL-9, CL-12 (D1, D3, D5, D6, D7, D9, D10, D12, D13, D40, D41, D43, D44, I1, I2, I3, I5, I7, I8)
+# Covers CL-8, CL-9, CL-12 (D1, D2, D3, D5, D6, D7, D9, D10, D12, D13, D43, I1, I2, I3, I5, I7, I8)
 
 > reset
 the world is back to its fixtures
 
-# CL-8 & D1 & D5 & D40 & D41 & D44 & I1 & I2: List saved tracks, albums, shows, episodes, audiobooks, and followed artists
+# CL-8 & D1 & D2 & D5 & D6 & D13 & I1 & I2: List saved tracks, albums, shows, episodes, audiobooks, and followed artists
 > track-saved --limit 10 --offset 0 --text
 Saved tracks (1-1 of 1):
 1. Never Gonna Give You Up - Rick Astley (Whenever You Need Somebody, 3:34) [added=2026-01-05T08:45:00Z] [id=4cOdK2wGLETKBW3PvgPWqT]
@@ -135,7 +135,7 @@ next search will return 0 matches
 > album-save "No Such Album"
 error: [3/NOT_FOUND] No album found matching "No Such Album"
 
-# CL-8 & CL-12: Empty saved lists, malformed payloads, and HTTP/network errors
+# CL-8 & CL-12: Empty saved lists, malformed payloads, and HTTP 429 rate-limit errors
 > spotify catalog empty
 spotify catalog=empty
 

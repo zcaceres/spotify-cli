@@ -2,7 +2,7 @@
  * CLI command handlers for Metadata Cache inspection and cleanup (`cache status`, `cache clear`).
  *
  * Delegates all domain rules to `src/cache/` queries and verbs and wires the real filesystem cache adapter
- * at the edge (CA-3, CA-4, D1, D6, D8, D47-D49, I1, I4, I7).
+ * at the edge (CA-3, CA-4, D1, D6, D8, I1, I4, I7).
  *
  * @module
  */
@@ -97,8 +97,8 @@ export function createCacheCommands(overrides?: Partial<CacheCommandDeps>): Cach
 
 const defaultHandlers = createCacheCommands();
 
-/** Handle `spotify cache status` — inspect Metadata Cache status, counts, TTL, and path (CA-3, D47, D49). */
+/** Handle `spotify cache status` — inspect Metadata Cache status, counts, TTL, and path (CA-3, D8). */
 export const cacheStatusCommand: CommandHandler = defaultHandlers.cacheStatusCommand;
 
-/** Handle `spotify cache clear` — clear the local Metadata Cache idempotently (CA-4, D8, D48). */
+/** Handle `spotify cache clear` — clear the local Metadata Cache idempotently (CA-4, D8). */
 export const cacheClearCommand: CommandHandler = defaultHandlers.cacheClearCommand;

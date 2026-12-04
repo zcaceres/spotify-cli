@@ -96,7 +96,7 @@ describe("validatePlaylistTarget (D7, D34, I3)", () => {
   });
 });
 
-describe("validatePlaylistPagination (D13, D38, I7)", () => {
+describe("validatePlaylistPagination (D13, I7)", () => {
   it("accepts omitted or valid integer limit and offset within bounds", () => {
     expect(validatePlaylistPagination({}, 50)).toEqual({ ok: true, value: {} });
     expect(validatePlaylistPagination({ limit: "50", offset: "0" }, 50)).toEqual({
@@ -403,7 +403,7 @@ describe("playlists formatters JSON and --text parity (D1, I1)", () => {
   });
 });
 
-describe("validateCreatePlaylist & validateUpdatePlaylist (D4, D34, D37, I3, I7)", () => {
+describe("validateCreatePlaylist & validateUpdatePlaylist (D6, D34, D37, I3, I7)", () => {
   it("validates playlist create flags and sets public=false when collaborative is enabled", () => {
     expect(validateCreatePlaylist({ name: "Road Trip", description: "Highway classics", collaborative: true })).toEqual(
       {
@@ -526,7 +526,7 @@ describe("validateCreatePlaylist & validateUpdatePlaylist (D4, D34, D37, I3, I7)
   });
 });
 
-describe("Slice 03 playlist item mutation verbs (D9, D10, D32, D33, D35, D36, D38, I5)", () => {
+describe("Slice 03 playlist item mutation verbs (D9, D10, D13, D32, D33, D36, I5)", () => {
   it("parses batch lines stripping blanks, whitespace, and # comments", () => {
     expect(parseBatchLines("# header\n\n  spotify:track:aaa  \r\n# mid\nspotify:episode:bbb\n   \n")).toEqual([
       "spotify:track:aaa",

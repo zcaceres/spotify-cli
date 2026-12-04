@@ -1,10 +1,10 @@
 # Metadata Cache — Slice 01: Cache Core, Status & Clear
-# Covers CA-1, CA-2, CA-3, CA-4 (D1, D5, D6, D8, D12, D13, D47, D48, D49, I1, I4, I7, I8)
+# Covers CA-1, CA-2, CA-3, CA-4 (D1, D5, D6, D8, D12, D13, I1, I4, I7, I8)
 
 > reset
 the world is back to its fixtures
 
-# CA-3 & D1 & D47 & I1: Initial empty cache status exits 0 in JSON and --text
+# CA-3 & D1 & D8 & I1: Initial empty cache status exits 0 in JSON and --text
 > cache-status
 {"status":"empty","entries":0,"expired_entries":0,"max_entries":500,"ttl_days":30,"path":"~/.spotify-cli/cache.json"}
 
@@ -14,14 +14,14 @@ Entries: 0 / 500 (expired: 0)
 TTL: 30 days
 Path: ~/.spotify-cli/cache.json
 
-# CA-4 & D8 & D48: Idempotent cache-clear when cache is already missing
+# CA-4 & D8: Idempotent cache-clear when cache is already missing
 > cache-clear
 {"status":"cleared","cleared_entries":0}
 
 > cache-clear --text
 Cleared metadata cache (0 entries)
 
-# CA-1 & D8 & D48 & I4: Store entries with same ID under distinct <type>:<id> keys at 0600 permissions
+# CA-1 & D8 & I4: Store entries with same ID under distinct <type>:<id> keys at 0600 permissions
 > cache-put track sharedId00000000000001 "Never Gonna Give You Up" "Rick Astley" "Whenever You Need Somebody"
 {"stored":true,"key":"track:sharedId00000000000001","entries":1}
 
@@ -40,7 +40,7 @@ cache=present mode=0600 entries=2 writes=2
 > cache-get artist sharedId00000000000001
 {"hit":false,"key":"artist:sharedId00000000000001"}
 
-# CA-2 & CA-3 & D8 & D48 & I4: Fixed 30-day TTL — sliding LRU hit at day 20 does NOT extend cachedAt past day 30
+# CA-2 & CA-3 & D8 & I4: Fixed 30-day TTL — sliding LRU hit at day 20 does NOT extend cachedAt past day 30
 > clock advance 20d
 2026-01-25T09:00:00.000Z
 
@@ -59,7 +59,7 @@ Path: ~/.spotify-cli/cache.json
 > cache-get track sharedId00000000000001 --text
 Miss: track:sharedId00000000000001
 
-# CA-1 & D8 & D48: Sliding LRU eviction past 500 entries preserves recently accessed oldest entry
+# CA-1 & D8: Sliding LRU eviction past 500 entries preserves recently accessed oldest entry
 > cache-clear --text
 Cleared metadata cache (2 entries)
 
@@ -81,7 +81,7 @@ Hit: artist:lru_000 -> Artist 0
 > cache-get artist lru_001 --text
 Miss: artist:lru_001
 
-# CA-2 & CA-3 & CA-4 & D5 & D48: Corrupt cache surfaces in cache-status, degrades cleanly on reads/writes, and clears idempotently
+# CA-2 & CA-3 & CA-4 & D5 & D8: Corrupt cache surfaces in cache-status, degrades cleanly on reads/writes, and clears idempotently
 > store corrupt-cache
 corrupted cache.json
 
@@ -103,14 +103,14 @@ Miss: artist:lru_000
 > store inspect-cache
 cache=present mode=0600 entries=1 writes=9
 
-# CA-2 & D48 & I8: Best-effort disk flush failure never fails the command
+# CA-2 & D8 & I8: Best-effort disk flush failure never fails the command
 > store cache-write-fail
 next cache write will fail
 
 > cache-put artist flush_fail_1 "Still Succeeds"
 {"stored":true,"key":"artist:flush_fail_1","entries":2}
 
-# CA-4 & D48 & D13 & I7: Corrupt cache clears with 0 entries; OS delete failure returns API_ERROR; invalid args rejected
+# CA-4 & D8 & D13 & I7: Corrupt cache clears with 0 entries; OS delete failure returns API_ERROR; invalid args rejected
 > store corrupt-cache
 corrupted cache.json
 

@@ -220,7 +220,7 @@ async function runPort<T>(fn: () => Promise<T>): Promise<Result<T, PlaybackError
 }
 
 /**
- * Create the real Spotify Web API playback adapter implementing all `src/playback/` ports (D24–D30).
+ * Create the real Spotify Web API playback adapter implementing all `src/playback/` ports (D6, D12, D13, D25, D26, D28, D29).
  *
  * @param fetch - Authenticated {@link FetchFn} (defaults to {@link defaultFetch}).
  * @returns {@link RealSpotifyPlayback} port implementation.

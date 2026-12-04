@@ -20,7 +20,7 @@ export function cacheKey(type: EntityType, id: string): CacheKey {
 }
 
 /**
- * Derive {@link CacheStatus} from the stored cache read and current Clock time (CA-3, D8, D47, D48, D49).
+ * Derive {@link CacheStatus} from the stored cache read and current Clock time (CA-3, D8).
  *
  * @param stored - Current stored cache state (`missing`, `corrupted`, or `present`).
  * @param nowMs - Current Unix timestamp in milliseconds.

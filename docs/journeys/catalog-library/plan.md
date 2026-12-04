@@ -5,10 +5,9 @@ decisions and invariants live in [`REQUIREMENTS.md`](../../../REQUIREMENTS.md).
 
 ## Sources
 
-- [Existing commands](../../../src/commands/): `search.ts`, `tracks.ts`, `albums.ts`, `user.ts`, `index.ts`.
-- [Existing Spotify API wrappers](../../../src/api/): `search.ts`, `tracks.ts`, `albums.ts`, `user.ts`, `batch.ts`.
-- [Recorded fixtures](../../../fixtures/): `track.json`, `album.json`, `album-tracks.json`, `saved-tracks.json`, `saved-albums.json`, `search-tracks.json`, `search-albums.json`, `search-artists.json`, `search-playlists.json`, `me.json`, `top-tracks.json`, `top-artists.json`, `following.json`, `audio-features-error.json`, `recommendations-error.json`.
-- Design session (2026-11-29): recorded `D40`–`D45`, resolved `U6`.
+Living external contracts behind this journey.
+
+- [Spotify Web API Catalog & Library Reference](https://developer.spotify.com/documentation/web-api/reference/search): `/search`, tracks/albums/artists/shows/episodes/audiobooks/chapters endpoints, `/me/library` 40-URI mutations, `/me/following`, `/me/top/{type}`, and Nov 2024 / Feb 2026 endpoint changes.
 
 ## Contexts, verbs and queries
 
@@ -34,17 +33,16 @@ Every system outside ours is mocked in `src/integrations/<system>/`; world comma
 
 ## Slices
 
-Each slice is one capability, wired through every part of the system (harness commands, verbs, ports, mocks) with a
-scenario. The first is the **tracer bullet**: the narrowest path a user would recognize, and nothing else. Each later
-slice adds one capability.
+Each slice is one capability, wired through every part of the system (harness commands, verbs, ports, mocks) with
+a scenario in `scenarios/catalog-library/` and manual checks in [runbook.md](runbook.md).
 
 ### Done
 
-1. **01: Search & Core Catalog Reads** *(tracer bullet)* — `search` (with null-slot removal), `track`, `track find`, `album`, `album tracks`, `artist`, and `artist albums` (`--include-groups`), including search-then-act resolution, strict pagination, malformed/API/network error mapping, and JSON/`--text` parity. Covers `CL-1`, `CL-2`, `CL-3`, `CL-4`, `CL-12`. ([spec](specs/01-search-and-core-reads/spec.md))
-2. **02: Shows, Episodes & Audiobooks** — `show`, `show episodes`, `episode`, `audiobook`, `audiobook chapters`, plus `audiobook` bucket support in `search`. Covers `CL-1` (`audiobook`), `CL-5`, `CL-6`, `CL-7`, `CL-12`. ([spec](specs/02-shows-episodes-and-audiobooks/spec.md))
-3. **03: Library & Follow Management** — `track|album|show|episode|audiobook saved|save|remove` and `artist following|follow|unfollow` with `--uris-file`, stdin `-`, deduplication, 40-URI `/me/library` chunking (`I5`), cursor pagination (`--after`), and best-effort enrichment (`I8`). Covers `CL-8`, `CL-9`, `CL-12`. ([spec](specs/03-library-and-follow-management/spec.md))
-4. **04: User Profile, Top Items & Deprecated Endpoints** — `user me` (`me`), `user top` (`top <artists|tracks>` with shorthand `--time-range` normalization), `track features`, and `track recommendations` (`403`/`404` → `DEPRECATED`). Covers `CL-10`, `CL-11`, `CL-12`. ([spec](specs/04-user-and-deprecated/spec.md))
-5. **05: Production CLI Wiring & Docs** — Wire `src/integrations/spotify-api/real-catalog.ts`, `src/commands/catalog.ts` (plus thin re-exports in `{search,tracks,albums,user}.ts` and registration in `index.ts`), `src/formatters.ts`, and `docs/commands.md` onto `src/catalog/` with canonical groups and top-level `me`/`top`/`follow`/`unfollow`/`following` shortcuts. Covers `CL-1`–`CL-12`. ([spec](specs/05-cli-wiring/spec.md))
+1. **01: Search & Core Catalog Reads** *(tracer bullet)* — `search` (with null-slot removal), `track`, `track find`, `album`, `album tracks`, `artist`, and `artist albums` (`--include-groups`), including search-then-act resolution, strict pagination, malformed/API/network error mapping, and JSON/`--text` parity. Covers `CL-1`, `CL-2`, `CL-3`, `CL-4`, `CL-12`. (`scenarios/catalog-library/01-search-and-core-reads.txt`)
+2. **02: Shows, Episodes & Audiobooks** — `show`, `show episodes`, `episode`, `audiobook`, `audiobook chapters`, plus `audiobook` bucket support in `search`. Covers `CL-1` (`audiobook`), `CL-5`, `CL-6`, `CL-7`, `CL-12`. (`scenarios/catalog-library/02-shows-episodes-and-audiobooks.txt`)
+3. **03: Library & Follow Management** — `track|album|show|episode|audiobook saved|save|remove` and `artist following|follow|unfollow` with `--uris-file`, stdin `-`, deduplication, 40-URI `/me/library` chunking (`I5`), cursor pagination (`--after`), and best-effort enrichment (`I8`). Covers `CL-8`, `CL-9`, `CL-12`. (`scenarios/catalog-library/03-library-and-follow-management.txt`)
+4. **04: User Profile, Top Items & Deprecated Endpoints** — `user me` (`me`), `user top` (`top <artists|tracks>` with shorthand `--time-range` normalization), `track features`, and `track recommendations` (`403`/`404` → `DEPRECATED`). Covers `CL-10`, `CL-11`, `CL-12`. (`scenarios/catalog-library/04-user-and-deprecated.txt`)
+5. **05: Production CLI Wiring & Docs** — Wire `src/integrations/spotify-api/real-catalog.ts`, `src/commands/catalog.ts` (plus thin re-exports in `{search,tracks,albums,user}.ts` and registration in `index.ts`), `src/formatters.ts`, and `docs/commands.md` onto `src/catalog/` with canonical groups and top-level `me`/`top`/`follow`/`unfollow`/`following` shortcuts. Covers `CL-1`–`CL-12`. ([runbook.md](runbook.md))
 
 ### Next
 
@@ -56,4 +54,4 @@ slice adds one capability.
 - `--market <iso>` override flag (`Not Yet in Scope`, D13).
 - `--all` automatic multi-page pagination (`Not Yet in Scope`, D13).
 - Persistent disk LRU cache (`~/.spotify-cli/cache.json`) — owned by the `cache` journey (D8, I4).
-- Removed Feb 2026 dev-mode artist endpoints (`/artists/{id}/top-tracks`, `/artists/{id}/related-artists`) (D3, D41).
+- Removed Feb 2026 dev-mode artist endpoints (`/artists/{id}/top-tracks`, `/artists/{id}/related-artists`) (D3, D6).
