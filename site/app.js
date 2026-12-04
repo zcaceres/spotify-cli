@@ -1,5 +1,5 @@
 (() => {
-  // Tabbed terminal blocks and tabbed command reference panels
+  // Tabbed terminal blocks and command reference tabs
   for (const block of document.querySelectorAll('[data-tabs]')) {
     const buttons = block.querySelectorAll('[data-tab-target]');
     const panels = block.querySelectorAll('[data-tab-panel]');
@@ -17,7 +17,7 @@
         for (const panel of panels) {
           panel.classList.toggle('is-active', panel.getAttribute('data-tab-panel') === target);
         }
-        if (filenameEl && filename) {
+        if (filenameEl !== null && filename !== null) {
           filenameEl.textContent = filename;
         }
       });
@@ -81,24 +81,13 @@
     if (zachBadge) zachBadge.hidden = true;
   });
 
-  // Scroll-spy active section highlighting
+  // Scroll-spy sidebar highlighting
   const sections = Array.from(document.querySelectorAll('[data-section]'));
   const sidebarLinks = Array.from(document.querySelectorAll('.sidebar-link'));
-  const topLinks = Array.from(document.querySelectorAll('.topbar-nav-link'));
 
   const setActive = (id) => {
     for (const link of sidebarLinks) {
       link.classList.toggle('is-active', link.getAttribute('href') === `#${id}`);
-    }
-    for (const link of topLinks) {
-      const target = link.getAttribute('href');
-      const active =
-        target === `#${id}` ||
-        (target === '#overview' && (id === 'overview' || id === 'quickstart' || id === 'auth' || id === 'output')) ||
-        (target === '#commands' && id === 'commands') ||
-        (target === '#batch' && (id === 'batch' || id === 'cache' || id === 'errors')) ||
-        (target === '#releases' && (id === 'releases' || id === 'migration' || id === 'more-projects'));
-      link.classList.toggle('is-active', active);
     }
   };
 
@@ -120,7 +109,7 @@
           setActive(ordered[0].id);
         }
       },
-      { rootMargin: '-88px 0px -65% 0px', threshold: 0 },
+      { rootMargin: '-84px 0px -65% 0px', threshold: 0 },
     );
 
     for (const section of sections) {
@@ -128,16 +117,16 @@
     }
   }
 
-  // Live GitHub Releases loader
+  // Live GitHub Releases rendered as flat spec-list rows
   const releasesRoot = document.getElementById('releases-list');
   if (releasesRoot) {
     const REPO = 'zcaceres/spotify-cli';
     const platformLabels = {
-      'darwin-arm64': 'macOS (Apple Silicon)',
-      'darwin-x64': 'macOS (Intel)',
-      'linux-x64': 'Linux (x64)',
-      'linux-arm64': 'Linux (ARM64)',
-      'windows-x64': 'Windows (x64)',
+      'darwin-arm64': 'macOS ARM64',
+      'darwin-x64': 'macOS Intel',
+      'linux-x64': 'Linux x64',
+      'linux-arm64': 'Linux ARM64',
+      'windows-x64': 'Windows x64',
     };
 
     const labelFor = (name) => {
@@ -147,7 +136,6 @@
       return name;
     };
 
-    const formatSize = (bytes) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
     const formatDate = (iso) =>
       new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 
@@ -158,65 +146,54 @@
       })
       .then((releases) => {
         if (!Array.isArray(releases) || releases.length === 0) {
-          releasesRoot.innerHTML = `<p class="releases-status">No published releases yet. <a class="footer-link" href="https://github.com/${REPO}/releases" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a></p>`;
+          releasesRoot.innerHTML = `<p class="releases-status">No releases published yet. <a class="footer-link" href="https://github.com/${REPO}/releases" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a></p>`;
           return;
         }
         releasesRoot.textContent = '';
         releases.forEach((rel, index) => {
-          const card = document.createElement('article');
-          card.className = `release-entry${index === 0 ? ' is-latest' : ''}`;
+          const row = document.createElement('div');
+          row.className = 'spec-row';
 
-          const top = document.createElement('div');
-          top.className = 'release-top';
-
-          const name = document.createElement('span');
-          name.className = 'release-name';
-          name.textContent = rel.name || rel.tag_name;
-          if (index === 0 && !rel.prerelease) {
-            const badge = document.createElement('span');
-            badge.className = 'badge-highlight';
-            badge.textContent = 'latest';
-            name.appendChild(badge);
+          const key = document.createElement('span');
+          key.className = 'spec-key';
+          key.textContent = rel.tag_name;
+          if (rel.published_at) {
+            const dateEl = document.createElement('span');
+            dateEl.className = 'release-date-inline';
+            dateEl.textContent = formatDate(rel.published_at);
+            key.appendChild(dateEl);
           }
 
-          const date = document.createElement('time');
-          date.className = 'release-date';
-          date.textContent = rel.published_at ? formatDate(rel.published_at) : '';
-
-          top.append(name, date);
-          card.appendChild(top);
-
+          const desc = document.createElement('div');
+          desc.className = 'spec-desc';
           if (Array.isArray(rel.assets) && rel.assets.length > 0) {
-            const assets = document.createElement('div');
-            assets.className = 'release-assets';
+            const links = document.createElement('div');
+            links.className = 'release-links';
             for (const asset of rel.assets) {
-              const chip = document.createElement('a');
-              chip.className = 'asset-chip';
-              chip.href = asset.browser_download_url;
-              const lbl = document.createElement('span');
-              lbl.textContent = labelFor(asset.name);
-              const size = document.createElement('span');
-              size.className = 'asset-size';
-              size.textContent = formatSize(asset.size);
-              chip.append(lbl, size);
-              assets.appendChild(chip);
+              const a = document.createElement('a');
+              a.className = 'release-asset-link';
+              a.href = asset.browser_download_url;
+              a.textContent = `${labelFor(asset.name)} ↓`;
+              links.appendChild(a);
             }
-            card.appendChild(assets);
+            desc.appendChild(links);
+          } else {
+            desc.textContent = rel.name || rel.tag_name;
           }
 
-          const link = document.createElement('a');
-          link.className = 'release-meta-link';
-          link.href = rel.html_url;
-          link.target = '_blank';
-          link.rel = 'noopener noreferrer';
-          link.textContent = `Release notes on GitHub ↗`;
-          card.appendChild(link);
+          const tag = document.createElement('a');
+          tag.className = 'spec-tag footer-link';
+          tag.href = rel.html_url;
+          tag.target = '_blank';
+          tag.rel = 'noopener noreferrer';
+          tag.textContent = index === 0 ? 'latest ↗' : 'notes ↗';
 
-          releasesRoot.appendChild(card);
+          row.append(key, desc, tag);
+          releasesRoot.appendChild(row);
         });
       })
       .catch(() => {
-        releasesRoot.innerHTML = `<p class="releases-status">Unable to load live releases. <a class="footer-link" href="https://github.com/${REPO}/releases" target="_blank" rel="noopener noreferrer">Download from GitHub Releases ↗</a></p>`;
+        releasesRoot.innerHTML = `<p class="releases-status">Unable to load releases. <a class="footer-link" href="https://github.com/${REPO}/releases" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a></p>`;
       });
   }
 })();
