@@ -1,4 +1,4 @@
-# Spotify CLI (`spotify-cli` v1.0.0)
+# Spotify CLI (`spotify-cli` v1.0.1)
 
 > CLI for the Spotify Web API — PKCE login, playback control, search across music, podcasts, and audiobooks, playlists, library management, batch inputs (`--uris-file`, `stdin -`), and a local 30-day metadata cache. Prints JSON by default or `--text` for the terminal. Ships as standalone binaries for macOS, Linux, and Windows, or runs from source with Bun.
 
@@ -69,7 +69,7 @@ spotify auth logout
 - `--text` (or `--text=true` / `--text=false`): Plain text output for the terminal.
 - `--no-cache` (or `--no-cache=true` / `--no-cache=false`): Skip both cache reads and writes for `~/.spotify-cli/cache.json`.
 - `--`: Stops option parsing so arguments starting with `-` pass through literally.
-- `-h` / `--help` on any command prints usage; `--version` / `-V` prints `1.0.0`.
+- `-h` / `--help` on any command prints usage; `--version` / `-V` prints `1.0.1`.
 
 ## Targets & Batch Inputs
 
