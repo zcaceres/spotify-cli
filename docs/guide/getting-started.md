@@ -2,7 +2,13 @@
 
 ## Installation
 
-### Pre-built binary (recommended)
+### Homebrew (macOS & Linux, recommended)
+
+```bash
+brew install zcaceres/tap/spotify-cli
+```
+
+### Pre-built binary
 
 Download the latest binary from [Releases](/releases), make it executable, and move it to your PATH:
 
@@ -76,16 +82,27 @@ spotify track save "bohemian rhapsody"
 spotify queue add "never gonna give you up"
 ```
 
-Browse your library:
+Browse your library, podcasts, and audiobooks:
 
 ```bash
 spotify track saved --limit 5
 spotify playlist list
+spotify show episodes "Lex Fridman" --limit 5 --text
+spotify audiobook "Atomic Habits" --text
+```
+
+Manage playlists and batch inputs from files or `stdin`:
+
+```bash
+spotify playlist items <playlist-id> --limit 20 --text
+spotify playlist add <playlist-id> --uris-file tracks.txt
+cat tracks.txt | spotify track save -
 ```
 
 Control playback:
 
 ```bash
+spotify player state --text
 spotify pause
 spotify next
 spotify volume 80
@@ -114,6 +131,13 @@ spotify volume 80 --text
 Pass `--no-cache` on any command to bypass reading and writing the local metadata cache (`~/.spotify-cli/cache.json`), or inspect and clear it with `spotify cache status` and `spotify cache clear`.
 
 Errors go to stderr as JSON, or plain text with `--text`. Each includes an [error code](/commands#exit-codes).
+
+## Upgrading from 0.x to 1.0
+
+- **`playlist tracks` → `playlist items`:** Renamed to match Spotify's Feb 2026 `/items` contract (`playlist rename` was removed in favor of `playlist update <id> --name <name>`).
+- **Saved library shape:** `<type> saved` now returns uniform `SavedItem<T>` entries with an `.item` field (for example `.items[].item.name`).
+- **Auth scopes & timestamps:** `auth login` and `auth status` emit `scope` as `string[]` and `expires_at` in Unix milliseconds. Re-run `spotify auth login` to grant the 16th scope (`user-read-playback-position`) for podcast episode progress.
+- **Metadata cache v2:** Legacy v1 `~/.spotify-cli/cache.json` files degrade cleanly to empty and rebuild automatically under `version: 2`.
 
 ## Troubleshooting
 

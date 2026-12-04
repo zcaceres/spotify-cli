@@ -12,7 +12,13 @@ Secure, agent (and human) friendly CLI for playback, search, playlists, and libr
 
 ### Install
 
-Download the latest binary for your platform from [Releases](https://github.com/zcaceres/spotify-cli/releases):
+Install via Homebrew (macOS & Linux):
+
+```bash
+brew install zcaceres/tap/spotify-cli
+```
+
+Or download the latest binary for your platform from [Releases](https://github.com/zcaceres/spotify-cli/releases):
 
 ```bash
 chmod +x spotify-darwin-arm64

@@ -86,7 +86,7 @@ onMounted(async () => {
     </div>
 
     <div v-else-if="releases.length === 0" class="releases-empty">
-      <p>No releases yet. The first release will appear here when <code>v0.1.0</code> is tagged.</p>
+      <p>No releases yet. Releases will appear here once published on GitHub.</p>
       <a :href="`https://github.com/${REPO}/releases`" target="_blank">
         View on GitHub →
       </a>

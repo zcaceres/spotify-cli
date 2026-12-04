@@ -4,16 +4,16 @@ export default defineConfig({
   base: '/',
   srcExclude: ['journeys/**'],
   title: 'Spotify CLI',
-  description: 'A command-line interface for the Spotify API',
+  description: 'Dual-mode JSON and --text CLI for the Spotify Web API — playback, search, podcasts, audiobooks, playlists, and library management.',
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'Spotify CLI' }],
-    ['meta', { property: 'og:description', content: 'Secure, agent-friendly CLI for Spotify' }],
+    ['meta', { property: 'og:description', content: 'Dual-mode JSON & --text CLI for Spotify playback, search, podcasts, audiobooks, playlists, and library management.' }],
     ['meta', { property: 'og:image', content: 'https://spotify-cli.zach.dev/og-image.png' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     ['meta', { name: 'twitter:title', content: 'Spotify CLI' }],
-    ['meta', { name: 'twitter:description', content: 'Secure, agent-friendly CLI for Spotify' }],
+    ['meta', { name: 'twitter:description', content: 'Dual-mode JSON & --text CLI for Spotify playback, search, podcasts, audiobooks, playlists, and library management.' }],
     ['meta', { name: 'twitter:image', content: 'https://spotify-cli.zach.dev/og-image.png' }],
     ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
     ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
@@ -91,6 +91,16 @@ export default defineConfig({
           ],
         },
         {
+          text: 'HTTP Resilience',
+          collapsed: false,
+          items: [
+            { text: 'http/nouns', link: '/api/http/nouns' },
+            { text: 'http/verbs', link: '/api/http/verbs' },
+            { text: 'http/ports', link: '/api/http/ports' },
+            { text: 'http/format', link: '/api/http/format' },
+          ],
+        },
+        {
           text: 'Playback',
           collapsed: false,
           items: [
@@ -99,6 +109,7 @@ export default defineConfig({
             { text: 'playback/ports', link: '/api/playback/ports' },
             { text: 'playback/format', link: '/api/playback/format' },
             { text: 'shared/entity', link: '/api/shared/entity' },
+            { text: 'shared/types', link: '/api/shared/types' },
           ],
         },
         {
