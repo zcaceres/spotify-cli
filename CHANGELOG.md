@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.0] - 2026-12-04
+
+### Breaking Changes
+- **Feb 2026 Spotify Web API contract:** Renamed `playlist tracks` to `playlist items`, removed redundant `playlist rename` (use `playlist update --name`), and migrated playlist mutations to `/playlists/{id}/items` (`POST`, `PUT`, `DELETE` with `{ items: [{ uri }] }`) and library mutations to `/me/library`.
+- **Normalized saved library items:** `<type> saved` commands now return `SavedItem<T>` entries with a uniform `item` field (replacing per-type `track`/`album` wrapper keys) and optional `added_at`.
+- **Metadata Cache v2:** Upgraded `~/.spotify-cli/cache.json` to schema `version: 2` keyed by `<type>:<id>` with a fixed 30-day TTL and 500-entry sliding LRU (legacy v1 cache files degrade cleanly to empty and rebuild automatically).
+- **Auth output shape:** `auth login` and `auth status` now emit `scope` as `string[]` and `expires_at` in Unix milliseconds across JSON and `--text`.
+
+### Added
+- **Full Spotify catalog & library parity (81 commands across 12 groups):** Added `artist` (`artist`, `artist albums`, `artist follow/unfollow/following`), `show` (`show`, `show episodes`, `show saved/save/remove`), `episode` (`episode`, `episode saved/save/remove`), `audiobook` (`audiobook`, `audiobook chapters`, `audiobook saved/save/remove`), `user` (`user me`, `user top`), `player state`, canonical `player <subcommand>` aliases, `playlist replace` (with `--clear`), `cache status`, `cache clear`, and top-level shortcuts (`me`, `top`, `follow`, `unfollow`, `following`).
+- **Global `--no-cache[=true|false]`:** Pure zero-I/O cache bypass honored across all commands, alongside passive cache warming on direct single-item reads and search-then-act queries.
+- **Unified entity resolution & batch inputs:** Every entity reference now accepts `spotify:` URIs (including legacy `spotify:user:<user>:playlist:<id>`), `https://open.spotify.com/...` share URLs, 22-character IDs, and search-then-act queries; all multi-item mutations support `--uris-file` and stdin `-` with automatic 100-URI (playlist) and 40-URI (library) chunking.
+- **Headless auth & resilience:** Added `auth login --no-browser` (paste full redirect URL for CSRF `state` verification), 16 OAuth scopes (including `user-read-playback-position`), reactive `401` single refresh-and-retry, 15s request timeout, bounded `429`-only retries (3 attempts, 1s floor, 60s cap), and dedicated `NO_ACTIVE_DEVICE`, `PREMIUM_REQUIRED`, `OAUTH_FAILED`, `TOKEN_CORRUPTED`, and `DEPRECATED` error codes.
+- **Packaging & quality gates:** Added MIT `LICENSE`, fixture privacy regression tests, fixture validator exit codes, full CI pipeline (`lint`, `typecheck`, `bun test`, harness scenarios, `validate:fixtures`, `docs:build`), and zero-warning TypeDoc + VitePress API docs.
+
+### Fixed
+- Skipped Spotify leading `null` search slots (using `limit: 10`) and unavailable/local playlist slots without crashing or shifting 1-based positions.
+- Enforced strict client-side flag/integer validation (`--flag=false` handling, rejecting dangling non-boolean flags, floats, and negative offsets) and atomic `0o600`/`0o700` file writes with temp-file cleanup on failure.
+- Hardened HTTP `2xx` JSON body error handling, playlist stdin error mapping, malformed `/search` `API_ERROR` propagation, and `--text` field parity across all commands.
+
+### Security
+- Upgraded `zod` to `^4.6.6` (resolving Dependabot alert `#1`).
+- Scrubbed personal PII from `fixtures/` and git history, and isolated all tests from `~/.spotify-cli/`.
+
 ## [0.5.0] - 2026-05-04
 
 ### Added
