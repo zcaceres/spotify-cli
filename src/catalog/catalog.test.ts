@@ -914,6 +914,119 @@ describe("Slice 03: library saved lists, followed artists, and 40-URI mutations 
       value: { items: [], total: 1, limit: 20, offset: 0 },
     });
   });
+
+  it("skips Spotify unavailable null-field entity stubs in saved pages and show episodes while still rejecting malformed payloads (CL-5, CL-8, CL-12, D5, I2)", () => {
+    const unavailableEpisodeStub = {
+      description: null,
+      duration_ms: null,
+      explicit: false,
+      external_urls: {},
+      href: "https://api.spotify.com/v1/episodes/null",
+      html_description: null,
+      id: null,
+      images: [],
+      is_externally_hosted: null,
+      language: null,
+      languages: [],
+      name: null,
+      release_date: "1970-01-01",
+      release_date_precision: "day",
+      resume_point: {},
+      show: { id: null, name: null, description: null, uri: null, type: "show" },
+      type: "episode",
+      uri: null,
+    };
+    const validEpisode = {
+      id: "512ojhOuo1ktJprKbVcKyQ",
+      uri: "spotify:episode:512ojhOuo1ktJprKbVcKyQ",
+      name: "Episode 1: Distributed Systems",
+      description: "Notes",
+      duration_ms: 1800000,
+      release_date: "2026-01-01",
+      explicit: false,
+      show: { id: "4rOoJ6Egrf8K2IrywzwOMk", name: "Systems Podcast" },
+    };
+
+    const savedEpisodes = parseSavedEpisodes({
+      items: [
+        { added_at: "2026-01-05T08:45:00Z", episode: validEpisode },
+        { added_at: "2026-01-04T08:45:00Z", episode: unavailableEpisodeStub },
+      ],
+      total: 2,
+      limit: 20,
+      offset: 0,
+    });
+    expect(savedEpisodes).toEqual({
+      ok: true,
+      value: {
+        items: [
+          {
+            added_at: "2026-01-05T08:45:00Z",
+            item: {
+              id: "512ojhOuo1ktJprKbVcKyQ",
+              uri: "spotify:episode:512ojhOuo1ktJprKbVcKyQ",
+              name: "Episode 1: Distributed Systems",
+              show: "Systems Podcast",
+              description: "Notes",
+              duration_ms: 1800000,
+              release_date: "2026-01-01",
+              explicit: false,
+            },
+          },
+        ],
+        total: 2,
+        limit: 20,
+        offset: 0,
+      },
+    });
+
+    const showEpisodes = parseShowEpisodes({
+      items: [validEpisode, unavailableEpisodeStub],
+      total: 2,
+      limit: 20,
+      offset: 0,
+    });
+    expect(showEpisodes.ok).toBe(true);
+    if (showEpisodes.ok) {
+      expect(showEpisodes.value.items).toHaveLength(1);
+      expect(showEpisodes.value.items[0]?.id).toBe("512ojhOuo1ktJprKbVcKyQ");
+    }
+
+    const savedAudiobooks = parseSavedAudiobooks({
+      items: [{ id: null, uri: null, name: null, type: "audiobook" }],
+      total: 1,
+      limit: 20,
+      offset: 0,
+    });
+    expect(savedAudiobooks).toEqual({
+      ok: true,
+      value: { items: [], total: 1, limit: 20, offset: 0 },
+    });
+
+    // Wrong-type or partial null objects remain rejected as malformed API responses.
+    expect(
+      parseSavedEpisodes({
+        items: [{ added_at: "2026-01-04T08:45:00Z", episode: { id: null, uri: null, name: null, type: "track" } }],
+        total: 1,
+        limit: 20,
+        offset: 0,
+      }),
+    ).toEqual({
+      ok: false,
+      error: { exitCode: 3, code: "API_ERROR", message: "Invalid saved episodes response from Spotify" },
+    });
+    expect(
+      parseSavedEpisodes({
+        items: [{ added_at: "2026-01-04T08:45:00Z", episode: { id: null } }],
+        total: 1,
+        limit: 20,
+        offset: 0,
+      }),
+    ).toEqual({
+      ok: false,
+      error: { exitCode: 3, code: "API_ERROR", message: "Invalid saved episodes response from Spotify" },
+    });
+  });
 });
 
 describe("Slice 04: user profile, top items, audio features, and recommendations (CL-10, CL-11, CL-12, D3, D6, D13)", () => {
