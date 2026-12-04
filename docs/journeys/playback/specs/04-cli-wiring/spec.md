@@ -53,7 +53,7 @@ verification.
     `formatQueue`, `formatRecent`, `formatPlay`, `formatPause`, `formatNext`, `formatPrev`, `formatSeek`,
     `formatVolume`, `formatShuffle`, `formatRepeat`, `formatTransfer`, `formatQueueAdd`) to `src/playback/format.ts`
     for full JSON/`--text` parity (`D1`, `D27`, `D28`, `I1`).
-  - Docs: update `docs/commands.md` and `docs/.vitepress/config.ts` / `docs/_api-index.md` for `player state`,
+  - Docs: update `docs/commands.md`, `site/index.html`, and `site/llms.txt` for `player state`,
     `player <subcommand>`, `--type`, `NO_ACTIVE_DEVICE`, `PREMIUM_REQUIRED`, and `src/playback/` modules (`D14`).
 
 **Out:**

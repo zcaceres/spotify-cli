@@ -1,10 +1,13 @@
 {
+  "name": "Spotify CLI API",
   "entryPoints": ["./src/**/*.ts"],
   "exclude": ["**/*.test.ts", "**/src/test/**"],
-  "out": "./docs/api",
-  "plugin": ["typedoc-plugin-markdown"],
-  "outputFileStrategy": "modules",
+  "out": "./site/api",
   "excludePrivate": true,
   "excludeInternal": true,
-  "readme": "none"
+  "readme": "none",
+  "navigationLinks": {
+    "Docs": "../",
+    "GitHub": "https://github.com/zcaceres/spotify-cli"
+  }
 }

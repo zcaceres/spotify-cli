@@ -67,7 +67,7 @@ bun run harness run <…> --write   # accept what they print now (see The harnes
 bun test                          # bun:test, including every scenario
 bun run typecheck                 # tsc --noEmit
 bun run lint                      # biome check src/ cli/ (bun run lint:fix to fix)
-bun run docs:build                # TypeDoc API docs + VitePress site build
+bun run docs:build                # TypeDoc HTML API docs + static site build
 ```
 
 Run `bun run lint`, `bun run typecheck`, `bun test`, and `bun run harness run scenarios` before calling a change done.

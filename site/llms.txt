@@ -3,6 +3,7 @@
 > CLI for the Spotify Web API — PKCE login, playback control, search across music, podcasts, and audiobooks, playlists, library management, batch inputs (`--uris-file`, `stdin -`), and a local 30-day metadata cache. Prints JSON by default or `--text` for the terminal. Ships as standalone binaries for macOS, Linux, and Windows, or runs from source with Bun.
 
 - Site: https://spotify-cli.zach.dev
+- API Reference: https://spotify-cli.zach.dev/api/
 - Source: https://github.com/zcaceres/spotify-cli
 - Releases: https://github.com/zcaceres/spotify-cli/releases
 - Homebrew: `brew install zcaceres/tap/spotify-cli`

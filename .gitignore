@@ -1,7 +1,5 @@
 node_modules/
 dist/
 .claude/
-docs/.vitepress/cache/
-docs/.vitepress/dist/
-docs/api/
+site/api/
 .playwright-mcp/

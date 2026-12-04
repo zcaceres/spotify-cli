@@ -144,7 +144,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 
 - **Security & Privacy:** Auth tokens, client config, and cache files are stored in `~/.spotify-cli/` (`0o700`) via atomic writes with `0o600` permissions; committed fixtures and tests contain zero personal PII and never touch the user's real `~/.spotify-cli/` directory (D8, D11, D14, I4, I6, I10).
 - **Platforms & Distribution:** Ship standalone compiled Bun binaries with zero runtime dependencies for 5 targets (`darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `windows-x64`), publish updates to the Homebrew tap, derive `VERSION` from `package.json`, and include an MIT `LICENSE` file in the repository root (D14).
-- **Documentation & API Reference:** Every exported function, type, and interface carries TSDoc comments; TypeDoc excludes `*.test.ts` and test fixtures; CLI `--help` usage strings and the VitePress docs site stay aligned with actual commands, flags, exit codes, and error codes (D1, D14).
+- **Documentation & API Reference:** Every exported function, type, and interface carries TSDoc comments; TypeDoc excludes `*.test.ts` and test fixtures and publishes the HTML API reference at `site/api/`; CLI `--help` usage strings, the single-page docs site (`site/`), and `site/llms.txt` stay aligned with actual commands, flags, exit codes, and error codes (D1, D14).
 - **Verification & CI Quality Gates:** CI runs linting (`biome`), typechecking (`tsc --noEmit`), the entire unit and scenario test suite, and fixture validation on every push and pull request (D5, D14).
 
 ## Invariants

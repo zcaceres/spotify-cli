@@ -6,7 +6,7 @@
 
 Secure, agent (and human) friendly CLI for playback, search, playlists, and library management. JSON output. PKCE auth.
 
-**[Documentation](https://spotify-cli.zach.dev/)** · **[Commands](https://spotify-cli.zach.dev/#commands)** · **[llms.txt](https://spotify-cli.zach.dev/llms.txt)** · **[Releases](https://github.com/zcaceres/spotify-cli/releases)**
+**[Documentation](https://spotify-cli.zach.dev/)** · **[Commands](https://spotify-cli.zach.dev/#commands)** · **[API](https://spotify-cli.zach.dev/api/)** · **[llms.txt](https://spotify-cli.zach.dev/llms.txt)** · **[Releases](https://github.com/zcaceres/spotify-cli/releases)**
 
 ## Quick start
 
@@ -66,7 +66,7 @@ spotify cache status --text                          # inspect local metadata ca
 - **Search-then-act & batch inputs** — pass URIs, `open.spotify.com` share URLs, 22-character IDs, natural-language queries, `--uris-file <path>`, or stdin `-`
 - **Enriched output & local LRU cache** — mutations resolve opaque IDs to human/agent-readable metadata cached locally (`~/.spotify-cli/cache.json`, 30-day TTL, `0o600`, `--no-cache` bypass, `cache status` / `cache clear`)
 - **PKCE auth** — no client secret, headless `--no-browser` support, atomic `0o600` token persistence, automatic proactive and 401 token refresh
-- **Structured errors & HTTP resilience** — JSON or `--text` errors to stderr with [error codes](https://spotify-cli.zach.dev/commands#exit-codes), 15s request timeouts, bounded `429` retries, and automatic 40/100-URI batch chunking
+- **Structured errors & HTTP resilience** — JSON or `--text` errors to stderr with [error codes](https://spotify-cli.zach.dev/#cache-resilience), 15s request timeouts, bounded `429` retries, and automatic 40/100-URI batch chunking
 - **Zero config** — standalone compiled binaries with no runtime dependencies
 
 ## Exit codes
