@@ -1,4 +1,5 @@
-import type { ItemSummary, ResolvedMatch } from "../shared/entity.ts";
+import type { ResolvedMatch } from "../shared/entity.ts";
+import { formatMutationItemLines } from "../shared/format.ts";
 import type { OutputMode } from "../shared/types.ts";
 import type {
   Album,
@@ -33,6 +34,79 @@ function appendSearchedLines(lines: string[], searched: readonly ResolvedMatch[]
   for (const item of searched) {
     lines.push(`Searched: "${item.query}" -> ${item.match.name} (${item.match.id})`);
   }
+}
+
+function addedSuffix(addedAt: string | undefined): string {
+  return addedAt !== undefined && addedAt.length > 0 ? ` [added=${addedAt}]` : "";
+}
+
+function formatTrackRow(
+  track: Pick<Track, "id" | "name" | "artists" | "album" | "duration_ms">,
+  addedAt?: string,
+): string {
+  const artists = track.artists.join(", ");
+  const duration = formatDurationMs(track.duration_ms);
+  return `${track.name} - ${artists} (${track.album}, ${duration})${addedSuffix(addedAt)} [id=${track.id}]`;
+}
+
+function formatAlbumRow(
+  album: Pick<Album, "id" | "name" | "artists" | "release_date" | "total_tracks">,
+  addedAt?: string,
+): string {
+  const artists = album.artists.join(", ");
+  return `${album.name} - ${artists} (${album.release_date}, ${album.total_tracks} tracks)${addedSuffix(addedAt)} [id=${album.id}]`;
+}
+
+function formatArtistRow(artist: Pick<Artist, "id" | "name" | "genres" | "followers">): string {
+  const genres = artist.genres.length > 0 ? artist.genres.join(", ") : "none";
+  return `${artist.name} (genres=${genres}, followers=${artist.followers}) [id=${artist.id}]`;
+}
+
+function formatShowRow(show: Pick<Show, "id" | "name" | "publisher" | "total_episodes">, addedAt?: string): string {
+  return `${show.name} - ${show.publisher} (${show.total_episodes} episodes)${addedSuffix(addedAt)} [id=${show.id}]`;
+}
+
+function formatAudiobookRow(
+  audiobook: Pick<Audiobook, "id" | "name" | "authors" | "total_chapters">,
+  options?: { addedAt?: string | undefined; fallbackUnknown?: boolean },
+): string {
+  const authors = options?.fallbackUnknown && audiobook.authors.length === 0 ? "unknown" : audiobook.authors.join(", ");
+  return `${audiobook.name} - ${authors} (${audiobook.total_chapters} chapters)${addedSuffix(options?.addedAt)} [id=${audiobook.id}]`;
+}
+
+function formatCatalogPageLines<T>(
+  page: CatalogPage<T>,
+  mode: OutputMode,
+  options: {
+    readonly emptyMessage: string;
+    readonly emptyPageLabel: string;
+    readonly heading: string;
+    readonly formatItem: (item: T) => string;
+  },
+): readonly string[] {
+  if (mode === "json") {
+    return [JSON.stringify(page)];
+  }
+  if (page.total === 0) {
+    const emptyLines = [options.emptyMessage];
+    appendSearchedLines(emptyLines, page.searched);
+    return emptyLines;
+  }
+  if (page.items.length === 0) {
+    const emptyPageLines = [
+      `No ${options.emptyPageLabel} on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`,
+    ];
+    appendSearchedLines(emptyPageLines, page.searched);
+    return emptyPageLines;
+  }
+  const start = page.offset + 1;
+  const end = page.offset + page.items.length;
+  const lines = [`${options.heading} (${start}-${end} of ${page.total}):`];
+  page.items.forEach((item, index) => {
+    lines.push(`${page.offset + index + 1}. ${options.formatItem(item)}`);
+  });
+  appendSearchedLines(lines, page.searched);
+  return lines;
 }
 
 function appendSearchBucket<T>(
@@ -73,22 +147,9 @@ export function formatSearchResultsLines(results: SearchResults, mode: OutputMod
 
   const lines: string[] = [];
 
-  appendSearchBucket(lines, "Tracks", "tracks", results.tracks, (track) => {
-    const artists = track.artists.join(", ");
-    const duration = formatDurationMs(track.duration_ms);
-    return `${track.name} - ${artists} (${track.album}, ${duration}) [id=${track.id}]`;
-  });
-
-  appendSearchBucket(lines, "Albums", "albums", results.albums, (album) => {
-    const artists = album.artists.join(", ");
-    return `${album.name} - ${artists} (${album.release_date}, ${album.total_tracks} tracks) [id=${album.id}]`;
-  });
-
-  appendSearchBucket(lines, "Artists", "artists", results.artists, (artist) => {
-    const genres = artist.genres.length > 0 ? artist.genres.join(", ") : "none";
-    return `${artist.name} (genres=${genres}, followers=${artist.followers}) [id=${artist.id}]`;
-  });
-
+  appendSearchBucket(lines, "Tracks", "tracks", results.tracks, (track) => formatTrackRow(track));
+  appendSearchBucket(lines, "Albums", "albums", results.albums, (album) => formatAlbumRow(album));
+  appendSearchBucket(lines, "Artists", "artists", results.artists, formatArtistRow);
   appendSearchBucket(
     lines,
     "Playlists",
@@ -96,25 +157,15 @@ export function formatSearchResultsLines(results: SearchResults, mode: OutputMod
     results.playlists,
     (playlist) => `${playlist.name} by ${playlist.owner} (${playlist.total} items) [id=${playlist.id}]`,
   );
-
-  appendSearchBucket(
-    lines,
-    "Shows",
-    "shows",
-    results.shows,
-    (show) => `${show.name} - ${show.publisher} (${show.total_episodes} episodes) [id=${show.id}]`,
-  );
-
+  appendSearchBucket(lines, "Shows", "shows", results.shows, (show) => formatShowRow(show));
   appendSearchBucket(lines, "Episodes", "episodes", results.episodes, (episode) => {
     const duration = formatDurationMs(episode.duration_ms);
     const meta = episode.release_date.length > 0 ? `${episode.release_date}, ${duration}` : duration;
     return `${episode.name} - ${episode.show} (${meta}) [id=${episode.id}]`;
   });
-
-  appendSearchBucket(lines, "Audiobooks", "audiobooks", results.audiobooks, (audiobook) => {
-    const authors = audiobook.authors.join(", ");
-    return `${audiobook.name} - ${authors} (${audiobook.total_chapters} chapters) [id=${audiobook.id}]`;
-  });
+  appendSearchBucket(lines, "Audiobooks", "audiobooks", results.audiobooks, (audiobook) =>
+    formatAudiobookRow(audiobook),
+  );
 
   if (lines.length === 0) {
     return ["No results found"];
@@ -178,29 +229,13 @@ export function formatAlbumLines(album: Album, mode: OutputMode): readonly strin
  * @returns Rendered output lines.
  */
 export function formatAlbumTracksLines(page: CatalogPage<AlbumTrack>, mode: OutputMode): readonly string[] {
-  if (mode === "json") {
-    return [JSON.stringify(page)];
-  }
-  if (page.total === 0) {
-    const emptyLines = ["No tracks in album"];
-    appendSearchedLines(emptyLines, page.searched);
-    return emptyLines;
-  }
-  if (page.items.length === 0) {
-    const emptyPageLines = [`No tracks on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`];
-    appendSearchedLines(emptyPageLines, page.searched);
-    return emptyPageLines;
-  }
-  const start = page.offset + 1;
-  const end = page.offset + page.items.length;
-  const lines = [`Album tracks (${start}-${end} of ${page.total}):`];
-  page.items.forEach((track, index) => {
-    const artists = track.artists.join(", ");
-    const duration = formatDurationMs(track.duration_ms);
-    lines.push(`${page.offset + index + 1}. ${track.name} - ${artists} (${duration}) [id=${track.id}]`);
+  return formatCatalogPageLines(page, mode, {
+    emptyMessage: "No tracks in album",
+    emptyPageLabel: "tracks",
+    heading: "Album tracks",
+    formatItem: (track) =>
+      `${track.name} - ${track.artists.join(", ")} (${formatDurationMs(track.duration_ms)}) [id=${track.id}]`,
   });
-  appendSearchedLines(lines, page.searched);
-  return lines;
 }
 
 /**
@@ -230,30 +265,15 @@ export function formatArtistLines(artist: Artist, mode: OutputMode): readonly st
  * @returns Rendered output lines.
  */
 export function formatArtistAlbumsLines(page: CatalogPage<ArtistAlbum>, mode: OutputMode): readonly string[] {
-  if (mode === "json") {
-    return [JSON.stringify(page)];
-  }
-  if (page.total === 0) {
-    const emptyLines = ["No albums for artist"];
-    appendSearchedLines(emptyLines, page.searched);
-    return emptyLines;
-  }
-  if (page.items.length === 0) {
-    const emptyPageLines = [`No albums on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`];
-    appendSearchedLines(emptyPageLines, page.searched);
-    return emptyPageLines;
-  }
-  const start = page.offset + 1;
-  const end = page.offset + page.items.length;
-  const lines = [`Artist albums (${start}-${end} of ${page.total}):`];
-  page.items.forEach((album, index) => {
-    const heading = album.artists.length > 0 ? `${album.name} - ${album.artists.join(", ")}` : album.name;
-    lines.push(
-      `${page.offset + index + 1}. ${heading} (${album.album_type}, ${album.release_date}, ${album.total_tracks} tracks) [id=${album.id}]`,
-    );
+  return formatCatalogPageLines(page, mode, {
+    emptyMessage: "No albums for artist",
+    emptyPageLabel: "albums",
+    heading: "Artist albums",
+    formatItem: (album) => {
+      const heading = album.artists.length > 0 ? `${album.name} - ${album.artists.join(", ")}` : album.name;
+      return `${heading} (${album.album_type}, ${album.release_date}, ${album.total_tracks} tracks) [id=${album.id}]`;
+    },
   });
-  appendSearchedLines(lines, page.searched);
-  return lines;
 }
 
 /**
@@ -287,31 +307,16 @@ export function formatShowLines(show: Show, mode: OutputMode): readonly string[]
  * @returns Rendered output lines.
  */
 export function formatShowEpisodesLines(page: CatalogPage<Episode>, mode: OutputMode): readonly string[] {
-  if (mode === "json") {
-    return [JSON.stringify(page)];
-  }
-  if (page.total === 0) {
-    const emptyLines = ["No episodes in show"];
-    appendSearchedLines(emptyLines, page.searched);
-    return emptyLines;
-  }
-  if (page.items.length === 0) {
-    const emptyPageLines = [
-      `No episodes on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`,
-    ];
-    appendSearchedLines(emptyPageLines, page.searched);
-    return emptyPageLines;
-  }
-  const start = page.offset + 1;
-  const end = page.offset + page.items.length;
-  const lines = [`Show episodes (${start}-${end} of ${page.total}):`];
-  page.items.forEach((episode, index) => {
-    const duration = formatDurationMs(episode.duration_ms);
-    const meta = episode.release_date.length > 0 ? `${episode.release_date}, ${duration}` : duration;
-    lines.push(`${page.offset + index + 1}. ${episode.name} (${meta}) [id=${episode.id}]`);
+  return formatCatalogPageLines(page, mode, {
+    emptyMessage: "No episodes in show",
+    emptyPageLabel: "episodes",
+    heading: "Show episodes",
+    formatItem: (episode) => {
+      const duration = formatDurationMs(episode.duration_ms);
+      const meta = episode.release_date.length > 0 ? `${episode.release_date}, ${duration}` : duration;
+      return `${episode.name} (${meta}) [id=${episode.id}]`;
+    },
   });
-  appendSearchedLines(lines, page.searched);
-  return lines;
 }
 
 /**
@@ -373,55 +378,12 @@ export function formatAudiobookLines(audiobook: Audiobook, mode: OutputMode): re
  * @returns Rendered output lines.
  */
 export function formatAudiobookChaptersLines(page: CatalogPage<Chapter>, mode: OutputMode): readonly string[] {
-  if (mode === "json") {
-    return [JSON.stringify(page)];
-  }
-  if (page.total === 0) {
-    const emptyLines = ["No chapters in audiobook"];
-    appendSearchedLines(emptyLines, page.searched);
-    return emptyLines;
-  }
-  if (page.items.length === 0) {
-    const emptyPageLines = [
-      `No chapters on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`,
-    ];
-    appendSearchedLines(emptyPageLines, page.searched);
-    return emptyPageLines;
-  }
-  const start = page.offset + 1;
-  const end = page.offset + page.items.length;
-  const lines = [`Audiobook chapters (${start}-${end} of ${page.total}):`];
-  page.items.forEach((chapter, index) => {
-    const duration = formatDurationMs(chapter.duration_ms);
-    lines.push(`${page.offset + index + 1}. ${chapter.name} (${duration}) [id=${chapter.id}]`);
+  return formatCatalogPageLines(page, mode, {
+    emptyMessage: "No chapters in audiobook",
+    emptyPageLabel: "chapters",
+    heading: "Audiobook chapters",
+    formatItem: (chapter) => `${chapter.name} (${formatDurationMs(chapter.duration_ms)}) [id=${chapter.id}]`,
   });
-  appendSearchedLines(lines, page.searched);
-  return lines;
-}
-
-function addedSuffix(addedAt: string | undefined): string {
-  return addedAt !== undefined && addedAt.length > 0 ? ` [added=${addedAt}]` : "";
-}
-
-function formatSummaryLine(summary: ItemSummary): string {
-  switch (summary.type) {
-    case "track":
-      return `${summary.name} - ${summary.artist} (${summary.album})`;
-    case "episode":
-      return `[episode] ${summary.name} - ${summary.show}`;
-    case "album":
-      return `${summary.name} - ${summary.artist}`;
-    case "artist":
-      return summary.name;
-    case "playlist":
-      return `${summary.name} - ${summary.owner}`;
-    case "show":
-      return `${summary.name} - ${summary.publisher}`;
-    case "audiobook":
-      return `${summary.name} - ${summary.authors}`;
-    default:
-      return summary satisfies never;
-  }
 }
 
 /**
@@ -432,23 +394,12 @@ function formatSummaryLine(summary: ItemSummary): string {
  * @returns Rendered output lines.
  */
 export function formatSavedTracksLines(page: CatalogPage<SavedItem<Track>>, mode: OutputMode): readonly string[] {
-  if (mode === "json") return [JSON.stringify(page)];
-  if (page.total === 0) return ["No saved tracks"];
-  if (page.items.length === 0) {
-    return [`No saved tracks on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`];
-  }
-  const start = page.offset + 1;
-  const end = page.offset + page.items.length;
-  const lines = [`Saved tracks (${start}-${end} of ${page.total}):`];
-  page.items.forEach((saved, index) => {
-    const track = saved.item;
-    const artists = track.artists.join(", ");
-    const duration = formatDurationMs(track.duration_ms);
-    lines.push(
-      `${page.offset + index + 1}. ${track.name} - ${artists} (${track.album}, ${duration})${addedSuffix(saved.added_at)} [id=${track.id}]`,
-    );
+  return formatCatalogPageLines(page, mode, {
+    emptyMessage: "No saved tracks",
+    emptyPageLabel: "saved tracks",
+    heading: "Saved tracks",
+    formatItem: (saved) => formatTrackRow(saved.item, saved.added_at),
   });
-  return lines;
 }
 
 /**
@@ -459,22 +410,12 @@ export function formatSavedTracksLines(page: CatalogPage<SavedItem<Track>>, mode
  * @returns Rendered output lines.
  */
 export function formatSavedAlbumsLines(page: CatalogPage<SavedItem<Album>>, mode: OutputMode): readonly string[] {
-  if (mode === "json") return [JSON.stringify(page)];
-  if (page.total === 0) return ["No saved albums"];
-  if (page.items.length === 0) {
-    return [`No saved albums on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`];
-  }
-  const start = page.offset + 1;
-  const end = page.offset + page.items.length;
-  const lines = [`Saved albums (${start}-${end} of ${page.total}):`];
-  page.items.forEach((saved, index) => {
-    const album = saved.item;
-    const artists = album.artists.join(", ");
-    lines.push(
-      `${page.offset + index + 1}. ${album.name} - ${artists} (${album.release_date}, ${album.total_tracks} tracks)${addedSuffix(saved.added_at)} [id=${album.id}]`,
-    );
+  return formatCatalogPageLines(page, mode, {
+    emptyMessage: "No saved albums",
+    emptyPageLabel: "saved albums",
+    heading: "Saved albums",
+    formatItem: (saved) => formatAlbumRow(saved.item, saved.added_at),
   });
-  return lines;
 }
 
 /**
@@ -485,21 +426,12 @@ export function formatSavedAlbumsLines(page: CatalogPage<SavedItem<Album>>, mode
  * @returns Rendered output lines.
  */
 export function formatSavedShowsLines(page: CatalogPage<SavedItem<Show>>, mode: OutputMode): readonly string[] {
-  if (mode === "json") return [JSON.stringify(page)];
-  if (page.total === 0) return ["No saved shows"];
-  if (page.items.length === 0) {
-    return [`No saved shows on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`];
-  }
-  const start = page.offset + 1;
-  const end = page.offset + page.items.length;
-  const lines = [`Saved shows (${start}-${end} of ${page.total}):`];
-  page.items.forEach((saved, index) => {
-    const show = saved.item;
-    lines.push(
-      `${page.offset + index + 1}. ${show.name} - ${show.publisher} (${show.total_episodes} episodes)${addedSuffix(saved.added_at)} [id=${show.id}]`,
-    );
+  return formatCatalogPageLines(page, mode, {
+    emptyMessage: "No saved shows",
+    emptyPageLabel: "saved shows",
+    heading: "Saved shows",
+    formatItem: (saved) => formatShowRow(saved.item, saved.added_at),
   });
-  return lines;
 }
 
 /**
@@ -510,22 +442,18 @@ export function formatSavedShowsLines(page: CatalogPage<SavedItem<Show>>, mode: 
  * @returns Rendered output lines.
  */
 export function formatSavedEpisodesLines(page: CatalogPage<SavedItem<Episode>>, mode: OutputMode): readonly string[] {
-  if (mode === "json") return [JSON.stringify(page)];
-  if (page.total === 0) return ["No saved episodes"];
-  if (page.items.length === 0) {
-    return [`No saved episodes on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`];
-  }
-  const start = page.offset + 1;
-  const end = page.offset + page.items.length;
-  const lines = [`Saved episodes (${start}-${end} of ${page.total}):`];
-  page.items.forEach((saved, index) => {
-    const episode = saved.item;
-    const heading = episode.show !== undefined ? `${episode.name} - ${episode.show}` : episode.name;
-    const duration = formatDurationMs(episode.duration_ms);
-    const meta = episode.release_date.length > 0 ? `${episode.release_date}, ${duration}` : duration;
-    lines.push(`${page.offset + index + 1}. ${heading} (${meta})${addedSuffix(saved.added_at)} [id=${episode.id}]`);
+  return formatCatalogPageLines(page, mode, {
+    emptyMessage: "No saved episodes",
+    emptyPageLabel: "saved episodes",
+    heading: "Saved episodes",
+    formatItem: (saved) => {
+      const episode = saved.item;
+      const heading = episode.show !== undefined ? `${episode.name} - ${episode.show}` : episode.name;
+      const duration = formatDurationMs(episode.duration_ms);
+      const meta = episode.release_date.length > 0 ? `${episode.release_date}, ${duration}` : duration;
+      return `${heading} (${meta})${addedSuffix(saved.added_at)} [id=${episode.id}]`;
+    },
   });
-  return lines;
 }
 
 /**
@@ -539,22 +467,12 @@ export function formatSavedAudiobooksLines(
   page: CatalogPage<SavedItem<Audiobook>>,
   mode: OutputMode,
 ): readonly string[] {
-  if (mode === "json") return [JSON.stringify(page)];
-  if (page.total === 0) return ["No saved audiobooks"];
-  if (page.items.length === 0) {
-    return [`No saved audiobooks on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`];
-  }
-  const start = page.offset + 1;
-  const end = page.offset + page.items.length;
-  const lines = [`Saved audiobooks (${start}-${end} of ${page.total}):`];
-  page.items.forEach((saved, index) => {
-    const audiobook = saved.item;
-    const authors = audiobook.authors.length > 0 ? audiobook.authors.join(", ") : "unknown";
-    lines.push(
-      `${page.offset + index + 1}. ${audiobook.name} - ${authors} (${audiobook.total_chapters} chapters)${addedSuffix(saved.added_at)} [id=${audiobook.id}]`,
-    );
+  return formatCatalogPageLines(page, mode, {
+    emptyMessage: "No saved audiobooks",
+    emptyPageLabel: "saved audiobooks",
+    heading: "Saved audiobooks",
+    formatItem: (saved) => formatAudiobookRow(saved.item, { addedAt: saved.added_at, fallbackUnknown: true }),
   });
-  return lines;
 }
 
 /**
@@ -573,8 +491,7 @@ export function formatFollowedArtistsLines(page: FollowedArtistsPage, mode: Outp
   }
   const lines = [`Followed artists (${page.items.length} of ${page.total}${cursorPart}):`];
   page.items.forEach((artist, index) => {
-    const genres = artist.genres.length > 0 ? artist.genres.join(", ") : "none";
-    lines.push(`${index + 1}. ${artist.name} (genres=${genres}, followers=${artist.followers}) [id=${artist.id}]`);
+    lines.push(`${index + 1}. ${formatArtistRow(artist)}`);
   });
   return lines;
 }
@@ -607,18 +524,7 @@ export function formatLibraryMutationLines(result: LibraryMutationResult, mode: 
       return result.status satisfies never;
   }
 
-  const lines = [heading];
-  if (result.items !== undefined && result.items.length > 0) {
-    result.items.forEach((summary, index) => {
-      lines.push(`${index + 1}. ${formatSummaryLine(summary)}`);
-    });
-  } else if (result.uris.length <= 10) {
-    result.uris.forEach((uri, index) => {
-      lines.push(`${index + 1}. ${uri}`);
-    });
-  } else {
-    lines.push(`${result.uris.length} URIs`);
-  }
+  const lines = [heading, ...formatMutationItemLines(result.items, result.uris)];
   appendSearchedLines(lines, result.searched);
   return lines;
 }
@@ -654,39 +560,20 @@ export function formatUserProfileLines(profile: UserProfile, mode: OutputMode): 
 export function formatTopItemsLines(page: TopItemsPage, mode: OutputMode): readonly string[] {
   if (mode === "json") return [JSON.stringify(page)];
   switch (page.type) {
-    case "tracks": {
-      if (page.total === 0) return ["No top tracks"];
-      if (page.items.length === 0) {
-        return [`No top tracks on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`];
-      }
-      const start = page.offset + 1;
-      const end = page.offset + page.items.length;
-      const lines = [`Top tracks (${start}-${end} of ${page.total}):`];
-      page.items.forEach((track, index) => {
-        const artists = track.artists.join(", ");
-        const duration = formatDurationMs(track.duration_ms);
-        lines.push(
-          `${page.offset + index + 1}. ${track.name} - ${artists} (${track.album}, ${duration}) [id=${track.id}]`,
-        );
+    case "tracks":
+      return formatCatalogPageLines(page, "text", {
+        emptyMessage: "No top tracks",
+        emptyPageLabel: "top tracks",
+        heading: "Top tracks",
+        formatItem: (track) => formatTrackRow(track),
       });
-      return lines;
-    }
-    case "artists": {
-      if (page.total === 0) return ["No top artists"];
-      if (page.items.length === 0) {
-        return [`No top artists on this page (total=${page.total}, offset=${page.offset}, limit=${page.limit})`];
-      }
-      const start = page.offset + 1;
-      const end = page.offset + page.items.length;
-      const lines = [`Top artists (${start}-${end} of ${page.total}):`];
-      page.items.forEach((artist, index) => {
-        const genres = artist.genres.length > 0 ? artist.genres.join(", ") : "none";
-        lines.push(
-          `${page.offset + index + 1}. ${artist.name} (genres=${genres}, followers=${artist.followers}) [id=${artist.id}]`,
-        );
+    case "artists":
+      return formatCatalogPageLines(page, "text", {
+        emptyMessage: "No top artists",
+        emptyPageLabel: "top artists",
+        heading: "Top artists",
+        formatItem: formatArtistRow,
       });
-      return lines;
-    }
     default:
       return page satisfies never;
   }
@@ -724,9 +611,7 @@ export function formatRecommendationsLines(recommendations: Recommendations, mod
   if (recommendations.tracks.length === 0) return ["No recommendations"];
   const lines = [`Recommendations (${recommendations.tracks.length} tracks):`];
   recommendations.tracks.forEach((track, index) => {
-    const artists = track.artists.join(", ");
-    const duration = formatDurationMs(track.duration_ms);
-    lines.push(`${index + 1}. ${track.name} - ${artists} (${track.album}, ${duration}) [id=${track.id}]`);
+    lines.push(`${index + 1}. ${formatTrackRow(track)}`);
   });
   return lines;
 }

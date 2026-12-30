@@ -99,6 +99,189 @@ import {
   playlistUpdateCommand,
 } from "./playlists.js";
 
+function shortcutOf(def: CommandDef, canonicalPrefix: string): CommandDef {
+  return {
+    ...def,
+    ...(def.usage !== undefined ? { usage: def.usage.replace(`spotify ${canonicalPrefix} `, "spotify ") } : {}),
+  };
+}
+
+const playerShortcutSpecs: readonly (readonly [string, CommandDef])[] = [
+  [
+    "now",
+    {
+      handler: nowCommand,
+      description: "Currently playing track, episode, or ad",
+      usage: "spotify player now",
+      textFormat: fmt.formatNow,
+    },
+  ],
+  [
+    "play",
+    {
+      handler: playCommand,
+      description: "Start or resume playback",
+      usage:
+        "spotify player play [<target>] [--uri <uri>] [--context <uri>] [--type <type>] [--device <id>] [--offset <n>] [--position <ms>]",
+      textFormat: fmt.formatPlay,
+    },
+  ],
+  [
+    "pause",
+    {
+      handler: pauseCommand,
+      description: "Pause playback",
+      usage: "spotify player pause [--device <id>]",
+      textFormat: fmt.formatPause,
+    },
+  ],
+  [
+    "next",
+    {
+      handler: nextCommand,
+      description: "Skip to next item",
+      usage: "spotify player next [--device <id>]",
+      textFormat: fmt.formatNext,
+    },
+  ],
+  [
+    "prev",
+    {
+      handler: prevCommand,
+      description: "Skip to previous item",
+      usage: "spotify player prev [--device <id>]",
+      textFormat: fmt.formatPrev,
+    },
+  ],
+  [
+    "seek",
+    {
+      handler: seekCommand,
+      description: "Seek to position (ms)",
+      usage: "spotify player seek <ms> [--device <id>]",
+      textFormat: fmt.formatSeek,
+    },
+  ],
+  [
+    "volume",
+    {
+      handler: volumeCommand,
+      description: "Set volume (0-100)",
+      usage: "spotify player volume <0-100> [--device <id>]",
+      textFormat: fmt.formatVolume,
+    },
+  ],
+  [
+    "shuffle",
+    {
+      handler: shuffleCommand,
+      description: "Toggle shuffle (on|off)",
+      usage: "spotify player shuffle <on|off> [--device <id>]",
+      textFormat: fmt.formatShuffle,
+    },
+  ],
+  [
+    "repeat",
+    {
+      handler: repeatCommand,
+      description: "Set repeat mode (off|track|context)",
+      usage: "spotify player repeat <off|track|context> [--device <id>]",
+      textFormat: fmt.formatRepeat,
+    },
+  ],
+  [
+    "queue",
+    {
+      handler: queueCommand,
+      description: "Show playback queue",
+      usage: "spotify player queue",
+      textFormat: fmt.formatQueue,
+    },
+  ],
+  [
+    "queue add",
+    {
+      handler: queueAddCommand,
+      description: "Add track or episode to queue",
+      usage: "spotify player queue add <target> [--type track|episode] [--device <id>]",
+      textFormat: fmt.formatQueueAdd,
+    },
+  ],
+  [
+    "devices",
+    {
+      handler: devicesCommand,
+      description: "List available devices",
+      usage: "spotify player devices",
+      textFormat: fmt.formatDevices,
+    },
+  ],
+  [
+    "transfer",
+    {
+      handler: transferCommand,
+      description: "Transfer playback to device",
+      usage: "spotify player transfer <device_id> [--play[=true|false]]",
+      textFormat: fmt.formatTransfer,
+    },
+  ],
+  [
+    "recent",
+    {
+      handler: recentCommand,
+      description: "Recently played tracks",
+      usage: "spotify player recent [--limit N] [--after <ms>] [--before <ms>]",
+      textFormat: fmt.formatRecent,
+    },
+  ],
+];
+
+const artistFollowShortcutSpecs: readonly (readonly [string, CommandDef])[] = [
+  [
+    "following",
+    {
+      handler: followingCommand,
+      description: "List followed artists",
+      usage: "spotify artist following [--limit <1-50>] [--after <artist_id>]",
+      textFormat: fmt.formatFollowing,
+    },
+  ],
+  [
+    "follow",
+    {
+      handler: followCommand,
+      description: "Follow artists",
+      usage: "spotify artist follow [<id|uri|url|query>...] [--uris-file <path>] [-]",
+      textFormat: fmt.formatFollow,
+    },
+  ],
+  [
+    "unfollow",
+    {
+      handler: unfollowCommand,
+      description: "Unfollow artists",
+      usage: "spotify artist unfollow [<id|uri|url|query>...] [--uris-file <path>] [-]",
+      textFormat: fmt.formatUnfollow,
+    },
+  ],
+];
+
+const userShortcutSpecs: readonly (readonly [string, CommandDef])[] = [
+  [
+    "me",
+    { handler: meCommand, description: "Current user profile", usage: "spotify user me", textFormat: fmt.formatMe },
+  ],
+  [
+    "top",
+    {
+      handler: topCommand,
+      description: "Top artists or tracks",
+      usage: "spotify user top <artists|tracks> [--time-range short|medium|long] [--limit <1-50>] [--offset <n>]",
+      textFormat: fmt.formatTop,
+    },
+  ],
+];
+
 /** Registry of all CLI commands, keyed by command name (space-separated for subcommands). */
 export const commands = new Map<string, CommandDef>([
   // Auth (D6)
@@ -140,255 +323,8 @@ export const commands = new Map<string, CommandDef>([
       textFormat: fmt.formatPlaybackState,
     },
   ],
-  [
-    "player now",
-    {
-      handler: nowCommand,
-      description: "Currently playing track, episode, or ad",
-      usage: "spotify player now",
-      textFormat: fmt.formatNow,
-    },
-  ],
-  [
-    "player play",
-    {
-      handler: playCommand,
-      description: "Start or resume playback",
-      usage:
-        "spotify player play [<target>] [--uri <uri>] [--context <uri>] [--type <type>] [--device <id>] [--offset <n>] [--position <ms>]",
-      textFormat: fmt.formatPlay,
-    },
-  ],
-  [
-    "player pause",
-    {
-      handler: pauseCommand,
-      description: "Pause playback",
-      usage: "spotify player pause [--device <id>]",
-      textFormat: fmt.formatPause,
-    },
-  ],
-  [
-    "player next",
-    {
-      handler: nextCommand,
-      description: "Skip to next item",
-      usage: "spotify player next [--device <id>]",
-      textFormat: fmt.formatNext,
-    },
-  ],
-  [
-    "player prev",
-    {
-      handler: prevCommand,
-      description: "Skip to previous item",
-      usage: "spotify player prev [--device <id>]",
-      textFormat: fmt.formatPrev,
-    },
-  ],
-  [
-    "player seek",
-    {
-      handler: seekCommand,
-      description: "Seek to position (ms)",
-      usage: "spotify player seek <ms> [--device <id>]",
-      textFormat: fmt.formatSeek,
-    },
-  ],
-  [
-    "player volume",
-    {
-      handler: volumeCommand,
-      description: "Set volume (0-100)",
-      usage: "spotify player volume <0-100> [--device <id>]",
-      textFormat: fmt.formatVolume,
-    },
-  ],
-  [
-    "player shuffle",
-    {
-      handler: shuffleCommand,
-      description: "Toggle shuffle (on|off)",
-      usage: "spotify player shuffle <on|off> [--device <id>]",
-      textFormat: fmt.formatShuffle,
-    },
-  ],
-  [
-    "player repeat",
-    {
-      handler: repeatCommand,
-      description: "Set repeat mode (off|track|context)",
-      usage: "spotify player repeat <off|track|context> [--device <id>]",
-      textFormat: fmt.formatRepeat,
-    },
-  ],
-  [
-    "player queue",
-    {
-      handler: queueCommand,
-      description: "Show playback queue",
-      usage: "spotify player queue",
-      textFormat: fmt.formatQueue,
-    },
-  ],
-  [
-    "player queue add",
-    {
-      handler: queueAddCommand,
-      description: "Add track or episode to queue",
-      usage: "spotify player queue add <target> [--type track|episode] [--device <id>]",
-      textFormat: fmt.formatQueueAdd,
-    },
-  ],
-  [
-    "player devices",
-    {
-      handler: devicesCommand,
-      description: "List available devices",
-      usage: "spotify player devices",
-      textFormat: fmt.formatDevices,
-    },
-  ],
-  [
-    "player transfer",
-    {
-      handler: transferCommand,
-      description: "Transfer playback to device",
-      usage: "spotify player transfer <device_id> [--play[=true|false]]",
-      textFormat: fmt.formatTransfer,
-    },
-  ],
-  [
-    "player recent",
-    {
-      handler: recentCommand,
-      description: "Recently played tracks",
-      usage: "spotify player recent [--limit N] [--after <ms>] [--before <ms>]",
-      textFormat: fmt.formatRecent,
-    },
-  ],
-  [
-    "now",
-    {
-      handler: nowCommand,
-      description: "Currently playing track, episode, or ad",
-      usage: "spotify now",
-      textFormat: fmt.formatNow,
-    },
-  ],
-  [
-    "play",
-    {
-      handler: playCommand,
-      description: "Start or resume playback",
-      usage:
-        "spotify play [<target>] [--uri <uri>] [--context <uri>] [--type <type>] [--device <id>] [--offset <n>] [--position <ms>]",
-      textFormat: fmt.formatPlay,
-    },
-  ],
-  [
-    "pause",
-    {
-      handler: pauseCommand,
-      description: "Pause playback",
-      usage: "spotify pause [--device <id>]",
-      textFormat: fmt.formatPause,
-    },
-  ],
-  [
-    "next",
-    {
-      handler: nextCommand,
-      description: "Skip to next item",
-      usage: "spotify next [--device <id>]",
-      textFormat: fmt.formatNext,
-    },
-  ],
-  [
-    "prev",
-    {
-      handler: prevCommand,
-      description: "Skip to previous item",
-      usage: "spotify prev [--device <id>]",
-      textFormat: fmt.formatPrev,
-    },
-  ],
-  [
-    "seek",
-    {
-      handler: seekCommand,
-      description: "Seek to position (ms)",
-      usage: "spotify seek <ms> [--device <id>]",
-      textFormat: fmt.formatSeek,
-    },
-  ],
-  [
-    "volume",
-    {
-      handler: volumeCommand,
-      description: "Set volume (0-100)",
-      usage: "spotify volume <0-100> [--device <id>]",
-      textFormat: fmt.formatVolume,
-    },
-  ],
-  [
-    "shuffle",
-    {
-      handler: shuffleCommand,
-      description: "Toggle shuffle (on|off)",
-      usage: "spotify shuffle <on|off> [--device <id>]",
-      textFormat: fmt.formatShuffle,
-    },
-  ],
-  [
-    "repeat",
-    {
-      handler: repeatCommand,
-      description: "Set repeat mode (off|track|context)",
-      usage: "spotify repeat <off|track|context> [--device <id>]",
-      textFormat: fmt.formatRepeat,
-    },
-  ],
-  [
-    "queue",
-    { handler: queueCommand, description: "Show playback queue", usage: "spotify queue", textFormat: fmt.formatQueue },
-  ],
-  [
-    "queue add",
-    {
-      handler: queueAddCommand,
-      description: "Add track or episode to queue",
-      usage: "spotify queue add <target> [--type track|episode] [--device <id>]",
-      textFormat: fmt.formatQueueAdd,
-    },
-  ],
-  [
-    "devices",
-    {
-      handler: devicesCommand,
-      description: "List available devices",
-      usage: "spotify devices",
-      textFormat: fmt.formatDevices,
-    },
-  ],
-  [
-    "transfer",
-    {
-      handler: transferCommand,
-      description: "Transfer playback to device",
-      usage: "spotify transfer <device_id> [--play[=true|false]]",
-      textFormat: fmt.formatTransfer,
-    },
-  ],
-  [
-    "recent",
-    {
-      handler: recentCommand,
-      description: "Recently played tracks",
-      usage: "spotify recent [--limit N] [--after <ms>] [--before <ms>]",
-      textFormat: fmt.formatRecent,
-    },
-  ],
+  ...playerShortcutSpecs.map(([name, def]): [string, CommandDef] => [`player ${name}`, def]),
+  ...playerShortcutSpecs.map(([name, def]): [string, CommandDef] => [name, shortcutOf(def, "player")]),
 
   // Search (CL-1, D2, D13)
   [
@@ -535,33 +471,7 @@ export const commands = new Map<string, CommandDef>([
       textFormat: fmt.formatArtistAlbums,
     },
   ],
-  [
-    "artist following",
-    {
-      handler: followingCommand,
-      description: "List followed artists",
-      usage: "spotify artist following [--limit <1-50>] [--after <artist_id>]",
-      textFormat: fmt.formatFollowing,
-    },
-  ],
-  [
-    "artist follow",
-    {
-      handler: followCommand,
-      description: "Follow artists",
-      usage: "spotify artist follow [<id|uri|url|query>...] [--uris-file <path>] [-]",
-      textFormat: fmt.formatFollow,
-    },
-  ],
-  [
-    "artist unfollow",
-    {
-      handler: unfollowCommand,
-      description: "Unfollow artists",
-      usage: "spotify artist unfollow [<id|uri|url|query>...] [--uris-file <path>] [-]",
-      textFormat: fmt.formatUnfollow,
-    },
-  ],
+  ...artistFollowShortcutSpecs.map(([name, def]): [string, CommandDef] => [`artist ${name}`, def]),
 
   // Shows (CL-5, CL-8, CL-9, D2, D10, D13, D43)
   [
@@ -774,56 +684,9 @@ export const commands = new Map<string, CommandDef>([
   ],
 
   // User — canonical `user <subcommand>` group and top-level shortcuts (CL-10, D6, D13, D43)
-  [
-    "user me",
-    { handler: meCommand, description: "Current user profile", usage: "spotify user me", textFormat: fmt.formatMe },
-  ],
-  [
-    "user top",
-    {
-      handler: topCommand,
-      description: "Top artists or tracks",
-      usage: "spotify user top <artists|tracks> [--time-range short|medium|long] [--limit <1-50>] [--offset <n>]",
-      textFormat: fmt.formatTop,
-    },
-  ],
-  ["me", { handler: meCommand, description: "Current user profile", usage: "spotify me", textFormat: fmt.formatMe }],
-  [
-    "top",
-    {
-      handler: topCommand,
-      description: "Top artists or tracks",
-      usage: "spotify top <artists|tracks> [--time-range short|medium|long] [--limit <1-50>] [--offset <n>]",
-      textFormat: fmt.formatTop,
-    },
-  ],
-  [
-    "following",
-    {
-      handler: followingCommand,
-      description: "List followed artists",
-      usage: "spotify following [--limit <1-50>] [--after <artist_id>]",
-      textFormat: fmt.formatFollowing,
-    },
-  ],
-  [
-    "follow",
-    {
-      handler: followCommand,
-      description: "Follow artists",
-      usage: "spotify follow [<id|uri|url|query>...] [--uris-file <path>] [-]",
-      textFormat: fmt.formatFollow,
-    },
-  ],
-  [
-    "unfollow",
-    {
-      handler: unfollowCommand,
-      description: "Unfollow artists",
-      usage: "spotify unfollow [<id|uri|url|query>...] [--uris-file <path>] [-]",
-      textFormat: fmt.formatUnfollow,
-    },
-  ],
+  ...userShortcutSpecs.map(([name, def]): [string, CommandDef] => [`user ${name}`, def]),
+  ...userShortcutSpecs.map(([name, def]): [string, CommandDef] => [name, shortcutOf(def, "user")]),
+  ...artistFollowShortcutSpecs.map(([name, def]): [string, CommandDef] => [name, shortcutOf(def, "artist")]),
 
   // Metadata Cache (CA-3, CA-4, D6, D8)
   [
