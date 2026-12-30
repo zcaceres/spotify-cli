@@ -1184,4 +1184,32 @@ describe("Slice 04: user profile, top items, audio features, and recommendations
     expect(parseAudioFeatures({ broken: true }).ok).toBe(false);
     expect(parseRecommendations({ broken: true }).ok).toBe(false);
   });
+
+  it("rejects whitespace-padded integers in catalog pagination (D13, I7)", () => {
+    expect(validateCatalogPagination({ limit: " 10 " })).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "--limit must be an integer between 1 and 50" },
+    });
+    expect(validateCatalogPagination({ offset: " 0 " })).toEqual({
+      ok: false,
+      error: { exitCode: 1, code: "INVALID_ARGUMENT", message: "--offset must be a non-negative integer" },
+    });
+  });
+
+  it("deduplicates repeated seed tokens in track recommendations preserving first-seen order (D13)", () => {
+    expect(
+      validateRecommendationsInput({
+        seedTracks: "t1, t2, t1",
+        seedArtists: "a1, a1",
+        seedGenres: "pop, rock, pop",
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        seedTracks: ["t1", "t2"],
+        seedArtists: ["a1"],
+        seedGenres: ["pop", "rock"],
+      },
+    });
+  });
 });

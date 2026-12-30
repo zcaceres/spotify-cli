@@ -6,7 +6,7 @@ import { createClockMock } from "../integrations/clock/mock.ts";
 import { createLocalStoreMock } from "../integrations/local-store/mock.ts";
 import { createSpotifyAccountsMock } from "../integrations/spotify-accounts/mock.ts";
 
-async function setupClient(fetchImpl: (url: string, init?: RequestInit) => Promise<Response>) {
+async function setupClient(fetchImpl: (url: string, init?: RequestInit) => Promise<Response>, timeoutMs?: number) {
   const clock = createClockMock();
   const store = createLocalStoreMock();
   const accounts = createSpotifyAccountsMock();
@@ -36,6 +36,7 @@ async function setupClient(fetchImpl: (url: string, init?: RequestInit) => Promi
       notices.push(details ? { event, details } : { event });
     },
     fetchFn: fetchImpl as unknown as typeof fetch,
+    ...(timeoutMs !== undefined ? { timeoutMs } : {}),
   });
 
   return { clock, store, accounts, sleeps, notices, spotifyFetch };
@@ -339,7 +340,7 @@ describe("spotifyFetch", () => {
     bodyDropResp.json = async () => {
       throw new DOMException("The operation timed out.", "TimeoutError");
     };
-    const dropCtx = await setupClient(async () => bodyDropResp);
+    const dropCtx = await setupClient(async () => bodyDropResp, 123);
     try {
       await dropCtx.spotifyFetch("/me");
       expect.unreachable("should have thrown");
@@ -347,6 +348,7 @@ describe("spotifyFetch", () => {
       expect(err).toBeInstanceOf(SpotifyCliError);
       expect((err as SpotifyCliError).exitCode).toBe(ExitCode.NETWORK);
       expect((err as SpotifyCliError).details.code).toBe(ErrorCode.NETWORK_ERROR);
+      expect((err as SpotifyCliError).message).toBe("Request timed out after 123ms: /me");
     }
 
     const badJsonCtx = await setupClient(

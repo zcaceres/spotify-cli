@@ -143,7 +143,7 @@ export function createRealSpotifyPlaylists(fetch: FetchFn = defaultFetch): RealS
 
   const lookupPlaylistItemSummary: LookupPlaylistItemSummary = (type, id) =>
     runApiPort(async () => {
-      const raw = await fetch(`/${ENTITY_PLURAL_PATH[type]}/${id}`);
+      const raw = await fetch(`/${ENTITY_PLURAL_PATH[type]}/${encodeURIComponent(id)}`);
       return parseItemSummary(type, raw);
     });
 

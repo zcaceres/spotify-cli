@@ -54,8 +54,6 @@ export interface ExpandBatchInputsOptions {
   readonly readStdin: () => string;
   /** Pure line parser stripping blanks and `#` comments. */
   readonly parseLines: (content: string) => readonly string[];
-  /** Error message surfaced when reading stdin fails. */
-  readonly stdinErrorMessage: string;
 }
 
 /**
@@ -63,7 +61,7 @@ export interface ExpandBatchInputsOptions {
  *
  * @param positionals - Positional item tokens (may contain `"-"` for stdin).
  * @param urisFile - Optional path supplied via `--uris-file`.
- * @param options - File/stdin readers, line parser, and stdin failure message.
+ * @param options - File/stdin readers and pure line parser.
  * @returns Flattened list of raw item reference strings in input order.
  */
 export function expandBatchInputs(
@@ -82,7 +80,7 @@ export function expandBatchInputs(
         try {
           stdinText = options.readStdin();
         } catch {
-          throw argsError(options.stdinErrorMessage, ErrorCode.INVALID_ARGUMENT);
+          throw argsError("Cannot read stdin (-)", ErrorCode.INVALID_ARGUMENT);
         }
         collected.push(...options.parseLines(stdinText));
       }

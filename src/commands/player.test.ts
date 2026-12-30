@@ -264,4 +264,23 @@ describe("queue, queue add, devices, and recent commands (PB-2, PB-3, PB-4, PB-1
     expect(store.cacheReadCount()).toBe(readsBefore);
     expect(store.cacheWriteCount()).toBe(writesBefore);
   });
+
+  test("rejects unsupported flags and extra positional arguments across playback commands (D13)", async () => {
+    const { handlers } = setup();
+    await expect(handlers.playerStateCommand(args([], { bogus: "1" }))).rejects.toThrow(/Unknown argument: --bogus/);
+    await expect(handlers.playerStateCommand(args(["extra"]))).rejects.toThrow(/Unexpected argument: extra/);
+    await expect(handlers.nowCommand(args([], { bogus: "1" }))).rejects.toThrow(/Unknown argument: --bogus/);
+    await expect(handlers.playCommand(args(["a", "b"]))).rejects.toThrow(/Unexpected argument: b/);
+    await expect(
+      handlers.playCommand(args(["unexpected-extra"], { uri: "spotify:track:4cOdK2wGLETKBW3PvgPWqT" })),
+    ).rejects.toThrow(/Unexpected argument: unexpected-extra/);
+    await expect(handlers.playCommand(args([], { bogus: "1" }))).rejects.toThrow(/Unknown argument: --bogus/);
+    await expect(handlers.pauseCommand(args(["extra"]))).rejects.toThrow(/Unexpected argument: extra/);
+    await expect(handlers.pauseCommand(args([], { bogus: "1" }))).rejects.toThrow(/Unknown argument: --bogus/);
+    await expect(handlers.seekCommand(args(["1000", "extra"]))).rejects.toThrow(/Unexpected argument: extra/);
+    await expect(handlers.transferCommand(args(["dev1"], { bogus: "1" }))).rejects.toThrow(/Unknown argument: --bogus/);
+    await expect(handlers.queueAddCommand(args(["t1", "extra"]))).rejects.toThrow(/Unexpected argument: extra/);
+    await expect(handlers.recentCommand(args(["extra"]))).rejects.toThrow(/Unexpected argument: extra/);
+    await expect(handlers.recentCommand(args([], { bogus: "1" }))).rejects.toThrow(/Unknown argument: --bogus/);
+  });
 });

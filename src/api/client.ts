@@ -211,7 +211,7 @@ export function createSpotifyFetch(deps: SpotifyFetchDeps): FetchFn {
           });
         }
         if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
-          throw networkError(`Request timed out after ${HTTP_TIMEOUT_MS}ms: ${path}`);
+          throw networkError(`Request timed out after ${timeoutMs}ms: ${path}`);
         }
         throw networkError(`Network error: ${err instanceof Error ? err.message : String(err)}`);
       }

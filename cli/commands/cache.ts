@@ -3,6 +3,7 @@ import { EMPTY_METADATA_CACHE } from "../../src/cache/nouns.ts";
 import { cacheKey, cacheStatus } from "../../src/cache/queries.ts";
 import { clearCache, getCacheEntry, putCacheEntry } from "../../src/cache/verbs.ts";
 import type { EntityType, ItemSummary } from "../../src/shared/entity.ts";
+import { formatItemSummary } from "../../src/shared/format.ts";
 import { err, type OutputMode, ok, type Result } from "../../src/shared/types.ts";
 import type { Command } from "../command.ts";
 
@@ -42,27 +43,6 @@ function parseModeAndRejectExtra(rawArgs: readonly string[]): Result<OutputMode,
     return err(`[1/INVALID_ARGUMENT] Unexpected argument: ${token}`);
   }
   return ok(mode);
-}
-
-function formatSummaryText(summary: ItemSummary): string {
-  switch (summary.type) {
-    case "track":
-      return `${summary.name} - ${summary.artist} (${summary.album})`;
-    case "episode":
-      return `${summary.name} - ${summary.show}`;
-    case "album":
-      return `${summary.name} - ${summary.artist}`;
-    case "artist":
-      return summary.name;
-    case "playlist":
-      return `${summary.name} - ${summary.owner}`;
-    case "show":
-      return `${summary.name} - ${summary.publisher}`;
-    case "audiobook":
-      return `${summary.name} - ${summary.authors}`;
-    default:
-      return summary satisfies never;
-  }
 }
 
 /** Domain command: `cache-status [--text[=true|false]]`. */
@@ -143,7 +123,7 @@ export const cacheGetCmd: Command = {
 
     await world.store.writeCache(lookup.nextData);
     return ok(
-      mode === "text" ? [`Hit: ${key} -> ${formatSummaryText(lookup.summary)}`] : [JSON.stringify(lookup.summary)],
+      mode === "text" ? [`Hit: ${key} -> ${formatItemSummary(lookup.summary)}`] : [JSON.stringify(lookup.summary)],
     );
   },
 };

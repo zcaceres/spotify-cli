@@ -180,7 +180,7 @@ export function createRealSpotifyCatalog(fetch: FetchFn = defaultFetch): RealSpo
 
   const lookupCatalogItemSummary: LookupCatalogItemSummary = (type, id) =>
     runApiPort(async () => {
-      const raw = await fetch(`/${ENTITY_PLURAL_PATH[type]}/${id}`);
+      const raw = await fetch(`/${ENTITY_PLURAL_PATH[type]}/${encodeURIComponent(id)}`);
       return parseItemSummary(type, raw);
     });
 

@@ -34,6 +34,7 @@ import {
 } from "../playback/verbs.ts";
 import type { ItemSummary, ResolvedMatch } from "../shared/entity.ts";
 import type { CommandHandler } from "./index.js";
+import { rejectExtraPositionals, rejectUnsupportedFlags } from "./shared.ts";
 
 /** Injectable runtime dependencies for {@link createPlaybackCommands}. */
 export interface PlaybackCommandDeps {
@@ -119,7 +120,9 @@ function optionalDevice(flags: Record<string, string>): string | undefined {
  */
 export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackCommands {
   const makeCacheSession: CreateCacheSession = deps.createCacheSession ?? createRealCacheSessionFactory();
-  const playerStateCommand: CommandHandler = async () => {
+  const playerStateCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set());
+    rejectExtraPositionals(args.positional, 0);
     const fetched = await deps.playback.getPlaybackState();
     if (!fetched.ok) throw playbackErrorToCli(fetched.error);
     const parsed = parsePlaybackState(fetched.value);
@@ -127,7 +130,9 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
     deps.writeOutput(parsed.value);
   };
 
-  const nowCommand: CommandHandler = async () => {
+  const nowCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set());
+    rejectExtraPositionals(args.positional, 0);
     const fetched = await deps.playback.getCurrentlyPlaying();
     if (!fetched.ok) throw playbackErrorToCli(fetched.error);
     const parsed = parseCurrentlyPlaying(fetched.value);
@@ -136,6 +141,8 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
   };
 
   const playCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set(["uri", "context", "type", "device", "offset", "position"]));
+    rejectExtraPositionals(args.positional, args.flags.uri !== undefined ? 0 : 1);
     const uriOrTarget = args.flags.uri ?? args.positional[0];
     const deviceId = optionalDevice(args.flags);
     const validated = validatePlayInput({
@@ -220,6 +227,8 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
   };
 
   const pauseCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set(["device"]));
+    rejectExtraPositionals(args.positional, 0);
     const deviceId = optionalDevice(args.flags);
     const res = await deps.playback.pausePlayback(deviceId);
     if (!res.ok) throw playbackErrorToCli(res.error);
@@ -230,6 +239,8 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
   };
 
   const nextCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set(["device"]));
+    rejectExtraPositionals(args.positional, 0);
     const deviceId = optionalDevice(args.flags);
     const res = await deps.playback.skipToNext(deviceId);
     if (!res.ok) throw playbackErrorToCli(res.error);
@@ -240,6 +251,8 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
   };
 
   const prevCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set(["device"]));
+    rejectExtraPositionals(args.positional, 0);
     const deviceId = optionalDevice(args.flags);
     const res = await deps.playback.skipToPrevious(deviceId);
     if (!res.ok) throw playbackErrorToCli(res.error);
@@ -250,6 +263,8 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
   };
 
   const seekCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set(["device"]));
+    rejectExtraPositionals(args.positional, 1);
     const deviceId = optionalDevice(args.flags);
     const validated = validateSeek(args.positional[0], deviceId);
     if (!validated.ok) throw playbackErrorToCli(validated.error);
@@ -263,6 +278,8 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
   };
 
   const volumeCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set(["device"]));
+    rejectExtraPositionals(args.positional, 1);
     const deviceId = optionalDevice(args.flags);
     const validated = validateVolume(args.positional[0], deviceId);
     if (!validated.ok) throw playbackErrorToCli(validated.error);
@@ -276,6 +293,8 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
   };
 
   const shuffleCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set(["device"]));
+    rejectExtraPositionals(args.positional, 1);
     const deviceId = optionalDevice(args.flags);
     const validated = validateShuffle(args.positional[0], deviceId);
     if (!validated.ok) throw playbackErrorToCli(validated.error);
@@ -289,6 +308,8 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
   };
 
   const repeatCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set(["device"]));
+    rejectExtraPositionals(args.positional, 1);
     const deviceId = optionalDevice(args.flags);
     const validated = validateRepeat(args.positional[0], deviceId);
     if (!validated.ok) throw playbackErrorToCli(validated.error);
@@ -301,7 +322,9 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
     });
   };
 
-  const queueCommand: CommandHandler = async () => {
+  const queueCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set());
+    rejectExtraPositionals(args.positional, 0);
     const fetched = await deps.playback.getQueue();
     if (!fetched.ok) throw playbackErrorToCli(fetched.error);
     const parsed = parseQueue(fetched.value);
@@ -310,6 +333,8 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
   };
 
   const queueAddCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set(["type", "device"]));
+    rejectExtraPositionals(args.positional, 1);
     const deviceId = optionalDevice(args.flags);
     const validated = validateQueueAddInput({
       ...(args.positional[0] !== undefined ? { input: args.positional[0] } : {}),
@@ -384,7 +409,9 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
     });
   };
 
-  const devicesCommand: CommandHandler = async () => {
+  const devicesCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set());
+    rejectExtraPositionals(args.positional, 0);
     const fetched = await deps.playback.getDevices();
     if (!fetched.ok) throw playbackErrorToCli(fetched.error);
     const parsed = parseDevices(fetched.value);
@@ -393,6 +420,8 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
   };
 
   const transferCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set(["play"]));
+    rejectExtraPositionals(args.positional, 1);
     const validated = validateTransfer(args.positional[0], args.flags.play);
     if (!validated.ok) throw playbackErrorToCli(validated.error);
     const res = await deps.playback.transferPlayback(validated.value);
@@ -405,6 +434,8 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
   };
 
   const recentCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set(["limit", "after", "before"]));
+    rejectExtraPositionals(args.positional, 0);
     const validated = validateRecentQuery({
       ...(args.flags.limit !== undefined ? { limit: args.flags.limit } : {}),
       ...(args.flags.after !== undefined ? { after: args.flags.after } : {}),

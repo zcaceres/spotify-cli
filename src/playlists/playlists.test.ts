@@ -600,9 +600,15 @@ describe("Slice 03 playlist item mutation verbs (D9, D10, D13, D32, D33, D36, I5
     const deduped = dedupeResolvedPlaylistItems([
       { type: "track", id: "t1", uri: "spotify:track:t1" },
       { type: "episode", id: "e1", uri: "spotify:episode:e1" },
-      { type: "track", id: "t1", uri: "spotify:track:t1" },
+      {
+        type: "track",
+        id: "t1",
+        uri: "spotify:track:t1",
+        summary: { type: "track", id: "t1", name: "Song 1", artist: "Artist", album: "Album" },
+      },
     ]);
     expect(deduped.map((d) => d.uri)).toEqual(["spotify:track:t1", "spotify:episode:e1"]);
+    expect(deduped[0]?.summary?.name).toBe("Song 1");
   });
 
   it("validates --index, matches track/episode --match, and rejects unavailable/local/out-of-range slots", () => {
