@@ -142,7 +142,7 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
 
   const playCommand: CommandHandler = async (args) => {
     rejectUnsupportedFlags(args.flags, new Set(["uri", "context", "type", "device", "offset", "position"]));
-    rejectExtraPositionals(args.positional, 1);
+    rejectExtraPositionals(args.positional, args.flags.uri !== undefined ? 0 : 1);
     const uriOrTarget = args.flags.uri ?? args.positional[0];
     const deviceId = optionalDevice(args.flags);
     const validated = validatePlayInput({

@@ -61,7 +61,7 @@ export interface ExpandBatchInputsOptions {
  *
  * @param positionals - Positional item tokens (may contain `"-"` for stdin).
  * @param urisFile - Optional path supplied via `--uris-file`.
- * @param options - File/stdin readers, line parser, and stdin failure message.
+ * @param options - File/stdin readers and pure line parser.
  * @returns Flattened list of raw item reference strings in input order.
  */
 export function expandBatchInputs(

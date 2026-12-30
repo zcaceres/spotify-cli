@@ -90,9 +90,9 @@ src/auth/verbs.ts.
 
 Functional DDD: a pure domain core with all I/O at the edges.
 
-**Migration note:** This repository started as a working pre-DD CLI (`src/api/`, `src/auth/`, `src/commands/`,
-`src/schemas/`, etc.). New work and bug fixes migrate the codebase slice by slice toward the target functional-DDD
-layout below; avoid expanding legacy patterns when a slice touches an area.
+**Migration note:** The core bounded contexts (`src/{auth,http,playback,playlists,catalog,cache}/`) follow the
+functional-DDD layout below, while `src/api/client.ts` and `src/commands/` serve as the imperative HTTP/CLI edge shell.
+Avoid expanding legacy patterns when touching the edge shell.
 
 **Target layout.**
 
