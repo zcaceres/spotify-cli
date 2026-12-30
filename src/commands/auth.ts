@@ -30,7 +30,7 @@ import {
   startLogin,
   validateCallback,
 } from "../auth/verbs.ts";
-import { argsError, ErrorCode, type ExitCode, SpotifyCliError } from "../errors.js";
+import { type ExitCode, SpotifyCliError } from "../errors.js";
 import { createRealBrowserOpener } from "../integrations/browser/real.ts";
 import { createRealCallbackServer } from "../integrations/callback-server/real.ts";
 import { createRealLocalStore } from "../integrations/local-store/real.ts";
@@ -38,6 +38,7 @@ import { createRealSpotifyAccounts } from "../integrations/spotify-accounts/real
 import { createRealTerminalReader } from "../integrations/terminal/real.ts";
 import { logNotice, output } from "../output.js";
 import type { CommandHandler } from "./index.js";
+import { parseBooleanFlag } from "./shared.ts";
 
 /** Dependencies injected into {@link createAuthCommands}. */
 export type AuthCommandDeps = {
@@ -76,13 +77,6 @@ function toCliError(error: AuthError): SpotifyCliError {
   return new SpotifyCliError(error.message, exitCode, { code: error.code });
 }
 
-function parseNoBrowserFlag(raw: string | undefined): boolean {
-  if (raw === undefined) return false;
-  if (raw === "" || raw === "true") return true;
-  if (raw === "false") return false;
-  throw argsError(`Invalid value for --no-browser: ${raw}`, ErrorCode.INVALID_ARGUMENT);
-}
-
 /**
  * Create the canonical `auth login`, `auth logout`, and `auth status` CLI command handlers backed by injected ports.
  *
@@ -96,7 +90,7 @@ export function createAuthCommands(deps: AuthCommandDeps): {
 } {
   const loginCommand: CommandHandler = async (args) => {
     const clientIdFlag = args.flags["client-id"];
-    const noBrowser = parseNoBrowserFlag(args.flags["no-browser"]);
+    const noBrowser = parseBooleanFlag("no-browser", args.flags["no-browser"]);
 
     const savedConfig = await deps.readClientConfig();
     const envClientId = deps.readEnvClientId();

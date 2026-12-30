@@ -1,4 +1,5 @@
-import type { ItemSummary, ResolvedMatch } from "../shared/entity.ts";
+import type { ResolvedMatch } from "../shared/entity.ts";
+import { formatItemSummary, formatMutationItemLines } from "../shared/format.ts";
 import type { OutputMode } from "../shared/types.ts";
 import type {
   Playlist,
@@ -16,30 +17,9 @@ function formatVisibility(isPublic: boolean | null, collaborative: boolean): str
   return collaborative ? `${visibility}, collaborative` : visibility;
 }
 
-function formatSummaryMatch(summary: ItemSummary): string {
-  switch (summary.type) {
-    case "track":
-      return `${summary.name} - ${summary.artist} (${summary.album})`;
-    case "episode":
-      return `[episode] ${summary.name} - ${summary.show}`;
-    case "album":
-      return `${summary.name} - ${summary.artist}`;
-    case "artist":
-      return summary.name;
-    case "playlist":
-      return `${summary.name} - ${summary.owner}`;
-    case "show":
-      return `${summary.name} - ${summary.publisher}`;
-    case "audiobook":
-      return `${summary.name} - ${summary.authors}`;
-    default:
-      return summary satisfies never;
-  }
-}
-
 function formatSearchedLines(searched: readonly ResolvedMatch[] | undefined): string[] {
   if (!searched || searched.length === 0) return [];
-  return searched.map((entry) => `Searched: "${entry.query}" -> ${formatSummaryMatch(entry.match)}`);
+  return searched.map((entry) => `Searched: "${entry.query}" -> ${formatItemSummary(entry.match)}`);
 }
 
 function formatPlaylistSummaryRow(index: number, item: PlaylistSummary): string {
@@ -194,25 +174,11 @@ export function formatPlaylistMutation(result: PlaylistMutationResult, mode: Out
       : result.status === "replaced"
         ? "Replaced playlist items"
         : "Removed from playlist";
-  const lines: string[] = [`${label} (${result.uris.length} items, snapshot=${result.snapshot_id}):`];
-  if (result.items !== undefined && result.items.length > 0) {
-    for (let i = 0; i < result.items.length; i++) {
-      const item = result.items[i];
-      if (item !== undefined) {
-        lines.push(`${i + 1}. ${formatSummaryMatch(item)}`);
-      }
-    }
-  } else if (result.uris.length <= 10) {
-    for (let i = 0; i < result.uris.length; i++) {
-      const uri = result.uris[i];
-      if (uri !== undefined) {
-        lines.push(`${i + 1}. ${uri}`);
-      }
-    }
-  } else {
-    lines.push(`${result.uris.length} URIs`);
-  }
-  lines.push(...formatSearchedLines(result.searched));
+  const lines: string[] = [
+    `${label} (${result.uris.length} items, snapshot=${result.snapshot_id}):`,
+    ...formatMutationItemLines(result.items, result.uris),
+    ...formatSearchedLines(result.searched),
+  ];
   return lines;
 }
 

@@ -1,11 +1,11 @@
-import { chmod, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
+import { readFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { EMPTY_METADATA_CACHE, type MetadataCache, type StoredCacheRead } from "../../cache/nouns.ts";
 import type { DeleteMetadataCache, Now, ReadMetadataCache, WriteMetadataCache } from "../../cache/ports.ts";
 import { getCacheEntry, parseStoredCache, putCacheEntries, putCacheEntry } from "../../cache/verbs.ts";
 import type { EntityType, ItemSummary } from "../../shared/entity.ts";
-import { err, ok } from "../../shared/types.ts";
+import { err, ok, type Result } from "../../shared/types.ts";
+import { atomicWriteJson, defaultConfigDir, isEnoent } from "./fs.ts";
 
 /** Options for constructing the real filesystem-backed Metadata Cache store adapter. */
 export type RealCacheStoreOptions = {
@@ -47,25 +47,6 @@ export type CacheSession = {
 /** Factory creating a per-command {@link CacheSession} honoring `--no-cache` bypass. */
 export type CreateCacheSession = (bypass: boolean) => CacheSession;
 
-function isEnoent(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
-}
-
-async function atomicWriteCacheJson(dir: string, filePath: string, data: MetadataCache): Promise<void> {
-  await mkdir(dir, { recursive: true, mode: 0o700 });
-  await chmod(dir, 0o700);
-  const tmpPath = join(dir, `.cache.tmp.${process.pid}.${crypto.randomUUID()}`);
-  const serialized = JSON.stringify(data, null, 2);
-  try {
-    await writeFile(tmpPath, serialized, { encoding: "utf8", mode: 0o600 });
-    await chmod(tmpPath, 0o600);
-    await rename(tmpPath, filePath);
-  } catch (error) {
-    await unlink(tmpPath).catch(() => {});
-    throw error;
-  }
-}
-
 /**
  * Create a real filesystem-backed {@link RealCacheStore} with atomic `0o600` writes (CA-1..CA-4, D8, I4).
  *
@@ -73,7 +54,7 @@ async function atomicWriteCacheJson(dir: string, filePath: string, data: Metadat
  * @returns Configured {@link RealCacheStore}.
  */
 export function createRealCacheStore(options: RealCacheStoreOptions = {}): RealCacheStore {
-  const configDir = options.configDir ?? join(homedir(), ".spotify-cli");
+  const configDir = options.configDir ?? defaultConfigDir();
   const cachePath = join(configDir, "cache.json");
   const displayPath = options.displayPath ?? "~/.spotify-cli/cache.json";
 
@@ -90,7 +71,7 @@ export function createRealCacheStore(options: RealCacheStoreOptions = {}): RealC
 
   const writeCache: WriteMetadataCache = async (data) => {
     try {
-      await atomicWriteCacheJson(configDir, cachePath, data);
+      await atomicWriteJson(configDir, cachePath, data, ".cache.tmp");
       return ok(undefined);
     } catch (error) {
       return err({
@@ -228,4 +209,58 @@ export async function rememberCacheSummaries(
   const cache = makeSession(false);
   await cache.putMany(summaries);
   await cache.flush();
+}
+
+/** An item eligible for best-effort Metadata Cache enrichment. */
+export type EnrichableItem<T extends EntityType> = {
+  /** Spotify entity type. */
+  readonly type: T;
+  /** Spotify entity ID. */
+  readonly id: string;
+  /** Optional already-resolved {@link ItemSummary} (e.g., from search-then-act). */
+  readonly summary?: ItemSummary;
+};
+
+/**
+ * Resolve {@link ItemSummary} records for a list of items using the given {@link CacheSession} and fallback lookup
+ * port on a best-effort basis, flushing staged cache updates at most once (CA-2, D8, D12, I8).
+ *
+ * @param cache - Scoped per-command {@link CacheSession}.
+ * @param items - Items to enrich in order.
+ * @param lookup - Spotify Web API lookup port invoked only on cache misses.
+ * @returns Complete ordered summaries, or `undefined` if `items` is empty or any lookup fails.
+ */
+export async function enrichItemsWithCache<T extends EntityType>(
+  cache: CacheSession,
+  items: readonly EnrichableItem<T>[],
+  lookup: (type: T, id: string) => Promise<Result<ItemSummary | undefined, unknown>>,
+): Promise<readonly ItemSummary[] | undefined> {
+  if (items.length === 0) return undefined;
+  const summaries: ItemSummary[] = [];
+  for (const item of items) {
+    if (item.summary !== undefined) {
+      await cache.put(item.summary);
+      summaries.push(item.summary);
+      continue;
+    }
+    const cached = await cache.get(item.type, item.id);
+    if (cached !== undefined) {
+      summaries.push(cached);
+      continue;
+    }
+    try {
+      const looked = await lookup(item.type, item.id);
+      if (!looked.ok || looked.value === undefined) {
+        await cache.flush();
+        return undefined;
+      }
+      await cache.put(looked.value);
+      summaries.push(looked.value);
+    } catch {
+      await cache.flush();
+      return undefined;
+    }
+  }
+  await cache.flush();
+  return summaries;
 }

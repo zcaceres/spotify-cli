@@ -34,7 +34,7 @@ import {
 } from "../../src/playlists/verbs.ts";
 import type { ItemSummary, ResolvedMatch } from "../../src/shared/entity.ts";
 import { err, type OutputMode, ok, type Result } from "../../src/shared/types.ts";
-import { createHarnessCacheSession, rememberSummaries } from "../cache-session.ts";
+import { createHarnessCacheSession, enrichItemsWithCache, rememberSummaries } from "../cache-session.ts";
 import type { Command } from "../command.ts";
 import type { World } from "../world.ts";
 
@@ -491,39 +491,11 @@ async function resolveValidatedItems(
   return ok({ items, searched });
 }
 
-async function enrichResolvedItems(
+function enrichResolvedItems(
   items: readonly ResolvedPlaylistItem[],
   world: World,
 ): Promise<readonly ItemSummary[] | undefined> {
-  if (items.length === 0) return undefined;
-  const cache = createHarnessCacheSession(world);
-  const summaries: ItemSummary[] = [];
-  for (const item of items) {
-    if (item.summary !== undefined) {
-      await cache.put(item.summary);
-      summaries.push(item.summary);
-      continue;
-    }
-    const cached = await cache.get(item.type, item.id);
-    if (cached !== undefined) {
-      summaries.push(cached);
-      continue;
-    }
-    try {
-      const looked = await world.spotifyApi.lookupPlaylistItemSummary(item.type, item.id);
-      if (!looked.ok || looked.value === undefined) {
-        await cache.flush();
-        return undefined;
-      }
-      await cache.put(looked.value);
-      summaries.push(looked.value);
-    } catch {
-      await cache.flush();
-      return undefined;
-    }
-  }
-  await cache.flush();
-  return summaries;
+  return enrichItemsWithCache(createHarnessCacheSession(world), items, world.spotifyApi.lookupPlaylistItemSummary);
 }
 
 async function fetchAllPlaylistItems(

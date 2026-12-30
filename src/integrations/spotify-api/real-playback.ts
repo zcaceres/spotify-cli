@@ -1,7 +1,6 @@
-import { z } from "zod";
 import { spotifyFetch as defaultFetch, type FetchFn } from "../../api/client.js";
 import { ErrorCode, SpotifyCliError } from "../../errors.js";
-import { PLAYBACK_ADDITIONAL_TYPES, type PlaybackError, type PlayTargetType } from "../../playback/nouns.ts";
+import { PLAYBACK_ADDITIONAL_TYPES, type PlaybackError } from "../../playback/nouns.ts";
 import type {
   AddToQueue,
   GetCurrentlyPlaying,
@@ -23,6 +22,7 @@ import type {
 } from "../../playback/ports.ts";
 import type { ItemSummary } from "../../shared/entity.ts";
 import { err, ok, type Result } from "../../shared/types.ts";
+import { ENTITY_PLURAL_PATH, extractTopSearchSummary, parseItemSummary } from "./item-summary.ts";
 
 /** Real Spotify Web API adapter implementing all `src/playback/` ports over a {@link FetchFn}. */
 export type RealSpotifyPlayback = {
@@ -61,135 +61,6 @@ export type RealSpotifyPlayback = {
   /** Single-item metadata lookup returning a normalized {@link ItemSummary}. */
   readonly lookupItemSummary: LookupItemSummary;
 };
-
-const TrackSummaryRaw = z.object({
-  id: z.string(),
-  name: z.string(),
-  artists: z.array(z.object({ name: z.string() })),
-  album: z.object({ name: z.string() }),
-});
-
-const EpisodeSummaryRaw = z.object({
-  id: z.string(),
-  name: z.string(),
-  show: z.object({ name: z.string() }).nullable().optional(),
-});
-
-const AlbumSummaryRaw = z.object({
-  id: z.string(),
-  name: z.string(),
-  artists: z.array(z.object({ name: z.string() })),
-});
-
-const ArtistSummaryRaw = z.object({
-  id: z.string(),
-  name: z.string(),
-});
-
-const PlaylistSummaryRaw = z.object({
-  id: z.string(),
-  name: z.string(),
-  owner: z.object({ display_name: z.string().nullable().optional(), id: z.string().optional() }).optional(),
-});
-
-const ShowSummaryRaw = z.object({
-  id: z.string(),
-  name: z.string(),
-  publisher: z.string().optional(),
-});
-
-type PlayableItemSummary = Extract<ItemSummary, { readonly type: PlayTargetType }>;
-
-function parseItemSummary(type: PlayTargetType, raw: unknown): PlayableItemSummary | undefined {
-  switch (type) {
-    case "track": {
-      const p = TrackSummaryRaw.safeParse(raw);
-      if (!p.success) return undefined;
-      return {
-        type: "track",
-        id: p.data.id,
-        name: p.data.name,
-        artist: p.data.artists.map((a) => a.name).join(", "),
-        album: p.data.album.name,
-      };
-    }
-    case "episode": {
-      const p = EpisodeSummaryRaw.safeParse(raw);
-      if (!p.success) return undefined;
-      return { type: "episode", id: p.data.id, name: p.data.name, show: p.data.show?.name ?? "unknown" };
-    }
-    case "album": {
-      const p = AlbumSummaryRaw.safeParse(raw);
-      if (!p.success) return undefined;
-      return {
-        type: "album",
-        id: p.data.id,
-        name: p.data.name,
-        artist: p.data.artists.map((a) => a.name).join(", "),
-      };
-    }
-    case "artist": {
-      const p = ArtistSummaryRaw.safeParse(raw);
-      if (!p.success) return undefined;
-      return { type: "artist", id: p.data.id, name: p.data.name };
-    }
-    case "playlist": {
-      const p = PlaylistSummaryRaw.safeParse(raw);
-      if (!p.success) return undefined;
-      return {
-        type: "playlist",
-        id: p.data.id,
-        name: p.data.name,
-        owner: p.data.owner?.display_name ?? p.data.owner?.id ?? "unknown",
-      };
-    }
-    case "show": {
-      const p = ShowSummaryRaw.safeParse(raw);
-      if (!p.success) return undefined;
-      return { type: "show", id: p.data.id, name: p.data.name, publisher: p.data.publisher ?? "unknown" };
-    }
-    default:
-      return type satisfies never;
-  }
-}
-
-const PLURAL_PATH: Readonly<Record<PlayTargetType, string>> = {
-  track: "tracks",
-  episode: "episodes",
-  album: "albums",
-  artist: "artists",
-  playlist: "playlists",
-  show: "shows",
-};
-
-const SearchBucketSchema = z.object({
-  items: z.array(z.unknown()),
-});
-
-const INVALID_SEARCH_ERROR: PlaybackError = {
-  exitCode: 3,
-  code: "API_ERROR",
-  message: "Invalid search response from Spotify",
-};
-
-function extractTopSearchItem(
-  type: PlayTargetType,
-  raw: unknown,
-): Result<PlayableItemSummary | undefined, PlaybackError> {
-  if (typeof raw !== "object" || raw === null) return err(INVALID_SEARCH_ERROR);
-  const key = PLURAL_PATH[type];
-  const bucketRaw = Reflect.get(raw, key);
-  const bucket = SearchBucketSchema.safeParse(bucketRaw);
-  if (!bucket.success) return err(INVALID_SEARCH_ERROR);
-  for (const candidate of bucket.data.items) {
-    if (candidate !== null && candidate !== undefined) {
-      const summary = parseItemSummary(type, candidate);
-      if (summary === undefined) return err(INVALID_SEARCH_ERROR);
-      return ok(summary);
-    }
-  }
-  return ok(undefined);
-}
 
 function toPlaybackError(e: unknown): PlaybackError | undefined {
   if (!(e instanceof SpotifyCliError)) return undefined;
@@ -362,7 +233,7 @@ export function createRealSpotifyPlayback(fetch: FetchFn = defaultFetch): RealSp
       try {
         // Fetch 10 slots because Spotify /search can return leading null entries (PB-6, D2, I2)
         const raw = await fetch("/search", { params: { q: query, type, limit: 10 } });
-        return extractTopSearchItem(type, raw);
+        return extractTopSearchSummary(type, raw);
       } catch (e) {
         const mapped = toPlaybackError(e);
         if (mapped !== undefined) return err(mapped);
@@ -372,7 +243,7 @@ export function createRealSpotifyPlayback(fetch: FetchFn = defaultFetch): RealSp
 
     lookupItemSummary: (type, id) =>
       runPort(async () => {
-        const raw = await fetch(`/${PLURAL_PATH[type]}/${encodeURIComponent(id)}`);
+        const raw = await fetch(`/${ENTITY_PLURAL_PATH[type]}/${encodeURIComponent(id)}`);
         return parseItemSummary(type, raw);
       }),
   };
