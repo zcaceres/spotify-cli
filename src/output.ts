@@ -26,11 +26,6 @@ export function setOutputMode(mode: OutputMode): void {
   outputMode = mode;
 }
 
-/** Returns the current output mode. */
-export function getOutputMode(): OutputMode {
-  return outputMode;
-}
-
 /**
  * Registers a text formatter for the current command.
  * Called by `cli.ts` before dispatching the command handler.

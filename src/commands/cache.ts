@@ -10,10 +10,11 @@
 import type { DeleteMetadataCache, Now, ReadMetadataCache } from "../cache/ports.ts";
 import { cacheStatus } from "../cache/queries.ts";
 import { clearCache } from "../cache/verbs.ts";
-import { apiError, argsError, ErrorCode } from "../errors.js";
+import { apiError, ErrorCode } from "../errors.js";
 import { createRealCacheStore } from "../integrations/local-store/real-cache.ts";
 import { output as defaultOutput } from "../output.js";
 import type { CommandHandler, ParsedArgs } from "./index.js";
+import { rejectExtraPositionals, rejectUnsupportedFlags } from "./shared.ts";
 
 /** Injectable runtime dependencies for {@link createCacheCommands}. */
 export interface CacheCommandDeps {
@@ -38,14 +39,8 @@ export interface CacheCommands {
 }
 
 function rejectUnsupportedCacheArgs(args: ParsedArgs): void {
-  const unknownFlag = Object.keys(args.flags)[0];
-  if (unknownFlag !== undefined) {
-    throw argsError(`Unknown argument: --${unknownFlag}`, ErrorCode.INVALID_ARGUMENT);
-  }
-  const extraPositional = args.positional[0];
-  if (extraPositional !== undefined) {
-    throw argsError(`Unexpected argument: ${extraPositional}`, ErrorCode.INVALID_ARGUMENT);
-  }
+  rejectUnsupportedFlags(args.flags, new Set());
+  rejectExtraPositionals(args.positional, 0);
 }
 
 /**

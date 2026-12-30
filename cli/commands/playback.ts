@@ -28,7 +28,7 @@ import {
 } from "../../src/playback/verbs.ts";
 import type { ItemSummary, ResolvedMatch } from "../../src/shared/entity.ts";
 import { err, type OutputMode, ok, type Result } from "../../src/shared/types.ts";
-import { createHarnessCacheSession } from "../cache-session.ts";
+import { createHarnessCacheSession, enrichItemsWithCache } from "../cache-session.ts";
 import type { Command } from "../command.ts";
 
 function parseTextMode(args: readonly string[]): Result<OutputMode, string> {
@@ -755,21 +755,13 @@ export const playCmd: Command = {
     if (!started.ok) return err(formatPlaybackError(started.error));
 
     const cache = createHarnessCacheSession(world);
-    if (items !== undefined) {
-      await cache.putMany(items);
-    } else if (lookupId !== undefined) {
-      const cached = await cache.get(resolvedType, lookupId);
-      if (cached !== undefined) {
-        items = [cached];
-      } else {
-        const lookedUp = await world.spotifyApi.lookupItemSummary(resolvedType, lookupId);
-        if (lookedUp.ok && lookedUp.value !== undefined) {
-          items = [lookedUp.value];
-          await cache.put(lookedUp.value);
-        }
-      }
-    }
-    await cache.flush();
+    const enrichedTarget =
+      items?.[0] !== undefined
+        ? [{ type: resolvedType, id: items[0].id, summary: items[0] }]
+        : lookupId !== undefined
+          ? [{ type: resolvedType, id: lookupId }]
+          : [];
+    items = await enrichItemsWithCache(cache, enrichedTarget, world.spotifyApi.lookupItemSummary);
 
     return ok(
       formatPlayResult(
@@ -844,21 +836,13 @@ export const queueAddCmd: Command = {
     if (!added.ok) return err(formatPlaybackError(added.error));
 
     const cache = createHarnessCacheSession(world);
-    if (items !== undefined) {
-      await cache.putMany(items);
-    } else if (lookupId !== undefined) {
-      const cached = await cache.get(resolvedType, lookupId);
-      if (cached !== undefined) {
-        items = [cached];
-      } else {
-        const lookedUp = await world.spotifyApi.lookupItemSummary(resolvedType, lookupId);
-        if (lookedUp.ok && lookedUp.value !== undefined) {
-          items = [lookedUp.value];
-          await cache.put(lookedUp.value);
-        }
-      }
-    }
-    await cache.flush();
+    const enrichedTarget =
+      items?.[0] !== undefined
+        ? [{ type: resolvedType, id: items[0].id, summary: items[0] }]
+        : lookupId !== undefined
+          ? [{ type: resolvedType, id: lookupId }]
+          : [];
+    items = await enrichItemsWithCache(cache, enrichedTarget, world.spotifyApi.lookupItemSummary);
 
     return ok(
       formatQueueAddResult(

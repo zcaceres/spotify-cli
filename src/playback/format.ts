@@ -1,4 +1,5 @@
-import type { ItemSummary, ResolvedMatch } from "../shared/entity.ts";
+import type { ResolvedMatch } from "../shared/entity.ts";
+import { formatItemSummary } from "../shared/format.ts";
 import type { OutputMode } from "../shared/types.ts";
 import type {
   CurrentlyPlaying,
@@ -247,27 +248,6 @@ export function formatTransportResult(result: TransportResult, mode: OutputMode)
     }
     default:
       return result satisfies never;
-  }
-}
-
-function formatItemSummary(summary: ItemSummary): string {
-  switch (summary.type) {
-    case "track":
-      return `${summary.name} - ${summary.artist} (${summary.album})`;
-    case "episode":
-      return `[episode] ${summary.name} - ${summary.show}`;
-    case "album":
-      return `${summary.name} - ${summary.artist}`;
-    case "artist":
-      return summary.name;
-    case "playlist":
-      return `${summary.name} - ${summary.owner}`;
-    case "show":
-      return `${summary.name} - ${summary.publisher}`;
-    case "audiobook":
-      return `${summary.name} - ${summary.authors}`;
-    default:
-      return summary satisfies never;
   }
 }
 

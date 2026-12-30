@@ -1,9 +1,9 @@
+import type { AuthError } from "../../auth/nouns.ts";
 import { generateCodeChallenge, generateCodeVerifier, generateState } from "../../auth/pkce.ts";
 import type { ExchangeAuthCode, GeneratePkce, RefreshAccessToken } from "../../auth/ports.ts";
+import { SPOTIFY_TOKEN_URL } from "../../config.ts";
 import { HTTP_TIMEOUT_MS } from "../../http/nouns.ts";
-import { err, ok } from "../../shared/types.ts";
-
-const SPOTIFY_TOKEN_ENDPOINT = "https://accounts.spotify.com/api/token";
+import { err, ok, type Result } from "../../shared/types.ts";
 
 /** Real Spotify Accounts OAuth client implementing PKCE generation, code exchange, and token refresh. */
 export type RealSpotifyAccounts = {
@@ -40,26 +40,27 @@ export function createRealSpotifyAccounts(options: RealSpotifyAccountsOptions = 
     return { pkce: { verifier, challenge }, state };
   };
 
-  const exchangeAuthCode: ExchangeAuthCode = async (request) => {
+  async function postTokenEndpoint(
+    params: Record<string, string>,
+    errorSpec: {
+      readonly label: string;
+      readonly errorCode: "OAUTH_FAILED" | "TOKEN_EXPIRED";
+      readonly invalidJsonMessage: string;
+    },
+  ): Promise<Result<unknown, AuthError>> {
     let response: Response;
     try {
-      response = await fetchFn(SPOTIFY_TOKEN_ENDPOINT, {
+      response = await fetchFn(SPOTIFY_TOKEN_URL, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          grant_type: "authorization_code",
-          code: request.code,
-          redirect_uri: request.redirectUri,
-          client_id: request.clientId,
-          code_verifier: request.codeVerifier,
-        }),
+        body: new URLSearchParams(params),
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
       return err({
         exitCode: 4,
         code: "NETWORK_ERROR",
-        message: `Token exchange failed: ${error instanceof Error ? error.message : String(error)}`,
+        message: `${errorSpec.label} failed: ${error instanceof Error ? error.message : String(error)}`,
       });
     }
 
@@ -67,8 +68,8 @@ export function createRealSpotifyAccounts(options: RealSpotifyAccountsOptions = 
       const body = await response.text().catch(() => "");
       return err({
         exitCode: 2,
-        code: "OAUTH_FAILED",
-        message: `Token exchange failed (${response.status}): ${body}`,
+        code: errorSpec.errorCode,
+        message: `${errorSpec.label} failed (${response.status}): ${body}`,
       });
     }
 
@@ -77,52 +78,41 @@ export function createRealSpotifyAccounts(options: RealSpotifyAccountsOptions = 
     } catch {
       return err({
         exitCode: 2,
-        code: "OAUTH_FAILED",
-        message: "Invalid token response from Spotify",
+        code: errorSpec.errorCode,
+        message: errorSpec.invalidJsonMessage,
       });
     }
-  };
+  }
 
-  const refreshAccessToken: RefreshAccessToken = async (request) => {
-    let response: Response;
-    try {
-      response = await fetchFn(SPOTIFY_TOKEN_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          grant_type: "refresh_token",
-          refresh_token: request.refreshToken,
-          client_id: request.clientId,
-        }),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-    } catch (error) {
-      return err({
-        exitCode: 4,
-        code: "NETWORK_ERROR",
-        message: `Token refresh failed: ${error instanceof Error ? error.message : String(error)}`,
-      });
-    }
+  const exchangeAuthCode: ExchangeAuthCode = (request) =>
+    postTokenEndpoint(
+      {
+        grant_type: "authorization_code",
+        code: request.code,
+        redirect_uri: request.redirectUri,
+        client_id: request.clientId,
+        code_verifier: request.codeVerifier,
+      },
+      {
+        label: "Token exchange",
+        errorCode: "OAUTH_FAILED",
+        invalidJsonMessage: "Invalid token response from Spotify",
+      },
+    );
 
-    if (!response.ok) {
-      const body = await response.text().catch(() => "");
-      return err({
-        exitCode: 2,
-        code: "TOKEN_EXPIRED",
-        message: `Token refresh failed (${response.status}): ${body}`,
-      });
-    }
-
-    try {
-      return ok(await response.json());
-    } catch {
-      return err({
-        exitCode: 2,
-        code: "TOKEN_EXPIRED",
-        message: "Invalid token refresh response from Spotify",
-      });
-    }
-  };
+  const refreshAccessToken: RefreshAccessToken = (request) =>
+    postTokenEndpoint(
+      {
+        grant_type: "refresh_token",
+        refresh_token: request.refreshToken,
+        client_id: request.clientId,
+      },
+      {
+        label: "Token refresh",
+        errorCode: "TOKEN_EXPIRED",
+        invalidJsonMessage: "Invalid token refresh response from Spotify",
+      },
+    );
 
   return { generatePkce, exchangeAuthCode, refreshAccessToken };
 }

@@ -8,7 +8,11 @@
  */
 
 import { apiError, argsError, ErrorCode, type SpotifyCliError } from "../errors.js";
-import { type CreateCacheSession, createRealCacheSessionFactory } from "../integrations/local-store/real-cache.ts";
+import {
+  type CreateCacheSession,
+  createRealCacheSessionFactory,
+  enrichItemsWithCache,
+} from "../integrations/local-store/real-cache.ts";
 import { createRealSpotifyPlayback, type RealSpotifyPlayback } from "../integrations/spotify-api/real-playback.ts";
 import { output as defaultOutput } from "../output.js";
 import type { PlaybackError, PlayTargetType } from "../playback/nouns.ts";
@@ -199,25 +203,13 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
     if (!started.ok) throw playbackErrorToCli(started.error);
 
     const cache = makeCacheSession(args.noCache === true);
-    if (items !== undefined) {
-      await cache.putMany(items);
-    } else if (lookupId !== undefined) {
-      const cached = await cache.get(resolvedType, lookupId);
-      if (cached !== undefined) {
-        items = [cached];
-      } else {
-        try {
-          const lookedUp = await deps.playback.lookupItemSummary(resolvedType, lookupId);
-          if (lookedUp.ok && lookedUp.value !== undefined) {
-            items = [lookedUp.value];
-            await cache.put(lookedUp.value);
-          }
-        } catch {
-          // Best-effort enrichment (D12) — never fail an already-succeeded playback mutation.
-        }
-      }
-    }
-    await cache.flush();
+    const enrichedTarget =
+      items?.[0] !== undefined
+        ? [{ type: resolvedType, id: items[0].id, summary: items[0] }]
+        : lookupId !== undefined
+          ? [{ type: resolvedType, id: lookupId }]
+          : [];
+    items = await enrichItemsWithCache(cache, enrichedTarget, deps.playback.lookupItemSummary);
 
     deps.writeOutput({
       status: "playing",
@@ -376,25 +368,13 @@ export function createPlaybackCommands(deps: PlaybackCommandDeps): PlaybackComma
     if (!added.ok) throw playbackErrorToCli(added.error);
 
     const cache = makeCacheSession(args.noCache === true);
-    if (items !== undefined) {
-      await cache.putMany(items);
-    } else if (lookupId !== undefined) {
-      const cached = await cache.get(resolvedType, lookupId);
-      if (cached !== undefined) {
-        items = [cached];
-      } else {
-        try {
-          const lookedUp = await deps.playback.lookupItemSummary(resolvedType, lookupId);
-          if (lookedUp.ok && lookedUp.value !== undefined) {
-            items = [lookedUp.value];
-            await cache.put(lookedUp.value);
-          }
-        } catch {
-          // Best-effort enrichment (D12).
-        }
-      }
-    }
-    await cache.flush();
+    const enrichedTarget =
+      items?.[0] !== undefined
+        ? [{ type: resolvedType, id: items[0].id, summary: items[0] }]
+        : lookupId !== undefined
+          ? [{ type: resolvedType, id: lookupId }]
+          : [];
+    items = await enrichItemsWithCache(cache, enrichedTarget, deps.playback.lookupItemSummary);
 
     deps.writeOutput({
       status: "added_to_queue",

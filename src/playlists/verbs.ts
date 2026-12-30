@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseEntityReference, type ResolvedMatch } from "../shared/entity.ts";
+import { chunkArray, parseBatchLines as parseSharedBatchLines, parseStrictInt } from "../shared/parse.ts";
 import { err, ok, type Result } from "../shared/types.ts";
 import {
   type CreatePlaylistInput,
@@ -22,8 +23,6 @@ import {
   type UpdatePlaylistRequest,
   type ValidatedPlaylistItemInput,
 } from "./nouns.ts";
-
-const STRICT_INT_RE = /^-?\d+$/;
 
 const RawOwnerSchema = z.object({
   id: z.string(),
@@ -98,13 +97,6 @@ function invalidArgument(message: string): PlaylistError {
 
 function apiError(message: string): PlaylistError {
   return { exitCode: 3, code: "API_ERROR", message };
-}
-
-function parseStrictInt(raw: string): number | undefined {
-  if (!STRICT_INT_RE.test(raw)) return undefined;
-  const parsed = Number(raw);
-  if (!Number.isSafeInteger(parsed)) return undefined;
-  return parsed;
 }
 
 function normalizeSummary(raw: z.infer<typeof RawPlaylistSummarySchema>): PlaylistSummary {
@@ -443,10 +435,7 @@ export function validateUpdatePlaylist(input: UpdatePlaylistInput): Result<Updat
  * @returns Non-empty, non-comment input strings.
  */
 export function parseBatchLines(content: string): readonly string[] {
-  return content
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0 && !line.startsWith("#"));
+  return parseSharedBatchLines(content);
 }
 
 /**
@@ -523,11 +512,7 @@ export function chunkPlaylistUris(
   uris: readonly string[],
   maxChunkSize: number = PLAYLIST_MAX_URIS_PER_REQUEST,
 ): readonly (readonly string[])[] {
-  const chunks: (readonly string[])[] = [];
-  for (let i = 0; i < uris.length; i += maxChunkSize) {
-    chunks.push(uris.slice(i, i + maxChunkSize));
-  }
-  return chunks;
+  return chunkArray(uris, maxChunkSize);
 }
 
 /**

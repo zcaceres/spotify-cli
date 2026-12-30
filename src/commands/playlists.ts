@@ -12,6 +12,7 @@ import { apiError, argsError, ErrorCode, networkError, type SpotifyCliError } fr
 import {
   type CreateCacheSession,
   createRealCacheSessionFactory,
+  enrichItemsWithCache,
   rememberCacheSummaries,
 } from "../integrations/local-store/real-cache.ts";
 import { createRealSpotifyPlaylists, type RealSpotifyPlaylists } from "../integrations/spotify-api/real-playlists.ts";
@@ -41,6 +42,12 @@ import {
 } from "../playlists/verbs.ts";
 import type { ItemSummary, ResolvedMatch } from "../shared/entity.ts";
 import type { CommandHandler } from "./index.js";
+import {
+  expandBatchInputs as expandSharedBatchInputs,
+  parseBooleanFlag,
+  rejectExtraPositionals,
+  rejectUnsupportedFlags,
+} from "./shared.ts";
 
 /** Injectable runtime dependencies for {@link createPlaylistCommands}. */
 export interface PlaylistCommandDeps {
@@ -108,12 +115,6 @@ function playlistErrorToCli(error: PlaylistError): SpotifyCliError {
   }
 }
 
-function parseBooleanFlag(name: string, raw: string | undefined): boolean {
-  if (raw === undefined || raw === "false") return false;
-  if (raw === "" || raw === "true") return true;
-  throw argsError(`Invalid value for --${name}: ${raw}`, ErrorCode.INVALID_ARGUMENT);
-}
-
 function defaultDeps(): PlaylistCommandDeps {
   return {
     playlists: createRealSpotifyPlaylists(),
@@ -129,37 +130,12 @@ function expandBatchInputs(
   urisFile: string | undefined,
   deps: PlaylistCommandDeps,
 ): readonly string[] {
-  const out: string[] = [];
-  let stdinConsumed = false;
-
-  for (const token of positionals) {
-    if (token === "-") {
-      if (!stdinConsumed) {
-        let content: string;
-        try {
-          content = deps.readStdin();
-        } catch {
-          throw argsError("Cannot read stdin (-)", ErrorCode.INVALID_ARGUMENT);
-        }
-        out.push(...parseBatchLines(content));
-        stdinConsumed = true;
-      }
-      continue;
-    }
-    out.push(token);
-  }
-
-  if (urisFile !== undefined) {
-    let content: string;
-    try {
-      content = deps.readFile(urisFile);
-    } catch {
-      throw argsError(`Cannot read --uris-file: ${urisFile}`, ErrorCode.INVALID_ARGUMENT);
-    }
-    out.push(...parseBatchLines(content));
-  }
-
-  return out;
+  return expandSharedBatchInputs(positionals, urisFile, {
+    readFile: deps.readFile,
+    readStdin: deps.readStdin,
+    parseLines: parseBatchLines,
+    stdinErrorMessage: "Cannot read stdin (-)",
+  });
 }
 
 async function resolveReadPlaylist(
@@ -225,40 +201,12 @@ async function resolveValidatedItems(
   return { items, searched };
 }
 
-async function enrichResolvedItems(
+function enrichResolvedItems(
   items: readonly ResolvedPlaylistItem[],
   deps: PlaylistCommandDeps,
   noCache: boolean,
 ): Promise<readonly ItemSummary[] | undefined> {
-  if (items.length === 0) return undefined;
-  const cache = deps.createCacheSession(noCache);
-  const summaries: ItemSummary[] = [];
-  for (const item of items) {
-    if (item.summary !== undefined) {
-      await cache.put(item.summary);
-      summaries.push(item.summary);
-      continue;
-    }
-    const cached = await cache.get(item.type, item.id);
-    if (cached !== undefined) {
-      summaries.push(cached);
-      continue;
-    }
-    try {
-      const looked = await deps.playlists.lookupPlaylistItemSummary(item.type, item.id);
-      if (!looked.ok || looked.value === undefined) {
-        await cache.flush();
-        return undefined;
-      }
-      await cache.put(looked.value);
-      summaries.push(looked.value);
-    } catch {
-      await cache.flush();
-      return undefined;
-    }
-  }
-  await cache.flush();
-  return summaries;
+  return enrichItemsWithCache(deps.createCacheSession(noCache), items, deps.playlists.lookupPlaylistItemSummary);
 }
 
 async function fetchAllPlaylistItems(playlistId: string, deps: PlaylistCommandDeps): Promise<readonly PlaylistItem[]> {
@@ -275,21 +223,6 @@ async function fetchAllPlaylistItems(playlistId: string, deps: PlaylistCommandDe
     if (offset >= parsed.value.total || parsed.value.items.length === 0) break;
   }
   return all;
-}
-
-function rejectUnsupportedFlags(flags: Record<string, string>, allowed: ReadonlySet<string>): void {
-  for (const key of Object.keys(flags)) {
-    if (!allowed.has(key)) {
-      throw argsError(`Unknown argument: --${key}`, ErrorCode.INVALID_ARGUMENT);
-    }
-  }
-}
-
-function rejectExtraPositionals(positional: readonly string[], maxCount: number): void {
-  const extra = positional[maxCount];
-  if (extra !== undefined) {
-    throw argsError(`Unexpected argument: ${extra}`, ErrorCode.INVALID_ARGUMENT);
-  }
 }
 
 /**

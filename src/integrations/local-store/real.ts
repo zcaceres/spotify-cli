@@ -1,5 +1,4 @@
-import { chmod, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
+import { readFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { type AuthSession, type ClientConfig, ClientId, type StoredSessionRead } from "../../auth/nouns.ts";
@@ -11,6 +10,7 @@ import type {
   WriteClientConfig,
   WriteSession,
 } from "../../auth/ports.ts";
+import { atomicWriteJson, defaultConfigDir, isEnoent } from "./fs.ts";
 
 const StoredTokensDiskSchema = z.object({
   access_token: z.string().min(1),
@@ -47,25 +47,6 @@ export type RealLocalStore = {
   readonly readEnvClientId: ReadEnvClientId;
 };
 
-function isEnoent(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
-}
-
-async function atomicWriteJson(dir: string, filePath: string, payload: unknown): Promise<void> {
-  await mkdir(dir, { recursive: true, mode: 0o700 });
-  await chmod(dir, 0o700);
-  const tmpPath = join(dir, `.tmp.${process.pid}.${crypto.randomUUID()}`);
-  const serialized = JSON.stringify(payload, null, 2);
-  try {
-    await writeFile(tmpPath, serialized, { encoding: "utf8", mode: 0o600 });
-    await chmod(tmpPath, 0o600);
-    await rename(tmpPath, filePath);
-  } catch (error) {
-    await unlink(tmpPath).catch(() => {});
-    throw error;
-  }
-}
-
 /**
  * Create a real filesystem-backed {@link RealLocalStore} with atomic `0o600` writes (D11, D15, I6).
  *
@@ -73,7 +54,7 @@ async function atomicWriteJson(dir: string, filePath: string, payload: unknown):
  * @returns Configured {@link RealLocalStore}.
  */
 export function createRealLocalStore(options: RealLocalStoreOptions = {}): RealLocalStore {
-  const configDir = options.configDir ?? join(homedir(), ".spotify-cli");
+  const configDir = options.configDir ?? defaultConfigDir();
   const tokensPath = join(configDir, "tokens.json");
   const configPath = join(configDir, "config.json");
   const readEnvClientId: ReadEnvClientId = options.readEnv ?? (() => process.env.SPOTIFY_CLIENT_ID);

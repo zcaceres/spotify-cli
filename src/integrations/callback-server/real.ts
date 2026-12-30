@@ -1,5 +1,6 @@
 import type { AuthError, OAuthCallback } from "../../auth/nouns.ts";
 import type { CallbackListener, StartCallbackServer } from "../../auth/ports.ts";
+import { CALLBACK_PORT } from "../../config.ts";
 import { err, ok, type Result } from "../../shared/types.ts";
 
 /** Minimal stoppable HTTP server interface used by {@link RealCallbackServerOptions.serve}. */
@@ -42,7 +43,7 @@ function isAddrInUse(error: unknown): boolean {
  * @returns A {@link StartCallbackServer} port implementation.
  */
 export function createRealCallbackServer(options: RealCallbackServerOptions = {}): StartCallbackServer {
-  const port = options.port ?? 8888;
+  const port = options.port ?? CALLBACK_PORT;
   const timeoutMs = options.timeoutMs ?? 120_000;
   const serve = options.serve ?? ((config) => Bun.serve(config));
 
