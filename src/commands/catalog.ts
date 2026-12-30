@@ -56,12 +56,18 @@ import { apiError, argsError, ErrorCode, networkError, type SpotifyCliError } fr
 import {
   type CreateCacheSession,
   createRealCacheSessionFactory,
+  enrichItemsWithCache,
   rememberCacheSummaries,
 } from "../integrations/local-store/real-cache.ts";
 import { createRealSpotifyCatalog, type RealSpotifyCatalog } from "../integrations/spotify-api/real-catalog.ts";
 import { output as defaultOutput } from "../output.js";
 import type { ItemSummary, ResolvedMatch } from "../shared/entity.ts";
 import type { CommandHandler } from "./index.js";
+import {
+  expandBatchInputs as expandSharedBatchInputs,
+  rejectExtraPositionals,
+  rejectUnsupportedFlags,
+} from "./shared.ts";
 
 /** Injectable runtime dependencies for {@link createCatalogCommands}. */
 export interface CatalogCommandDeps {
@@ -176,21 +182,6 @@ function catalogErrorToCli(error: CatalogError): SpotifyCliError {
   }
 }
 
-function rejectUnsupportedFlags(flags: Record<string, string>, allowed: ReadonlySet<string>): void {
-  for (const key of Object.keys(flags)) {
-    if (!allowed.has(key)) {
-      throw argsError(`Unknown argument: --${key}`, ErrorCode.INVALID_ARGUMENT);
-    }
-  }
-}
-
-function rejectExtraPositionals(positional: readonly string[], maxCount: number): void {
-  const extra = positional[maxCount];
-  if (extra !== undefined) {
-    throw argsError(`Unexpected argument: ${extra}`, ErrorCode.INVALID_ARGUMENT);
-  }
-}
-
 function defaultDeps(): CatalogCommandDeps {
   return {
     catalog: createRealSpotifyCatalog(),
@@ -206,37 +197,12 @@ function expandBatchInputs(
   urisFile: string | undefined,
   deps: CatalogCommandDeps,
 ): readonly string[] {
-  const collected: string[] = [];
-  let stdinConsumed = false;
-
-  for (const token of positionals) {
-    if (token === "-") {
-      if (!stdinConsumed) {
-        stdinConsumed = true;
-        let stdinText: string;
-        try {
-          stdinText = deps.readStdin();
-        } catch {
-          throw argsError("Cannot read stdin", ErrorCode.INVALID_ARGUMENT);
-        }
-        collected.push(...parseCatalogBatchLines(stdinText));
-      }
-      continue;
-    }
-    collected.push(token);
-  }
-
-  if (urisFile !== undefined) {
-    let content: string;
-    try {
-      content = deps.readFile(urisFile);
-    } catch {
-      throw argsError(`Cannot read --uris-file: ${urisFile}`, ErrorCode.INVALID_ARGUMENT);
-    }
-    collected.push(...parseCatalogBatchLines(content));
-  }
-
-  return collected;
+  return expandSharedBatchInputs(positionals, urisFile, {
+    readFile: deps.readFile,
+    readStdin: deps.readStdin,
+    parseLines: parseCatalogBatchLines,
+    stdinErrorMessage: "Cannot read stdin",
+  });
 }
 
 async function resolveCatalogTarget(
@@ -263,40 +229,12 @@ async function resolveCatalogTarget(
   }
 }
 
-async function enrichLibraryItems(
+function enrichLibraryItems(
   items: readonly ResolvedLibraryItem[],
   deps: CatalogCommandDeps,
   noCache: boolean,
 ): Promise<readonly ItemSummary[] | undefined> {
-  if (items.length === 0) return undefined;
-  const cache = deps.createCacheSession(noCache);
-  const summaries: ItemSummary[] = [];
-  for (const item of items) {
-    if (item.summary !== undefined) {
-      await cache.put(item.summary);
-      summaries.push(item.summary);
-      continue;
-    }
-    const cached = await cache.get(item.type, item.id);
-    if (cached !== undefined) {
-      summaries.push(cached);
-      continue;
-    }
-    try {
-      const looked = await deps.catalog.lookupCatalogItemSummary(item.type, item.id);
-      if (!looked.ok || looked.value === undefined) {
-        await cache.flush();
-        return undefined;
-      }
-      await cache.put(looked.value);
-      summaries.push(looked.value);
-    } catch {
-      await cache.flush();
-      return undefined;
-    }
-  }
-  await cache.flush();
-  return summaries;
+  return enrichItemsWithCache(deps.createCacheSession(noCache), items, deps.catalog.lookupCatalogItemSummary);
 }
 
 /**
@@ -330,30 +268,96 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
     deps.writeOutput(parsed.value);
   };
 
-  const trackCommand: CommandHandler = async (args) => {
-    rejectUnsupportedFlags(args.flags, new Set());
-    rejectExtraPositionals(args.positional, 1);
-    const deps = getDeps();
-    const target = validateCatalogTarget(args.positional[0], "track", "Usage: spotify track <id|uri|url|query>");
-    if (!target.ok) throw catalogErrorToCli(target.error);
+  const makeCatalogGetHandler = <T>(spec: {
+    readonly entityType: CatalogEntityType;
+    readonly usage: string;
+    readonly fetch: (
+      deps: CatalogCommandDeps,
+      id: string,
+    ) => Promise<{ readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: CatalogError }>;
+    readonly parse: (
+      raw: unknown,
+      searched?: readonly ResolvedMatch[],
+    ) => { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: CatalogError };
+    readonly toSummary: (entity: T) => ItemSummary;
+  }): CommandHandler => {
+    return async (args) => {
+      rejectUnsupportedFlags(args.flags, new Set());
+      rejectExtraPositionals(args.positional, 1);
+      const deps = getDeps();
+      const target = validateCatalogTarget(args.positional[0], spec.entityType, spec.usage);
+      if (!target.ok) throw catalogErrorToCli(target.error);
 
-    const resolved = await resolveCatalogTarget(target.value, "track", deps);
-    const fetched = await deps.catalog.getTrack(resolved.id);
-    if (!fetched.ok) throw catalogErrorToCli(fetched.error);
+      const resolved = await resolveCatalogTarget(target.value, spec.entityType, deps);
+      const fetched = await spec.fetch(deps, resolved.id);
+      if (!fetched.ok) throw catalogErrorToCli(fetched.error);
 
-    const parsed = parseTrack(fetched.value, resolved.searched);
-    if (!parsed.ok) throw catalogErrorToCli(parsed.error);
-    await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [
-      {
-        type: "track",
-        id: parsed.value.id,
-        name: parsed.value.name,
-        artist: parsed.value.artists.join(", "),
-        album: parsed.value.album,
-      },
-    ]);
-    deps.writeOutput(parsed.value);
+      const parsed = spec.parse(fetched.value, resolved.searched);
+      if (!parsed.ok) throw catalogErrorToCli(parsed.error);
+      await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [spec.toSummary(parsed.value)]);
+      deps.writeOutput(parsed.value);
+    };
   };
+
+  const makeCatalogChildrenHandler = (spec: {
+    readonly entityType: CatalogEntityType;
+    readonly usage: string;
+    readonly fetch: (
+      deps: CatalogCommandDeps,
+      id: string,
+      pagination: { readonly limit?: number; readonly offset?: number },
+    ) => Promise<{ readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: CatalogError }>;
+    readonly parse: (
+      raw: unknown,
+      searched?: readonly ResolvedMatch[],
+    ) => { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: CatalogError };
+  }): CommandHandler => {
+    return async (args) => {
+      rejectUnsupportedFlags(args.flags, new Set(["limit", "offset"]));
+      rejectExtraPositionals(args.positional, 1);
+      const deps = getDeps();
+      const target = validateCatalogTarget(args.positional[0], spec.entityType, spec.usage);
+      if (!target.ok) throw catalogErrorToCli(target.error);
+
+      const pagination = validateCatalogPagination(
+        {
+          ...(args.flags.limit !== undefined ? { limit: args.flags.limit } : {}),
+          ...(args.flags.offset !== undefined ? { offset: args.flags.offset } : {}),
+        },
+        CATALOG_MAX_PAGE_LIMIT,
+      );
+      if (!pagination.ok) throw catalogErrorToCli(pagination.error);
+
+      const resolved = await resolveCatalogTarget(target.value, spec.entityType, deps);
+      const fetched = await spec.fetch(deps, resolved.id, pagination.value);
+      if (!fetched.ok) throw catalogErrorToCli(fetched.error);
+
+      const parsed = spec.parse(fetched.value, resolved.searched);
+      if (!parsed.ok) throw catalogErrorToCli(parsed.error);
+      if (resolved.searched !== undefined) {
+        await rememberCacheSummaries(
+          deps.createCacheSession,
+          args.noCache === true,
+          resolved.searched.map((entry) => entry.match),
+        );
+      }
+      deps.writeOutput(parsed.value);
+    };
+  };
+
+  const trackCommand = makeCatalogGetHandler({
+    entityType: "track",
+    usage: "Usage: spotify track <id|uri|url|query>",
+    fetch: (deps, id) => deps.catalog.getTrack(id),
+    parse: parseTrack,
+    toSummary: (track) => ({
+      type: "track",
+      id: track.id,
+      name: track.name,
+      artist: track.artists.join(", "),
+      album: track.album,
+    }),
+  });
 
   const trackFindCommand: CommandHandler = async (args) => {
     rejectUnsupportedFlags(args.flags, new Set(["title", "artist"]));
@@ -399,84 +403,33 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
     deps.writeOutput(parsed.value);
   };
 
-  const albumCommand: CommandHandler = async (args) => {
-    rejectUnsupportedFlags(args.flags, new Set());
-    rejectExtraPositionals(args.positional, 1);
-    const deps = getDeps();
-    const target = validateCatalogTarget(args.positional[0], "album", "Usage: spotify album <id|uri|url|query>");
-    if (!target.ok) throw catalogErrorToCli(target.error);
+  const albumCommand = makeCatalogGetHandler({
+    entityType: "album",
+    usage: "Usage: spotify album <id|uri|url|query>",
+    fetch: (deps, id) => deps.catalog.getAlbum(id),
+    parse: parseAlbum,
+    toSummary: (album) => ({
+      type: "album",
+      id: album.id,
+      name: album.name,
+      artist: album.artists.join(", "),
+    }),
+  });
 
-    const resolved = await resolveCatalogTarget(target.value, "album", deps);
-    const fetched = await deps.catalog.getAlbum(resolved.id);
-    if (!fetched.ok) throw catalogErrorToCli(fetched.error);
+  const albumTracksCommand = makeCatalogChildrenHandler({
+    entityType: "album",
+    usage: "Usage: spotify album tracks <id|uri|url|query> [--limit N] [--offset N]",
+    fetch: (deps, id, pagination) => deps.catalog.listAlbumTracks(id, pagination),
+    parse: parseAlbumTracks,
+  });
 
-    const parsed = parseAlbum(fetched.value, resolved.searched);
-    if (!parsed.ok) throw catalogErrorToCli(parsed.error);
-    await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [
-      {
-        type: "album",
-        id: parsed.value.id,
-        name: parsed.value.name,
-        artist: parsed.value.artists.join(", "),
-      },
-    ]);
-    deps.writeOutput(parsed.value);
-  };
-
-  const albumTracksCommand: CommandHandler = async (args) => {
-    rejectUnsupportedFlags(args.flags, new Set(["limit", "offset"]));
-    rejectExtraPositionals(args.positional, 1);
-    const deps = getDeps();
-    const target = validateCatalogTarget(
-      args.positional[0],
-      "album",
-      "Usage: spotify album tracks <id|uri|url|query> [--limit N] [--offset N]",
-    );
-    if (!target.ok) throw catalogErrorToCli(target.error);
-
-    const pagination = validateCatalogPagination(
-      {
-        ...(args.flags.limit !== undefined ? { limit: args.flags.limit } : {}),
-        ...(args.flags.offset !== undefined ? { offset: args.flags.offset } : {}),
-      },
-      CATALOG_MAX_PAGE_LIMIT,
-    );
-    if (!pagination.ok) throw catalogErrorToCli(pagination.error);
-
-    const resolved = await resolveCatalogTarget(target.value, "album", deps);
-    const fetched = await deps.catalog.listAlbumTracks(resolved.id, pagination.value);
-    if (!fetched.ok) throw catalogErrorToCli(fetched.error);
-
-    const parsed = parseAlbumTracks(fetched.value, resolved.searched);
-    if (!parsed.ok) throw catalogErrorToCli(parsed.error);
-    if (resolved.searched !== undefined) {
-      await rememberCacheSummaries(
-        deps.createCacheSession,
-        args.noCache === true,
-        resolved.searched.map((entry) => entry.match),
-      );
-    }
-    deps.writeOutput(parsed.value);
-  };
-
-  const artistCommand: CommandHandler = async (args) => {
-    rejectUnsupportedFlags(args.flags, new Set());
-    rejectExtraPositionals(args.positional, 1);
-    const deps = getDeps();
-    const target = validateCatalogTarget(args.positional[0], "artist", "Usage: spotify artist <id|uri|url|query>");
-    if (!target.ok) throw catalogErrorToCli(target.error);
-
-    const resolved = await resolveCatalogTarget(target.value, "artist", deps);
-    const fetched = await deps.catalog.getArtist(resolved.id);
-    if (!fetched.ok) throw catalogErrorToCli(fetched.error);
-
-    const parsed = parseArtist(fetched.value, resolved.searched);
-    if (!parsed.ok) throw catalogErrorToCli(parsed.error);
-    await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [
-      { type: "artist", id: parsed.value.id, name: parsed.value.name },
-    ]);
-    deps.writeOutput(parsed.value);
-  };
+  const artistCommand = makeCatalogGetHandler({
+    entityType: "artist",
+    usage: "Usage: spotify artist <id|uri|url|query>",
+    fetch: (deps, id) => deps.catalog.getArtist(id),
+    parse: parseArtist,
+    toSummary: (artist) => ({ type: "artist", id: artist.id, name: artist.name }),
+  });
 
   const artistAlbumsCommand: CommandHandler = async (args) => {
     rejectUnsupportedFlags(args.flags, new Set(["include-groups", "limit", "offset"]));
@@ -520,143 +473,48 @@ export function createCatalogCommands(injectedDeps?: Partial<CatalogCommandDeps>
     deps.writeOutput(parsed.value);
   };
 
-  const showCommand: CommandHandler = async (args) => {
-    rejectUnsupportedFlags(args.flags, new Set());
-    rejectExtraPositionals(args.positional, 1);
-    const deps = getDeps();
-    const target = validateCatalogTarget(args.positional[0], "show", "Usage: spotify show <id|uri|url|query>");
-    if (!target.ok) throw catalogErrorToCli(target.error);
+  const showCommand = makeCatalogGetHandler({
+    entityType: "show",
+    usage: "Usage: spotify show <id|uri|url|query>",
+    fetch: (deps, id) => deps.catalog.getShow(id),
+    parse: parseShow,
+    toSummary: (show) => ({ type: "show", id: show.id, name: show.name, publisher: show.publisher }),
+  });
 
-    const resolved = await resolveCatalogTarget(target.value, "show", deps);
-    const fetched = await deps.catalog.getShow(resolved.id);
-    if (!fetched.ok) throw catalogErrorToCli(fetched.error);
+  const showEpisodesCommand = makeCatalogChildrenHandler({
+    entityType: "show",
+    usage: "Usage: spotify show episodes <id|uri|url|query> [--limit N] [--offset N]",
+    fetch: (deps, id, pagination) => deps.catalog.listShowEpisodes(id, pagination),
+    parse: parseShowEpisodes,
+  });
 
-    const parsed = parseShow(fetched.value, resolved.searched);
-    if (!parsed.ok) throw catalogErrorToCli(parsed.error);
-    await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [
-      { type: "show", id: parsed.value.id, name: parsed.value.name, publisher: parsed.value.publisher },
-    ]);
-    deps.writeOutput(parsed.value);
-  };
+  const episodeCommand = makeCatalogGetHandler({
+    entityType: "episode",
+    usage: "Usage: spotify episode <id|uri|url|query>",
+    fetch: (deps, id) => deps.catalog.getEpisode(id),
+    parse: parseEpisode,
+    toSummary: (episode) => ({ type: "episode", id: episode.id, name: episode.name, show: episode.show ?? "unknown" }),
+  });
 
-  const showEpisodesCommand: CommandHandler = async (args) => {
-    rejectUnsupportedFlags(args.flags, new Set(["limit", "offset"]));
-    rejectExtraPositionals(args.positional, 1);
-    const deps = getDeps();
-    const target = validateCatalogTarget(
-      args.positional[0],
-      "show",
-      "Usage: spotify show episodes <id|uri|url|query> [--limit N] [--offset N]",
-    );
-    if (!target.ok) throw catalogErrorToCli(target.error);
+  const audiobookCommand = makeCatalogGetHandler({
+    entityType: "audiobook",
+    usage: "Usage: spotify audiobook <id|uri|url|query>",
+    fetch: (deps, id) => deps.catalog.getAudiobook(id),
+    parse: parseAudiobook,
+    toSummary: (audiobook) => ({
+      type: "audiobook",
+      id: audiobook.id,
+      name: audiobook.name,
+      authors: audiobook.authors.length > 0 ? audiobook.authors.join(", ") : "unknown",
+    }),
+  });
 
-    const pagination = validateCatalogPagination(
-      {
-        ...(args.flags.limit !== undefined ? { limit: args.flags.limit } : {}),
-        ...(args.flags.offset !== undefined ? { offset: args.flags.offset } : {}),
-      },
-      CATALOG_MAX_PAGE_LIMIT,
-    );
-    if (!pagination.ok) throw catalogErrorToCli(pagination.error);
-
-    const resolved = await resolveCatalogTarget(target.value, "show", deps);
-    const fetched = await deps.catalog.listShowEpisodes(resolved.id, pagination.value);
-    if (!fetched.ok) throw catalogErrorToCli(fetched.error);
-
-    const parsed = parseShowEpisodes(fetched.value, resolved.searched);
-    if (!parsed.ok) throw catalogErrorToCli(parsed.error);
-    if (resolved.searched !== undefined) {
-      await rememberCacheSummaries(
-        deps.createCacheSession,
-        args.noCache === true,
-        resolved.searched.map((entry) => entry.match),
-      );
-    }
-    deps.writeOutput(parsed.value);
-  };
-
-  const episodeCommand: CommandHandler = async (args) => {
-    rejectUnsupportedFlags(args.flags, new Set());
-    rejectExtraPositionals(args.positional, 1);
-    const deps = getDeps();
-    const target = validateCatalogTarget(args.positional[0], "episode", "Usage: spotify episode <id|uri|url|query>");
-    if (!target.ok) throw catalogErrorToCli(target.error);
-
-    const resolved = await resolveCatalogTarget(target.value, "episode", deps);
-    const fetched = await deps.catalog.getEpisode(resolved.id);
-    if (!fetched.ok) throw catalogErrorToCli(fetched.error);
-
-    const parsed = parseEpisode(fetched.value, resolved.searched);
-    if (!parsed.ok) throw catalogErrorToCli(parsed.error);
-    await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [
-      { type: "episode", id: parsed.value.id, name: parsed.value.name, show: parsed.value.show ?? "unknown" },
-    ]);
-    deps.writeOutput(parsed.value);
-  };
-
-  const audiobookCommand: CommandHandler = async (args) => {
-    rejectUnsupportedFlags(args.flags, new Set());
-    rejectExtraPositionals(args.positional, 1);
-    const deps = getDeps();
-    const target = validateCatalogTarget(
-      args.positional[0],
-      "audiobook",
-      "Usage: spotify audiobook <id|uri|url|query>",
-    );
-    if (!target.ok) throw catalogErrorToCli(target.error);
-
-    const resolved = await resolveCatalogTarget(target.value, "audiobook", deps);
-    const fetched = await deps.catalog.getAudiobook(resolved.id);
-    if (!fetched.ok) throw catalogErrorToCli(fetched.error);
-
-    const parsed = parseAudiobook(fetched.value, resolved.searched);
-    if (!parsed.ok) throw catalogErrorToCli(parsed.error);
-    await rememberCacheSummaries(deps.createCacheSession, args.noCache === true, [
-      {
-        type: "audiobook",
-        id: parsed.value.id,
-        name: parsed.value.name,
-        authors: parsed.value.authors.length > 0 ? parsed.value.authors.join(", ") : "unknown",
-      },
-    ]);
-    deps.writeOutput(parsed.value);
-  };
-
-  const audiobookChaptersCommand: CommandHandler = async (args) => {
-    rejectUnsupportedFlags(args.flags, new Set(["limit", "offset"]));
-    rejectExtraPositionals(args.positional, 1);
-    const deps = getDeps();
-    const target = validateCatalogTarget(
-      args.positional[0],
-      "audiobook",
-      "Usage: spotify audiobook chapters <id|uri|url|query> [--limit N] [--offset N]",
-    );
-    if (!target.ok) throw catalogErrorToCli(target.error);
-
-    const pagination = validateCatalogPagination(
-      {
-        ...(args.flags.limit !== undefined ? { limit: args.flags.limit } : {}),
-        ...(args.flags.offset !== undefined ? { offset: args.flags.offset } : {}),
-      },
-      CATALOG_MAX_PAGE_LIMIT,
-    );
-    if (!pagination.ok) throw catalogErrorToCli(pagination.error);
-
-    const resolved = await resolveCatalogTarget(target.value, "audiobook", deps);
-    const fetched = await deps.catalog.listAudiobookChapters(resolved.id, pagination.value);
-    if (!fetched.ok) throw catalogErrorToCli(fetched.error);
-
-    const parsed = parseAudiobookChapters(fetched.value, resolved.searched);
-    if (!parsed.ok) throw catalogErrorToCli(parsed.error);
-    if (resolved.searched !== undefined) {
-      await rememberCacheSummaries(
-        deps.createCacheSession,
-        args.noCache === true,
-        resolved.searched.map((entry) => entry.match),
-      );
-    }
-    deps.writeOutput(parsed.value);
-  };
+  const audiobookChaptersCommand = makeCatalogChildrenHandler({
+    entityType: "audiobook",
+    usage: "Usage: spotify audiobook chapters <id|uri|url|query> [--limit N] [--offset N]",
+    fetch: (deps, id, pagination) => deps.catalog.listAudiobookChapters(id, pagination),
+    parse: parseAudiobookChapters,
+  });
 
   const makeSavedHandler = (
     fetchFn: (
