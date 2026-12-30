@@ -134,7 +134,6 @@ function expandBatchInputs(
     readFile: deps.readFile,
     readStdin: deps.readStdin,
     parseLines: parseBatchLines,
-    stdinErrorMessage: "Cannot read stdin (-)",
   });
 }
 

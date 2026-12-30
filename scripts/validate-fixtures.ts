@@ -1,23 +1,32 @@
-import { z } from "zod";
-import { PlaybackStateSchema, CurrentlyPlayingSchema, DevicesSchema, QueueSchema, PlayHistorySchema } from "../src/schemas/player.js";
-import { TrackSchema, SavedTrackSchema } from "../src/schemas/track.js";
-import { AlbumSchema, SimplifiedAlbumSchema, SavedAlbumSchema } from "../src/schemas/album.js";
-import { ArtistSchema } from "../src/schemas/artist.js";
-import { PlaylistSchema, SimplifiedPlaylistSchema, PlaylistItemSchema } from "../src/schemas/playlist.js";
-import { UserProfileSchema } from "../src/schemas/user.js";
-import { SearchResponseSchema } from "../src/schemas/search.js";
-import { PagingSchema, CursorPagingSchema } from "../src/schemas/common.js";
+import {
+  parseAlbum,
+  parseAlbumTracks,
+  parseFollowedArtists,
+  parseSavedAlbums,
+  parseSavedTracks,
+  parseSearchResults,
+  parseTopItems,
+  parseTrack,
+  parseUserProfile,
+} from "../src/catalog/verbs.ts";
+import { parseCurrentlyPlaying, parseDevices, parsePlayHistory, parseQueue } from "../src/playback/verbs.ts";
+import { parsePlaylist, parsePlaylistItems, parsePlaylistList } from "../src/playlists/verbs.ts";
+import type { Result } from "../src/shared/types.ts";
 
 const results: { fixture: string; status: string; errors?: unknown }[] = [];
 
-async function validate(name: string, schema: z.ZodTypeAny, file: string) {
+async function validate(
+  name: string,
+  parser: (data: unknown) => Result<unknown, { readonly message: string }>,
+  file: string,
+) {
   try {
-    const data = await Bun.file(`fixtures/${file}`).json();
-    const result = schema.safeParse(data);
-    if (result.success) {
+    const data: unknown = await Bun.file(`fixtures/${file}`).json();
+    const result = parser(data);
+    if (result.ok) {
       results.push({ fixture: name, status: "PASS" });
     } else {
-      results.push({ fixture: name, status: "FAIL", errors: result.error.issues });
+      results.push({ fixture: name, status: "FAIL", errors: result.error });
     }
   } catch (e) {
     results.push({ fixture: name, status: "ERROR", errors: String(e) });
@@ -25,44 +34,44 @@ async function validate(name: string, schema: z.ZodTypeAny, file: string) {
 }
 
 // Auth & User
-await validate("me", UserProfileSchema, "me.json");
+await validate("me", parseUserProfile, "me.json");
 
 // Player
-await validate("now", CurrentlyPlayingSchema, "now.json");
-await validate("devices", DevicesSchema, "devices.json");
-await validate("queue", QueueSchema, "queue.json");
-await validate("recent", CursorPagingSchema(PlayHistorySchema), "recent.json");
+await validate("now", parseCurrentlyPlaying, "now.json");
+await validate("devices", parseDevices, "devices.json");
+await validate("queue", parseQueue, "queue.json");
+await validate("recent", parsePlayHistory, "recent.json");
 
 // Search
-await validate("search-tracks", SearchResponseSchema, "search-tracks.json");
-await validate("search-artists", SearchResponseSchema, "search-artists.json");
-await validate("search-albums", SearchResponseSchema, "search-albums.json");
-await validate("search-playlists", SearchResponseSchema, "search-playlists.json");
+await validate("search-tracks", (d) => parseSearchResults(d, "fixture", ["track"]), "search-tracks.json");
+await validate("search-artists", (d) => parseSearchResults(d, "fixture", ["artist"]), "search-artists.json");
+await validate("search-albums", (d) => parseSearchResults(d, "fixture", ["album"]), "search-albums.json");
+await validate("search-playlists", (d) => parseSearchResults(d, "fixture", ["playlist"]), "search-playlists.json");
 
 // Tracks
-await validate("track", TrackSchema, "track.json");
-await validate("saved-tracks", PagingSchema(SavedTrackSchema), "saved-tracks.json");
+await validate("track", parseTrack, "track.json");
+await validate("saved-tracks", parseSavedTracks, "saved-tracks.json");
 
 // Albums
-await validate("album", AlbumSchema, "album.json");
-await validate("album-tracks", PagingSchema(z.any()), "album-tracks.json");
-await validate("saved-albums", PagingSchema(SavedAlbumSchema), "saved-albums.json");
+await validate("album", parseAlbum, "album.json");
+await validate("album-tracks", parseAlbumTracks, "album-tracks.json");
+await validate("saved-albums", parseSavedAlbums, "saved-albums.json");
 
 // Playlists
-await validate("playlists", PagingSchema(SimplifiedPlaylistSchema), "playlists.json");
-await validate("playlist", PlaylistSchema, "playlist.json");
-await validate("playlist-tracks", PagingSchema(PlaylistItemSchema), "playlist-tracks.json");
+await validate("playlists", parsePlaylistList, "playlists.json");
+await validate("playlist", parsePlaylist, "playlist.json");
+await validate("playlist-tracks", parsePlaylistItems, "playlist-tracks.json");
 
 // User
-await validate("top-artists", PagingSchema(ArtistSchema), "top-artists.json");
-await validate("top-tracks", PagingSchema(TrackSchema), "top-tracks.json");
-await validate("following", z.object({ artists: CursorPagingSchema(ArtistSchema) }), "following.json");
+await validate("top-artists", (d) => parseTopItems(d, "artists"), "top-artists.json");
+await validate("top-tracks", (d) => parseTopItems(d, "tracks"), "top-tracks.json");
+await validate("following", parseFollowedArtists, "following.json");
 
 // Report
 console.log("\n=== FIXTURE VALIDATION REPORT ===\n");
-const passed = results.filter(r => r.status === "PASS");
-const failed = results.filter(r => r.status === "FAIL");
-const errored = results.filter(r => r.status === "ERROR");
+const passed = results.filter((r) => r.status === "PASS");
+const failed = results.filter((r) => r.status === "FAIL");
+const errored = results.filter((r) => r.status === "ERROR");
 
 for (const r of results) {
   const icon = r.status === "PASS" ? "OK" : r.status === "FAIL" ? "FAIL" : "ERR";

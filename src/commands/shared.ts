@@ -54,8 +54,6 @@ export interface ExpandBatchInputsOptions {
   readonly readStdin: () => string;
   /** Pure line parser stripping blanks and `#` comments. */
   readonly parseLines: (content: string) => readonly string[];
-  /** Error message surfaced when reading stdin fails. */
-  readonly stdinErrorMessage: string;
 }
 
 /**
@@ -82,7 +80,7 @@ export function expandBatchInputs(
         try {
           stdinText = options.readStdin();
         } catch {
-          throw argsError(options.stdinErrorMessage, ErrorCode.INVALID_ARGUMENT);
+          throw argsError("Cannot read stdin (-)", ErrorCode.INVALID_ARGUMENT);
         }
         collected.push(...options.parseLines(stdinText));
       }

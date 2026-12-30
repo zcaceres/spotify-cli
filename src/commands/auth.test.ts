@@ -181,6 +181,18 @@ describe("auth status command", () => {
     await ctx.handlers.authStatusCommand(args());
     expect(ctx.getOutput()).toEqual({ status: "corrupted", error: "TOKEN_CORRUPTED" });
   });
+
+  test("rejects unsupported flags and extra positional arguments on auth commands (D13)", async () => {
+    const ctx = setupAuth();
+    await expect(ctx.handlers.loginCommand(args(["extra"], { "client-id": "cid" }))).rejects.toThrow(
+      /Unexpected argument: extra/,
+    );
+    await expect(ctx.handlers.loginCommand(args([], { bogus: "1" }))).rejects.toThrow(/Unknown argument: --bogus/);
+    await expect(ctx.handlers.logoutCommand(args(["extra"]))).rejects.toThrow(/Unexpected argument: extra/);
+    await expect(ctx.handlers.logoutCommand(args([], { bogus: "1" }))).rejects.toThrow(/Unknown argument: --bogus/);
+    await expect(ctx.handlers.authStatusCommand(args(["extra"]))).rejects.toThrow(/Unexpected argument: extra/);
+    await expect(ctx.handlers.authStatusCommand(args([], { bogus: "1" }))).rejects.toThrow(/Unknown argument: --bogus/);
+  });
 });
 
 describe("buildBrowserCommand", () => {

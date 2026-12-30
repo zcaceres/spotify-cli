@@ -231,7 +231,7 @@ describe("library saved lists, followed artists, and 40-URI /me/library mutation
     if (caught instanceof SpotifyCliError) {
       expect(caught.exitCode).toBe(ExitCode.ARGS);
       expect(caught.details.code).toBe(ErrorCode.INVALID_ARGUMENT);
-      expect(caught.message).toBe("Cannot read stdin");
+      expect(caught.message).toBe("Cannot read stdin (-)");
     }
   });
 });

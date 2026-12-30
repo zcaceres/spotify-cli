@@ -617,18 +617,26 @@ export function selectItemsToRemove(
 }
 
 /**
- * Deduplicate resolved playlist items by canonical URI while preserving first-seen order (D36).
+ * Deduplicate resolved playlist items by canonical URI while preserving first-seen order and keeping any resolved
+ * summary (D12, D36, I8).
  *
  * @param items - Resolved items (may contain duplicate URIs).
  * @returns Deduplicated ordered items.
  */
 export function dedupeResolvedPlaylistItems(items: readonly ResolvedPlaylistItem[]): readonly ResolvedPlaylistItem[] {
-  const seen = new Set<string>();
+  const indexByUri = new Map<string, number>();
   const out: ResolvedPlaylistItem[] = [];
   for (const item of items) {
-    if (seen.has(item.uri)) continue;
-    seen.add(item.uri);
-    out.push(item);
+    const existingIndex = indexByUri.get(item.uri);
+    if (existingIndex === undefined) {
+      indexByUri.set(item.uri, out.length);
+      out.push(item);
+    } else {
+      const existing = out[existingIndex];
+      if (existing !== undefined && existing.summary === undefined && item.summary !== undefined) {
+        out[existingIndex] = item;
+      }
+    }
   }
   return out;
 }

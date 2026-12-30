@@ -38,7 +38,7 @@ import { createRealSpotifyAccounts } from "../integrations/spotify-accounts/real
 import { createRealTerminalReader } from "../integrations/terminal/real.ts";
 import { logNotice, output } from "../output.js";
 import type { CommandHandler } from "./index.js";
-import { parseBooleanFlag } from "./shared.ts";
+import { parseBooleanFlag, rejectExtraPositionals, rejectUnsupportedFlags } from "./shared.ts";
 
 /** Dependencies injected into {@link createAuthCommands}. */
 export type AuthCommandDeps = {
@@ -89,6 +89,8 @@ export function createAuthCommands(deps: AuthCommandDeps): {
   readonly authStatusCommand: CommandHandler;
 } {
   const loginCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set(["client-id", "no-browser"]));
+    rejectExtraPositionals(args.positional, 0);
     const clientIdFlag = args.flags["client-id"];
     const noBrowser = parseBooleanFlag("no-browser", args.flags["no-browser"]);
 
@@ -148,12 +150,16 @@ export function createAuthCommands(deps: AuthCommandDeps): {
     deps.writeOutput(completed.value.result);
   };
 
-  const logoutCommand: CommandHandler = async () => {
+  const logoutCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set());
+    rejectExtraPositionals(args.positional, 0);
     await deps.deleteSession();
     deps.writeOutput(logout());
   };
 
-  const authStatusCommand: CommandHandler = async () => {
+  const authStatusCommand: CommandHandler = async (args) => {
+    rejectUnsupportedFlags(args.flags, new Set());
+    rejectExtraPositionals(args.positional, 0);
     const sessionRead = await deps.readSession();
     deps.writeOutput(authStatus(sessionRead, deps.now()));
   };

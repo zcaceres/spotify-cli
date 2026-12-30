@@ -6,7 +6,7 @@
  */
 
 import { parseEntityReference } from "../shared/entity.ts";
-import { chunkArray, parseBatchLines, parseStrictInt as parseStrictIntShared } from "../shared/parse.ts";
+import { chunkArray, parseBatchLines, parseStrictInt } from "../shared/parse.ts";
 import { err, ok, type Result } from "../shared/types.ts";
 import { invalidArg } from "./_schemas.ts";
 import {
@@ -63,10 +63,6 @@ const TIME_RANGE_MAP: Readonly<Record<string, TopTimeRange>> = {
   medium_term: "medium_term",
   long_term: "long_term",
 };
-
-function parseStrictInt(raw: string): number | undefined {
-  return parseStrictIntShared(raw.trim());
-}
 
 function indefiniteArticleFor(type: CatalogEntityType): "a" | "an" {
   return type === "album" || type === "artist" || type === "episode" || type === "audiobook" ? "an" : "a";
@@ -418,7 +414,15 @@ function parseSeedList(raw: string | undefined): Result<readonly string[] | unde
   if (tokens.some((token) => token.length === 0)) {
     return err(invalidArg(RECOMMENDATIONS_USAGE));
   }
-  return ok(tokens);
+  const deduped: string[] = [];
+  const seen = new Set<string>();
+  for (const token of tokens) {
+    if (!seen.has(token)) {
+      seen.add(token);
+      deduped.push(token);
+    }
+  }
+  return ok(deduped);
 }
 
 /**
